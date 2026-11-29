@@ -24,4 +24,9 @@ final class PncMonitoringInventoryCompany extends Model
     {
         return $this->hasMany(PncMonitoringInventoryToolAsset::class, 'owner_company_id', 'company_id');
     }
+
+    public function tools(): HasMany
+    {
+        return $this->hasMany(PncMonitoringInventoryCompanyTool::class, 'company_id', 'company_id');
+    }
 }

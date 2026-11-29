@@ -20,6 +20,7 @@
           <tr>
             <th>Nama</th>
             <th>Tipe</th>
+            <th>Jenis Alat</th>
             <th>Jumlah Aset</th>
             <th></th>
           </tr>
@@ -29,6 +30,7 @@
             <tr>
               <td><strong>{{ $row->name }}</strong></td>
               <td>{{ $row->type ?? '-' }}</td>
+              <td>{{ number_format($row->tools_count) }}</td>
               <td>{{ number_format($row->assets_count) }}</td>
               <td class="text-end">
                 <a href="{{ route('pnc-monitoring.inventory-companies.edit', $row) }}" class="btn btn-outline-primary-600 btn-sm">Edit</a>
@@ -41,7 +43,7 @@
             </tr>
           @empty
             <tr>
-              <td colspan="4" class="text-center text-secondary-light py-24">Belum ada perusahaan.</td>
+              <td colspan="5" class="text-center text-secondary-light py-24">Belum ada perusahaan.</td>
             </tr>
           @endforelse
         </tbody>

@@ -21,6 +21,52 @@ final class PncMonitoringInventoryCompanyRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:150'],
             'type' => ['nullable', 'string', 'max:30'],
+
+            'tools' => ['nullable', 'array'],
+            'tools.*.tool_master_id' => ['nullable', 'integer', 'exists:pnc_monitoring_inventory_tool_master,tool_master_id'],
+            'tools.*.quantity' => ['nullable', 'integer', 'min:1'],
+            'tools.*.inspector_name' => ['nullable', 'string', 'max:150'],
         ];
+    }
+
+    /**
+     * @return array{name: string, type: ?string}
+     */
+    public function corePayload(): array
+    {
+        $data = $this->validated();
+
+        return [
+            'name' => trim((string) $data['name']),
+            'type' => $this->blankToNull($data['type'] ?? null),
+        ];
+    }
+
+    /**
+     * @return list<array{tool_master_id:int,quantity:int,inspector_name:?string}>
+     */
+    public function toolsPayload(): array
+    {
+        $rows = [];
+        foreach ((array) $this->input('tools', []) as $row) {
+            $toolMasterId = (int) ($row['tool_master_id'] ?? 0);
+            if ($toolMasterId <= 0) {
+                continue;
+            }
+            $rows[] = [
+                'tool_master_id' => $toolMasterId,
+                'quantity' => max(1, (int) ($row['quantity'] ?? 1)),
+                'inspector_name' => $this->blankToNull($row['inspector_name'] ?? null),
+            ];
+        }
+
+        return $rows;
+    }
+
+    private function blankToNull(mixed $value): ?string
+    {
+        $text = trim((string) $value);
+
+        return $text === '' ? null : $text;
     }
 }
