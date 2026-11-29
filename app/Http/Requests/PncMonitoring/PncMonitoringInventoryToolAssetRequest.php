@@ -25,6 +25,7 @@ final class PncMonitoringInventoryToolAssetRequest extends FormRequest
         return [
             'tool_master_id' => ['required', 'integer', 'exists:pnc_monitoring_inventory_tool_master,tool_master_id'],
             'inventory_id' => ['nullable', 'string', 'max:50', Rule::unique('pnc_monitoring_inventory_tool_assets', 'inventory_id')->ignore($assetId, 'asset_id')],
+            'rfid_code' => ['nullable', 'string', 'max:100', Rule::unique('pnc_monitoring_inventory_tool_assets', 'rfid_code')->ignore($assetId, 'asset_id')],
             'brand' => ['nullable', 'string', 'max:100'],
             'model' => ['nullable', 'string', 'max:100'],
             'serial_number' => ['nullable', 'string', 'max:100'],

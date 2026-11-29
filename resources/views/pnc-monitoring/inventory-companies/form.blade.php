@@ -3,6 +3,8 @@
 @section('title', $mode === 'create' ? 'Tambah Perusahaan' : 'Edit Perusahaan')
 
 @section('css')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css">
 <style>
   .repeat-section .card-header { background-color: var(--bs-tertiary-bg, #F8F9FA); }
   .repeat-row-box {
@@ -36,7 +38,16 @@
       <div class="row g-3">
         <div class="col-md-8">
           <label class="form-label" for="name">Nama *</label>
-          <input type="text" name="name" id="name" class="form-control" value="{{ old('name', $row->name) }}" required>
+          @php $selectedName = old('name', $row->name); @endphp
+          <select name="name" id="name" class="form-select js-select2-tags" data-placeholder="Cari atau ketik nama perusahaan baru..." required>
+            <option value=""></option>
+            @if (filled($selectedName) && ! $companyNames->contains($selectedName))
+              <option value="{{ $selectedName }}" selected>{{ $selectedName }}</option>
+            @endif
+            @foreach ($companyNames as $n)
+              <option value="{{ $n }}" @selected($selectedName === $n)>{{ $n }}</option>
+            @endforeach
+          </select>
         </div>
         <div class="col-md-4">
           <label class="form-label" for="type">Tipe</label>
@@ -63,7 +74,7 @@
             @foreach ($companyTools as $item)
               <div class="row g-2 align-items-center repeat-row-box repeat-row">
                 <div class="col-md-5">
-                  <select name="tools[][tool_master_id]" class="form-select form-select-sm">
+                  <select name="tools[][tool_master_id]" class="form-select form-select-sm js-select2-tool" data-placeholder="Cari alat...">
                     <option value="">Pilih alat...</option>
                     @foreach ($toolMasters->groupBy(fn ($tm) => $tm->category?->name ?? 'Lainnya') as $categoryName => $group)
                       <optgroup label="{{ $categoryName }}">
@@ -78,7 +89,12 @@
                   <input type="number" min="1" name="tools[][quantity]" class="form-control form-control-sm" placeholder="Jumlah" value="{{ $item->quantity }}">
                 </div>
                 <div class="col-md-4">
-                  <input type="text" name="tools[][inspector_name]" class="form-control form-control-sm" placeholder="PIC Wajib Inspeksi" value="{{ $item->inspector_name }}">
+                  <select name="tools[][inspector_pengguna_id]" class="form-select form-select-sm js-select2-tool" data-placeholder="Cari PIC wajib inspeksi...">
+                    <option value="">Pilih PIC...</option>
+                    @foreach ($inspeksiPengguna as $p)
+                      <option value="{{ $p->id }}" @selected($item->inspector_pengguna_id === $p->id)>{{ $p->displayLabel() }}</option>
+                    @endforeach
+                  </select>
                 </div>
                 <div class="col-auto">
                   <button type="button" class="btn btn-outline-danger-600 btn-icon btn-sm" data-repeat-remove title="Hapus baris">
@@ -95,7 +111,7 @@
         <template id="tpl-tools">
           <div class="row g-2 align-items-center repeat-row-box repeat-row">
             <div class="col-md-5">
-              <select name="tools[][tool_master_id]" class="form-select form-select-sm">
+              <select name="tools[][tool_master_id]" class="form-select form-select-sm js-select2-tool" data-placeholder="Cari alat...">
                 <option value="">Pilih alat...</option>
                 @foreach ($toolMasters->groupBy(fn ($tm) => $tm->category?->name ?? 'Lainnya') as $categoryName => $group)
                   <optgroup label="{{ $categoryName }}">
@@ -110,7 +126,12 @@
               <input type="number" min="1" name="tools[][quantity]" class="form-control form-control-sm" placeholder="Jumlah" value="1">
             </div>
             <div class="col-md-4">
-              <input type="text" name="tools[][inspector_name]" class="form-control form-control-sm" placeholder="PIC Wajib Inspeksi">
+              <select name="tools[][inspector_pengguna_id]" class="form-select form-select-sm js-select2-tool" data-placeholder="Cari PIC wajib inspeksi...">
+                <option value="">Pilih PIC...</option>
+                @foreach ($inspeksiPengguna as $p)
+                  <option value="{{ $p->id }}">{{ $p->displayLabel() }}</option>
+                @endforeach
+              </select>
             </div>
             <div class="col-auto">
               <button type="button" class="btn btn-outline-danger-600 btn-icon btn-sm" data-repeat-remove title="Hapus baris">
@@ -131,6 +152,7 @@
 @endsection
 
 @section('scripts')
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 (() => {
   function refreshEmptyHint(key) {
@@ -141,6 +163,37 @@
     }
   }
 
+  function initSelect2(scope) {
+    if (typeof window.jQuery === 'undefined' || typeof window.jQuery.fn.select2 === 'undefined') {
+      setTimeout(() => initSelect2(scope), 100);
+      return;
+    }
+    const $ = window.jQuery;
+    $(scope).find('.js-select2-tags').each(function () {
+      if ($(this).hasClass('select2-hidden-accessible')) return;
+      $(this).select2({
+        theme: 'bootstrap-5',
+        width: '100%',
+        tags: true,
+        allowClear: true,
+        placeholder: $(this).data('placeholder') || '',
+        language: { noResults: function () { return 'Tidak ada hasil — tekan Enter untuk memakai nama ini.'; } },
+      });
+    });
+    $(scope).find('.js-select2-tool').each(function () {
+      if ($(this).hasClass('select2-hidden-accessible')) return;
+      $(this).select2({
+        theme: 'bootstrap-5',
+        width: '100%',
+        allowClear: true,
+        placeholder: $(this).data('placeholder') || '',
+        language: { noResults: function () { return 'Tidak ada alat ditemukan'; } },
+      });
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => initSelect2(document));
+
   document.addEventListener('click', (e) => {
     const addBtn = e.target.closest('[data-repeat-add]');
     if (addBtn) {
@@ -148,8 +201,10 @@
       const tpl = document.getElementById('tpl-' + key);
       const container = document.getElementById('rows-' + key);
       if (tpl && container) {
-        container.appendChild(tpl.content.cloneNode(true));
+        const clone = tpl.content.cloneNode(true);
+        container.appendChild(clone);
         refreshEmptyHint(key);
+        initSelect2(container.lastElementChild);
       }
       return;
     }

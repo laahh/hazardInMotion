@@ -17,7 +17,7 @@ final class PncMonitoringInventoryCompanyTool extends Model
         'company_id',
         'tool_master_id',
         'quantity',
-        'inspector_name',
+        'inspector_pengguna_id',
     ];
 
     protected function casts(): array
@@ -35,5 +35,10 @@ final class PncMonitoringInventoryCompanyTool extends Model
     public function toolMaster(): BelongsTo
     {
         return $this->belongsTo(PncMonitoringInventoryToolMaster::class, 'tool_master_id', 'tool_master_id');
+    }
+
+    public function inspectorPengguna(): BelongsTo
+    {
+        return $this->belongsTo(PncMonitoringInspeksiPengguna::class, 'inspector_pengguna_id', 'id');
     }
 }

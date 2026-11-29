@@ -40,6 +40,7 @@ final class PncMonitoringInventoryToolAsset extends Model
     protected $fillable = [
         'tool_master_id',
         'inventory_id',
+        'rfid_code',
         'brand',
         'model',
         'serial_number',
@@ -105,5 +106,14 @@ final class PncMonitoringInventoryToolAsset extends Model
     {
         return $this->hasOne(PncMonitoringInventoryToolInspectionRecord::class, 'asset_id', 'asset_id')
             ->latestOfMany('inspection_date');
+    }
+
+    /**
+     * Isi QR code label unit ini — nilai yang sama dipakai untuk pencarian manual
+     * di daftar Unit Aset (field `inventory_id`).
+     */
+    public function qrContent(): string
+    {
+        return $this->inventory_id ?? ('ASSET-'.$this->asset_id);
     }
 }

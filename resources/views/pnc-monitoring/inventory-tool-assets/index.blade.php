@@ -66,7 +66,7 @@
       <table class="table bordered-table mb-0">
         <thead>
           <tr>
-            <th>Inventory ID</th>
+            <th>Inventory ID / RFID</th>
             <th>Nama Alat</th>
             <th>Brand / Model</th>
             <th>Serial Number</th>
@@ -80,7 +80,12 @@
         <tbody>
           @forelse ($rows as $row)
             <tr>
-              <td>{{ $row->inventory_id ?? '-' }}</td>
+              <td>
+                <div>{{ $row->inventory_id ?? '-' }}</div>
+                @if ($row->rfid_code)
+                  <div class="text-xs text-secondary-light">RFID: {{ $row->rfid_code }}</div>
+                @endif
+              </td>
               <td><strong>{{ $row->toolMaster?->standard_name }}</strong><br><span class="text-xs text-secondary-light">{{ $row->toolMaster?->category?->name }}</span></td>
               <td>{{ trim(($row->brand ?? '').' '.($row->model ?? '')) ?: '-' }}</td>
               <td>{{ $row->serial_number ?? '-' }}</td>
@@ -100,6 +105,9 @@
               <td>{{ $row->location_detail ?? '-' }}</td>
               <td>{{ $row->ownerCompany?->name ?? '-' }}</td>
               <td class="text-end">
+                <a href="{{ route('pnc-monitoring.inventory-tool-assets.label', $row) }}" target="_blank" class="btn btn-outline-secondary btn-sm" title="Cetak label RFID/QR">
+                  <i class="ri-qr-code-line"></i> Label
+                </a>
                 <a href="{{ route('pnc-monitoring.inventory-tool-assets.edit', $row) }}" class="btn btn-outline-primary-600 btn-sm">Edit</a>
                 <form action="{{ route('pnc-monitoring.inventory-tool-assets.destroy', $row) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus unit aset ini?')">
                   @csrf

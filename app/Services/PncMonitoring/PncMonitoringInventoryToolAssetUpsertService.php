@@ -10,6 +10,10 @@ use Illuminate\Support\Facades\DB;
 
 final class PncMonitoringInventoryToolAssetUpsertService
 {
+    public function __construct(
+        private readonly PncMonitoringInventoryAssetProvisioningService $provisioning,
+    ) {}
+
     /**
      * @param  list<array<string, mixed>>  $rows
      */
@@ -37,7 +41,8 @@ final class PncMonitoringInventoryToolAssetUpsertService
                 }
 
                 if ($existing === null) {
-                    PncMonitoringInventoryToolAsset::query()->create($row);
+                    $asset = PncMonitoringInventoryToolAsset::query()->create($row);
+                    $this->provisioning->ensureCodes($asset);
                     $created++;
                     continue;
                 }

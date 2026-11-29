@@ -25,8 +25,16 @@
         </div>
         <div class="col-md-3">
           <label class="form-label" for="inventory_id">Inventory ID / Asset Tag</label>
-          <input type="text" name="inventory_id" id="inventory_id" class="form-control" value="{{ old('inventory_id', $row->inventory_id) }}">
+          <input type="text" name="inventory_id" id="inventory_id" class="form-control" placeholder="Kosongkan untuk dibuat otomatis" value="{{ old('inventory_id', $row->inventory_id) }}">
           @error('inventory_id')<div class="text-danger-600 text-xs">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="rfid_code">Kode RFID</label>
+          <input type="text" name="rfid_code" id="rfid_code" class="form-control" placeholder="Kosongkan untuk dibuat otomatis" value="{{ old('rfid_code', $row->rfid_code) }}">
+          @error('rfid_code')<div class="text-danger-600 text-xs">{{ $message }}</div>@enderror
+          @if ($mode === 'edit')
+            <a href="{{ route('pnc-monitoring.inventory-tool-assets.label', $row) }}" target="_blank" class="text-xs">Lihat & cetak label QR</a>
+          @endif
         </div>
         <div class="col-md-3">
           <label class="form-label" for="status_availability">Status Ketersediaan</label>

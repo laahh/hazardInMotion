@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Schema;
  * Template kepemilikan alat per perusahaan — daftar jenis alat yang dipegang
  * sebuah perusahaan, berapa jumlah itemnya, dan siapa PIC yang wajib
  * melakukan inspeksi untuk jenis alat tersebut di perusahaan itu.
+ * PIC merujuk ke `pnc_monitoring_inspeksi_pengguna` (akun login app ToolsInspeksi,
+ * dibuat manual lewat SQL — bukan hasil migrasi Laravel kita, lihat komentar di
+ * tabel aslinya) sehingga wajib dijalankan SETELAH tabel itu ada di database.
  * TIDAK dieksekusi otomatis — jalankan `php artisan migrate` manual setelah dikonfirmasi.
  */
 return new class extends Migration
@@ -21,7 +24,7 @@ return new class extends Migration
             $table->foreignId('company_id')->constrained('pnc_monitoring_inventory_companies', 'company_id', 'fk_inv_companytool_company')->cascadeOnDelete();
             $table->foreignId('tool_master_id')->constrained('pnc_monitoring_inventory_tool_master', 'tool_master_id', 'fk_inv_companytool_toolmaster');
             $table->unsignedInteger('quantity')->default(1);
-            $table->string('inspector_name', 150)->nullable();
+            $table->foreignId('inspector_pengguna_id')->nullable()->constrained('pnc_monitoring_inspeksi_pengguna', 'id', 'fk_inv_companytool_inspector');
             $table->timestamps();
 
             $table->index('company_id', 'idx_pnc_inv_companytool_company');

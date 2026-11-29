@@ -119,5 +119,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{inventoryToolAsset}/edit', [PncMonitoringInventoryToolAssetController::class, 'edit'])->whereNumber('inventoryToolAsset')->name('edit');
         Route::put('/{inventoryToolAsset}', [PncMonitoringInventoryToolAssetController::class, 'update'])->whereNumber('inventoryToolAsset')->name('update');
         Route::delete('/{inventoryToolAsset}', [PncMonitoringInventoryToolAssetController::class, 'destroy'])->whereNumber('inventoryToolAsset')->name('destroy');
+        Route::get('/{inventoryToolAsset}/qr', [PncMonitoringInventoryToolAssetController::class, 'qr'])->whereNumber('inventoryToolAsset')->name('qr');
+        Route::get('/{inventoryToolAsset}/label', [PncMonitoringInventoryToolAssetController::class, 'label'])->whereNumber('inventoryToolAsset')->name('label');
     });
 });

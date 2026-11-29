@@ -10,18 +10,25 @@ use App\Http\Requests\PncMonitoring\PncMonitoringInventoryToolAssetRequest;
 use App\Models\PncMonitoring\PncMonitoringInventoryCompany;
 use App\Models\PncMonitoring\PncMonitoringInventoryToolAsset;
 use App\Models\PncMonitoring\PncMonitoringInventoryToolMaster;
+use App\Services\PncMonitoring\PncMonitoringInventoryAssetProvisioningService;
 use App\Services\PncMonitoring\PncMonitoringInventoryToolAssetExcelExportService;
 use App\Services\PncMonitoring\PncMonitoringInventoryToolAssetExcelParser;
 use App\Services\PncMonitoring\PncMonitoringInventoryToolAssetExcelTemplateService;
 use App\Services\PncMonitoring\PncMonitoringInventoryToolAssetUpsertService;
+use App\Support\PncMonitoring\PncMonitoringAssetQrCodeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class PncMonitoringInventoryToolAssetController extends Controller
 {
+    public function __construct(
+        private readonly PncMonitoringInventoryAssetProvisioningService $provisioning,
+    ) {}
+
     public function index(Request $request): View
     {
         $q = trim((string) $request->string('q')->toString());
@@ -80,7 +87,8 @@ final class PncMonitoringInventoryToolAssetController extends Controller
 
     public function store(PncMonitoringInventoryToolAssetRequest $request): RedirectResponse
     {
-        PncMonitoringInventoryToolAsset::query()->create($request->validated());
+        $asset = PncMonitoringInventoryToolAsset::query()->create($request->validated());
+        $this->provisioning->ensureCodes($asset);
 
         return redirect()
             ->route('pnc-monitoring.inventory-tool-assets.index')
@@ -115,6 +123,22 @@ final class PncMonitoringInventoryToolAssetController extends Controller
         return redirect()
             ->route('pnc-monitoring.inventory-tool-assets.index')
             ->with('success', 'Unit aset dihapus.');
+    }
+
+    public function qr(PncMonitoringInventoryToolAsset $inventoryToolAsset, PncMonitoringAssetQrCodeService $qrCodeService): Response
+    {
+        return response($qrCodeService->svg($inventoryToolAsset->qrContent()), 200)
+            ->header('Content-Type', 'image/svg+xml')
+            ->header('Cache-Control', 'public, max-age=3600');
+    }
+
+    public function label(PncMonitoringInventoryToolAsset $inventoryToolAsset): View
+    {
+        $inventoryToolAsset->load('toolMaster', 'ownerCompany');
+
+        return view('pnc-monitoring.inventory-tool-assets.label', [
+            'row' => $inventoryToolAsset,
+        ]);
     }
 
     public function excelTemplate(PncMonitoringInventoryToolAssetExcelTemplateService $templates): StreamedResponse

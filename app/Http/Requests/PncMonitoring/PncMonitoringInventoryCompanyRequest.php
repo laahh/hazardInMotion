@@ -25,7 +25,7 @@ final class PncMonitoringInventoryCompanyRequest extends FormRequest
             'tools' => ['nullable', 'array'],
             'tools.*.tool_master_id' => ['nullable', 'integer', 'exists:pnc_monitoring_inventory_tool_master,tool_master_id'],
             'tools.*.quantity' => ['nullable', 'integer', 'min:1'],
-            'tools.*.inspector_name' => ['nullable', 'string', 'max:150'],
+            'tools.*.inspector_pengguna_id' => ['nullable', 'integer', 'exists:pnc_monitoring_inspeksi_pengguna,id'],
         ];
     }
 
@@ -43,7 +43,7 @@ final class PncMonitoringInventoryCompanyRequest extends FormRequest
     }
 
     /**
-     * @return list<array{tool_master_id:int,quantity:int,inspector_name:?string}>
+     * @return list<array{tool_master_id:int,quantity:int,inspector_pengguna_id:?int}>
      */
     public function toolsPayload(): array
     {
@@ -53,10 +53,11 @@ final class PncMonitoringInventoryCompanyRequest extends FormRequest
             if ($toolMasterId <= 0) {
                 continue;
             }
+            $inspectorId = (int) ($row['inspector_pengguna_id'] ?? 0);
             $rows[] = [
                 'tool_master_id' => $toolMasterId,
                 'quantity' => max(1, (int) ($row['quantity'] ?? 1)),
-                'inspector_name' => $this->blankToNull($row['inspector_name'] ?? null),
+                'inspector_pengguna_id' => $inspectorId > 0 ? $inspectorId : null,
             ];
         }
 
