@@ -272,6 +272,7 @@ final class IscPostEventTrackService
                     u.dedicated_site,
                     u.site_assignment,
                     u.functional_position,
+                    u.structural_position,
                     c.name AS company_name
                 FROM ".BesigmaSchema::qualify('users')." u
                 LEFT JOIN ".BesigmaSchema::qualify('companies')." c ON c.id = u.company_id
@@ -315,6 +316,7 @@ final class IscPostEventTrackService
                     u.dedicated_site,
                     u.site_assignment,
                     u.functional_position,
+                    u.structural_position,
                     c.name AS company_name
                 FROM ".BesigmaSchema::qualify('user_gps_latests')." g
                 INNER JOIN ".BesigmaSchema::qualify('users')." u ON u.id = g.user_id AND ".BesigmaSchema::flagIsFalse('u.is_deleted')."
@@ -558,7 +560,7 @@ final class IscPostEventTrackService
             'sid' => $sid,
             'name' => $name !== '' ? $name : ($sid !== '' ? $sid : 'User '.substr($userId, 0, 8)),
             'company' => $this->nullableString($row->company_name ?? null),
-            'job_title' => $this->nullableString($row->functional_position ?? null),
+            'job_title' => $this->nullableString($row->functional_position ?? $row->structural_position ?? null),
             'site' => $this->nullableString($row->dedicated_site ?? $row->site_assignment ?? null),
             'site_code' => $this->sites->codeFrom(null, $row->dedicated_site ?? null, $row->site_assignment ?? null),
             'point_count' => 0,
@@ -680,6 +682,7 @@ final class IscPostEventTrackService
                     u.sid_code,
                     u.fullname,
                     u.functional_position,
+                    u.structural_position,
                     u.dedicated_site,
                     c.name AS company_name,
                     b.name AS boundary_name,
@@ -719,7 +722,7 @@ final class IscPostEventTrackService
                 'sid' => $sid,
                 'name' => trim((string) ($row->fullname ?? '')) ?: $sid,
                 'company' => $this->nullableString($row->company_name ?? null),
-                'job_title' => $this->nullableString($row->functional_position ?? null),
+                'job_title' => $this->nullableString($row->functional_position ?? $row->structural_position ?? null),
                 'site' => $this->nullableString($row->dedicated_site ?? $row->site_name ?? null),
                 'site_code' => $this->sites->codeFrom($row->site_code_raw ?? null, $row->site_name ?? null, $row->dedicated_site ?? null),
                 'hazard_name' => $this->nullableString($row->boundary_name ?? null),
