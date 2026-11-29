@@ -3732,15 +3732,16 @@
       var card = document.createElement("article");
       card.className = "gm-hud-card gm-task" + (Number(row.id) === ivFocusId ? " is-on is-open" : "");
       card.style.animationDelay = (0.06 + i * 0.03) + "s";
-      var tagClass = row.status === "in_progress" ? "tag" : "tag is-in";
-      var tagText = row.status === "in_progress" ? "On progress" : "Open";
+      var isInProgress = row.status === "in_progress";
+      var tagClass = isInProgress ? "tag" : "tag is-in";
+      var tagText = isInProgress ? "Sudah terlaporkan" : "Open";
       if ((row.entity || "person") === "unit") {
         tagClass += " is-unit";
       }
       var meta = [row.sid, row.hazard_kind_label || row.hazard_name, row.site || row.site_code, formatDuration(row.duration_seconds)]
         .filter(Boolean)
         .join(" · ");
-      var formHtml = ivCanCreate
+      var formHtml = ivCanCreate && !isInProgress
         ? "<div class=\"gm-task-form\">" +
           "<div class=\"gm-task-actions\">" +
           "<button type=\"button\" class=\"gm-task-hazard\">Laporan Hazard</button>" +
