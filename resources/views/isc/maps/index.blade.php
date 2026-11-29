@@ -349,7 +349,7 @@
               <small>Open</small><b id="hud-iv-open">0</b>
             </button>
             <button type="button" class="gm-hud-metric is-tag" data-iv-status="in_progress">
-              <small>On progress</small><b id="hud-iv-progress">0</b>
+              <small>Sudah dilaporkan</small><b id="hud-iv-progress">0</b>
             </button>
           </div>
           <div class="gm-hud-sites" id="hud-iv-filters" role="group" aria-label="Filter task">
