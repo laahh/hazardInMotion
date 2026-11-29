@@ -28,6 +28,29 @@ class DrmBerandaTest extends TestCase
         $this->assertSame(['none', 0], DrmBeranda::status(0, DrmBeranda::INSIDEN));
     }
 
+    /**
+     * kategori() (satuan ketat per PJA: Terkontrol Penuh/Sebagian/Ada Gap/Tanpa Laporan — tabel per-PJA/Beranda
+     * PJA) harus pakai prioritas GAP DULUAN (G > K > T), sama dengan ekstra() yang dipakai kartu KPI
+     * Teridentifikasi & Terkontrol/Ada Gap/Open Risk — keputusan user 29 Nov 2026: baris dengan SEBAGIAN DL
+     * terkontrol DAN SEBAGIAN DL lain bermasalah dulunya kecatat "sebagian" (ok dicek duluan), padahal kartu KPI
+     * di halaman yang sama sudah mengategorikannya "Ada Gap" — bikin tabel per-PJA tidak sinkron dengan kartu.
+     */
+    public function test_kategori_satuan_ketat_prioritas_gap_duluan(): void
+    {
+        $kategori = new \ReflectionMethod(DrmBeranda::class, 'kategori');
+        $kategori->setAccessible(true);
+        $panggil = fn (int $n, int $ok, int $bm) => $kategori->invoke(null, [$n, $ok, $bm]);
+
+        $this->assertSame(1, $panggil(3, 3, 0), 'semua DL terkontrol, tanpa masalah = penuh');
+        $this->assertSame(2, $panggil(3, 1, 0), 'sebagian DL terkontrol, tanpa masalah di DL mana pun = sebagian');
+        $this->assertSame(4, $panggil(3, 0, 0), 'tanpa laporan sama sekali = tanpa laporan');
+        $this->assertSame(3, $panggil(3, 0, 1), 'tanpa DL terkontrol, ada yang bermasalah = ada gap');
+        // Kasus penentu: ADA DL terkontrol (ok=1) DAN ADA DL lain bermasalah (bm=1) sekaligus — harus "ada gap"
+        // (3), BUKAN "sebagian" (2), supaya sinkron dengan kartu KPI (G > K > T: gap mengalahkan deteksi).
+        $this->assertSame(3, $panggil(3, 1, 1), 'ada yang terkontrol TAPI ada juga yang bermasalah = tetap ada gap');
+        $this->assertSame(3, $panggil(4, 3, 1), 'mayoritas DL terkontrol TAPI salah satu juga bermasalah = tetap ada gap');
+    }
+
     public function test_urai_bit_jarang_dan_minggu_kalender_minggu_sabtu(): void
     {
         $this->assertSame([0 => 3, 2 => 17], DrmBeranda::urai('0:1,2:17,0:2'));

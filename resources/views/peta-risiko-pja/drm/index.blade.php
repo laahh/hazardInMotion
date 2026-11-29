@@ -78,6 +78,7 @@
   .dr-pl-luar > summary b { color: #6b4fbb; }
   .dr-pl-row.kepala { padding: 0 12px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #595c5e; }
   .dr-pl-row.kosong { border: 1px dashed rgba(0, 0, 0, .15); border-radius: 12px; margin-bottom: 6px; color: #595c5e; }
+  .dr-tercakup { color: #1e7a3c; font-weight: 600; }
   .dr-pl .r, .dr-pl-row .r { text-align: right; font-variant-numeric: tabular-nums; }
   .dr-pl-tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-left: 4px; background: #eef1fd; color: #3952bc; }
   .dr-pl-tag.milik { background: #e6f4ea; color: #1e7a3c; }
@@ -519,8 +520,11 @@
    * detail lokasi (keputusan user 17 Nov 2026); tab Semua PJA tetap memakai kategori spec per PJA.
    */
   const pitaAktif = () => adaUnik() && !!M.beranda.ringkas.ALL.ALL.pita;
-  const LBL_SPEC = { full: 'Terkontrol penuh', part: 'Terkontrol sebagian', gapo: 'Hanya laporan bermasalah', none: 'Tanpa laporan',
-    kFull: 'Terkontrol penuh', kPart: 'Sebagian', kGapo: 'Hanya bermasalah', kNone: 'Tanpa laporan' };
+  // Label "gapo" (keputusan user 29 Nov 2026): "Ada gap" — bukan lagi "Hanya bermasalah", sejak kategori() dibuat
+  // prioritas gap duluan (G > K > T, sama dengan kartu Teridentifikasi/Ada Gap/Open Risk) — baris bisa masuk sini
+  // walau SEBAGIAN DL-nya juga terkontrol, bukan cuma yang murni tanpa satu pun DL terkontrol.
+  const LBL_SPEC = { full: 'Terkontrol penuh', part: 'Terkontrol sebagian', gapo: 'Ada laporan bermasalah', none: 'Tanpa laporan',
+    kFull: 'Terkontrol penuh', kPart: 'Sebagian', kGapo: 'Ada gap', kNone: 'Tanpa laporan' };
   function LBL() {
     if (!pitaAktif()) return LBL_SPEC;
     const [atas, bawah] = M.beranda.ringkas.ALL.ALL.pita.map((x) => Math.round(100 * x));
@@ -1042,7 +1046,7 @@
     const L = [...peta.values()].filter((r) => r.v.t).sort((a, b) => (b.v.t - b.v.full) - (a.v.t - a.v.full) || b.v.t - a.v.t);
     const kosongan = [...peta.values()].length - L.length;
     $('#dr-tbl-grup').innerHTML = `<thead><tr><th style="min-width:240px">Detail lokasi</th><th style="min-width:200px">PJA</th><th style="min-width:180px">Komposisi</th>
-        <th class="r">Baris</th><th class="r">Terkontrol</th><th class="r">Hanya bermasalah</th><th class="r">Tanpa laporan</th><th>Laporan bermasalah</th></tr></thead><tbody>`
+        <th class="r">Baris</th><th class="r">Terkontrol</th><th class="r">Ada gap</th><th class="r">Tanpa laporan</th><th>Laporan bermasalah</th></tr></thead><tbody>`
       + (L.map(({ d, info, pja, v, v0 }) => {
         const buka = !!state.dlbuka[d];
         return `<tr class="br-a${buka ? ' open' : ''}" data-dl="${DR.esc(d)}" style="cursor:pointer">
@@ -1357,7 +1361,13 @@
       return byNama ? byNama[0] : null;
     };
     const dicakup = new Set(ada);
-    G.filter((g) => g.relasi === 'child').forEach((g) => { const idP = pemilikDariAnak(g); if (idP) dicakup.add(idP); });
+    const mitraPerPemilik = {};
+    G.filter((g) => g.relasi === 'child').forEach((g) => {
+      const idP = pemilikDariAnak(g);
+      if (!idP) return;
+      dicakup.add(idP);
+      (mitraPerPemilik[idP] ||= []).push(g.nama);
+    });
     const diam = pemilik.filter(([id]) => !ada.has(id));
     const nCp = G.filter((g) => g.relasi !== 'mapping').length;
     const sidMilik = new Set(G.flatMap((g) => g.pelapor.map((o) => kunciPelapor(o.sid, o.nama))));
@@ -1366,8 +1376,17 @@
     const LG = nLuar ? kelompokLuar(data, sidMilik, idTerkait) : [];
     const nPjaLuar = LG.filter((g) => g.id !== '').length;
 
+    // Pemilik yang sendirinya 0 laporan tapi TERCAKUP lewat Mitra Kerja-nya (lihat dicakup di atas) diberi
+    // keterangan berbeda — supaya "X dari Y PJA" di kartu/header tidak terlihat janggal dibanding baris yang
+    // kelihatan "0" di sini (keputusan user 29 Nov 2026, ditemukan dari laporan pengguna "kok cuma 2 dari 6").
     const utama = G.map(barisPjaPelapor).join('')
-      + diam.map(([, nama]) => `<div class="dr-pl-row kosong"><span><b>${DR.esc(nama)}</b></span><span class="r">0</span><span class="r">0</span><span class="dr-mute" style="grid-column:span 3">Tidak ada laporan di detail lokasi ini minggu ini</span></div>`).join('');
+      + diam.map(([id, nama]) => {
+        const mitra = mitraPerPemilik[id];
+        const ket = mitra
+          ? `Tidak melapor langsung — tercakup lewat Mitra Kerja: ${mitra.map((m) => DR.esc(m)).join(', ')}`
+          : 'Tidak ada laporan di detail lokasi ini minggu ini';
+        return `<div class="dr-pl-row kosong"><span><b>${DR.esc(nama)}</b></span><span class="r">0</span><span class="r">0</span><span class="${mitra ? 'dr-tercakup' : 'dr-mute'}" style="grid-column:span 3">${ket}</span></div>`;
+      }).join('');
     const bagianLuar = LG.length ? `<details class="dr-pl-luar"${nPjaLuar <= 8 ? ' open' : ''}>
         <summary><b>PJA lain yang melaporkan di lokasi ini · ${DR.fmt(nPjaLuar)} PJA${LG.some((g) => g.id === '') ? ' + pelapor non-PJA' : ''}</b>
           <span class="dr-mute">${DR.fmt(nLuar)} laporan oleh personil PJA yang bukan PJA lokasi ini, bukan PJA Mitra Kerja, dan bukan PJA BC-nya</span></summary>
@@ -1759,11 +1778,11 @@
     panel.innerHTML = `<div class="br-kpis">
         ${kartu(W.ok, 'var(--green-d)', `Terkontrol penuh · ${lingkup} · ${wk}`, 'full', true)}
         ${kartu(W.part, '#9A7300', 'Terkontrol sebagian', 'part', false)}
-        ${kartu(W.bm, W.bm, 'Hanya laporan bermasalah', 'gapo', false)}
+        ${kartu(W.bm, W.bm, 'Ada laporan bermasalah', 'gapo', false)}
         ${kartu(W.none, W.bm, 'Tanpa laporan', 'none', false)}
       </div>
       <div class="pr-card"><div class="br-rhead"><b class="t">Komposisi per minggu · ${lingkup}</b><span class="br-sum"><span>${DR.fmt(V.t)} baris</span><span>${gapTxt(V)}</span></span></div>
-        <div class="pr-card-body">${trenPeriode(P)}<div class="dr-legend">${[[W.ok, 'Terkontrol penuh'], [W.part, 'Sebagian'], [W.bm, 'Hanya bermasalah'], [W.none, 'Tanpa laporan']].map(([c, t]) => `<span><i style="--c:${c}"></i>${t}</span>`).join('')}</div></div></div>
+        <div class="pr-card-body">${trenPeriode(P)}<div class="dr-legend">${[[W.ok, 'Terkontrol penuh'], [W.part, 'Sebagian'], [W.bm, 'Ada gap'], [W.none, 'Tanpa laporan']].map(([c, t]) => `<span><i style="--c:${c}"></i>${t}</span>`).join('')}</div></div></div>
       ${tabelSitePeriode(w)}${tabelKelPeriode(P, w)}${tabelPjaPeriode(P, w)}
       <p class="dr-mute" style="margin-top:8px">Baris site/BC = jumlah baris tingkat PJA (satu detail lokasi bisa dimiliki 2 PJA), bukan baris unik. Terkontrol menurut catatan SAP, bukan bukti kondisi lapangan.</p>`;
     panel.querySelectorAll('.br-wc').forEach((c) => c.addEventListener('click', () => { state.w = +c.dataset.w; $('#dr-w').value = state.w; renderPeriode(); simpanUrl(); }));
@@ -1945,7 +1964,7 @@
     const r = [];
     if (o.none) r.push(['var(--amber)', `<b>Tanpa laporan:</b> ${DR.fmt(o.none)} baris. Konfirmasi aktivitasnya; bila berjalan, jadwalkan OAK/OBS.`]);
     if (o.part) r.push([DR.BW.part, `<b>Terkontrol sebagian:</b> ${DR.fmt(o.part)} baris. Lengkapi pengawasan di detail lokasi yang kosong.`]);
-    if (o.gapo) r.push(['var(--red)', `<b>Hanya bermasalah:</b> ${DR.fmt(o.gapo)} baris (belum closed ${o.g2}, berulang ${o.g3}, OAK Stop ${o.g4}).`]);
+    if (o.gapo) r.push(['var(--red)', `<b>Ada gap:</b> ${DR.fmt(o.gapo)} baris (belum closed ${o.g2}, berulang ${o.g3}, OAK Stop ${o.g4}).`]);
     if (o.atasGap) r.push(['var(--red)', `<b>% gap ${DR.pct(o.tot - o.full, o.tot)}</b> termasuk kuartil tertinggi antar PJA.`]);
     if (o.atasLewat) r.push(['var(--red)', `<b>Lewat janji:</b> ${DR.fmt(o.lewat)} temuan. Percepat penutupan.`]);
     if (o.atasLama) r.push(['#8A939C', `<b>Open > 30 hari:</b> ${DR.fmt(o.lama30)} temuan. Selesaikan atau eskalasi.`]);

@@ -462,10 +462,14 @@ class DrmBeranda
         return [$c[0] + 1, $c[1] + (int) $ok, $c[2] + (int) $bm, $c[3] | $m];
     }
 
-    /** Kategori satuan ketat dari [n DL, n terkontrol, n bermasalah, bit]: 1 penuh, 2 sebagian, 3 hanya bermasalah, 4 tanpa laporan. */
+    /** Kategori satuan ketat dari [n DL, n terkontrol, n bermasalah, bit]: 1 penuh, 2 sebagian, 3 ada gap, 4 tanpa laporan. */
     /**
      * Kategori + cakupan (per mil) satu baris dari [n DL, n terkontrol, n bermasalah, bit].
-     * Ketat (spec, per PJA): 1 penuh, 2 sebagian, 3 hanya bermasalah, 4 tanpa laporan.
+     * Ketat (spec, per PJA): 1 penuh, 2 sebagian, 3 ada gap, 4 tanpa laporan — prioritas GAP DULUAN (G > K > T,
+     * keputusan user 29 Nov 2026, menyamakan dengan ekstra()/idk-idg-tid di kartu KPI: kalau ADA DL bermasalah,
+     * baris langsung kategori gap, TIDAK PEDULI DL lain sudah terkontrol — sebelumnya kategori ini mengecek
+     * $ok dulu (baris bisa kecatat "sebagian" meski ada DL lain yang bermasalah), bikin tabel per-PJA/Beranda PJA
+     * tidak sinkron dengan kartu Teridentifikasi & Terkontrol / Ada Gap / Open Risk di halaman yang sama).
      * Pita (ringkasan baseline unik lintas banyak detail lokasi, keputusan user 17 Nov 2026):
      *   1 = ≥80% DL terkontrol, 2 = 20–80%, 3 = >0–20%, 4 = 0% (tidak terkontrol di DL mana pun).
      *
@@ -485,8 +489,11 @@ class DrmBeranda
     private static function kategori(array $st): int
     {
         [$n, $ok, $bm] = $st;
+        if ($bm > 0) {
+            return 3;
+        }
 
-        return $ok === $n ? 1 : ($ok > 0 ? 2 : ($bm > 0 ? 3 : 4));
+        return $ok === $n ? 1 : ($ok > 0 ? 2 : 4);
     }
 
     /** Tambah satu baris ketat ke vektor KOLOM_MGMT. */
