@@ -3,8 +3,8 @@
 @section('title', $mode === 'create' ? 'Tambah Perusahaan' : 'Edit Perusahaan')
 
 @section('css')
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css">
+<link rel="stylesheet" href="{{ asset('build/plugins/select2/css/select2.min.css') }}">
+<link rel="stylesheet" href="{{ asset('build/plugins/select2/css/select2-bootstrap4.css') }}">
 <style>
   .repeat-section .card-header { background-color: var(--bs-tertiary-bg, #F8F9FA); }
   .repeat-row-box {
@@ -21,6 +21,9 @@
     padding: 14px;
     text-align: center;
   }
+  /* Pastikan select2 selalu selebar kolom Bootstrap-nya — tanpa ini, lebar bisa
+     ikut content (sempit) saat diinisialisasi di dalam grid/flex row. */
+  .select2-container { width: 100% !important; min-width: 0; }
 </style>
 @endsection
 
@@ -71,10 +74,10 @@
         </div>
         <div class="card-body">
           <div id="rows-tools">
-            @foreach ($companyTools as $item)
+            @foreach ($companyTools as $index => $item)
               <div class="row g-2 align-items-center repeat-row-box repeat-row">
                 <div class="col-md-5">
-                  <select name="tools[][tool_master_id]" class="form-select form-select-sm js-select2-tool" data-placeholder="Cari alat...">
+                  <select name="tools[{{ $index }}][tool_master_id]" class="form-select form-select-sm js-select2-tool" data-placeholder="Cari alat...">
                     <option value="">Pilih alat...</option>
                     @foreach ($toolMasters->groupBy(fn ($tm) => $tm->category?->name ?? 'Lainnya') as $categoryName => $group)
                       <optgroup label="{{ $categoryName }}">
@@ -86,10 +89,10 @@
                   </select>
                 </div>
                 <div class="col-md-2">
-                  <input type="number" min="1" name="tools[][quantity]" class="form-control form-control-sm" placeholder="Jumlah" value="{{ $item->quantity }}">
+                  <input type="number" min="1" name="tools[{{ $index }}][quantity]" class="form-control form-control-sm" placeholder="Jumlah" value="{{ $item->quantity }}">
                 </div>
                 <div class="col-md-4">
-                  <select name="tools[][inspector_pengguna_id]" class="form-select form-select-sm js-select2-tool" data-placeholder="Cari PIC wajib inspeksi...">
+                  <select name="tools[{{ $index }}][inspector_pengguna_id]" class="form-select form-select-sm js-select2-tool" data-placeholder="Cari PIC wajib inspeksi...">
                     <option value="">Pilih PIC...</option>
                     @foreach ($inspeksiPengguna as $p)
                       <option value="{{ $p->id }}" @selected($item->inspector_pengguna_id === $p->id)>{{ $p->displayLabel() }}</option>
@@ -111,7 +114,7 @@
         <template id="tpl-tools">
           <div class="row g-2 align-items-center repeat-row-box repeat-row">
             <div class="col-md-5">
-              <select name="tools[][tool_master_id]" class="form-select form-select-sm js-select2-tool" data-placeholder="Cari alat...">
+              <select name="tools[__IDX__][tool_master_id]" class="form-select form-select-sm js-select2-tool" data-placeholder="Cari alat...">
                 <option value="">Pilih alat...</option>
                 @foreach ($toolMasters->groupBy(fn ($tm) => $tm->category?->name ?? 'Lainnya') as $categoryName => $group)
                   <optgroup label="{{ $categoryName }}">
@@ -123,10 +126,10 @@
               </select>
             </div>
             <div class="col-md-2">
-              <input type="number" min="1" name="tools[][quantity]" class="form-control form-control-sm" placeholder="Jumlah" value="1">
+              <input type="number" min="1" name="tools[__IDX__][quantity]" class="form-control form-control-sm" placeholder="Jumlah" value="1">
             </div>
             <div class="col-md-4">
-              <select name="tools[][inspector_pengguna_id]" class="form-select form-select-sm js-select2-tool" data-placeholder="Cari PIC wajib inspeksi...">
+              <select name="tools[__IDX__][inspector_pengguna_id]" class="form-select form-select-sm js-select2-tool" data-placeholder="Cari PIC wajib inspeksi...">
                 <option value="">Pilih PIC...</option>
                 @foreach ($inspeksiPengguna as $p)
                   <option value="{{ $p->id }}">{{ $p->displayLabel() }}</option>
@@ -152,9 +155,11 @@
 @endsection
 
 @section('scripts')
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="{{ asset('build/plugins/select2/js/select2.min.js') }}"></script>
 <script>
 (() => {
+  let toolRowIndex = {{ $companyTools->count() }};
+
   function refreshEmptyHint(key) {
     const container = document.getElementById('rows-' + key);
     const hint = document.querySelector('[data-empty-for="' + key + '"]');
@@ -172,7 +177,7 @@
     $(scope).find('.js-select2-tags').each(function () {
       if ($(this).hasClass('select2-hidden-accessible')) return;
       $(this).select2({
-        theme: 'bootstrap-5',
+        theme: 'bootstrap4',
         width: '100%',
         tags: true,
         allowClear: true,
@@ -183,7 +188,7 @@
     $(scope).find('.js-select2-tool').each(function () {
       if ($(this).hasClass('select2-hidden-accessible')) return;
       $(this).select2({
-        theme: 'bootstrap-5',
+        theme: 'bootstrap4',
         width: '100%',
         allowClear: true,
         placeholder: $(this).data('placeholder') || '',
@@ -202,6 +207,12 @@
       const container = document.getElementById('rows-' + key);
       if (tpl && container) {
         const clone = tpl.content.cloneNode(true);
+        if (key === 'tools') {
+          const idx = toolRowIndex++;
+          clone.querySelectorAll('[name]').forEach((el) => {
+            el.name = el.name.replace('__IDX__', String(idx));
+          });
+        }
         container.appendChild(clone);
         refreshEmptyHint(key);
         initSelect2(container.lastElementChild);
