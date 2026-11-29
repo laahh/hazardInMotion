@@ -81,6 +81,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{inventoryCompany}/edit', [PncMonitoringInventoryCompanyController::class, 'edit'])->whereNumber('inventoryCompany')->name('edit');
         Route::put('/{inventoryCompany}', [PncMonitoringInventoryCompanyController::class, 'update'])->whereNumber('inventoryCompany')->name('update');
         Route::delete('/{inventoryCompany}', [PncMonitoringInventoryCompanyController::class, 'destroy'])->whereNumber('inventoryCompany')->name('destroy');
+        Route::get('/{inventoryCompany}/labels', [PncMonitoringInventoryCompanyController::class, 'labels'])->whereNumber('inventoryCompany')->name('labels');
     });
 
     Route::prefix('inventory-tool-master')->name('inventory-tool-master.')->group(function (): void {

@@ -180,11 +180,11 @@
               </form>
             @endif
             <div id="rows-{{ $rep['key'] }}">
-              @foreach ($rep['rows'] as $item)
+              @foreach ($rep['rows'] as $index => $item)
                 <div class="row g-2 align-items-center repeat-row-box repeat-row">
                   @foreach ($rep['fields'] as [$field, $label, $type, $col])
                     <div class="{{ $col }}">
-                      <input type="{{ $type }}" name="{{ $rep['key'] }}[][{{ $field }}]" class="form-control form-control-sm" placeholder="{{ $label }}" value="{{ $item->{$field} }}">
+                      <input type="{{ $type }}" name="{{ $rep['key'] }}[{{ $index }}][{{ $field }}]" class="form-control form-control-sm" placeholder="{{ $label }}" value="{{ $item->{$field} }}">
                     </div>
                   @endforeach
                   <div class="col-auto">
@@ -203,7 +203,7 @@
             <div class="row g-2 align-items-center repeat-row-box repeat-row">
               @foreach ($rep['fields'] as [$field, $label, $type, $col])
                 <div class="{{ $col }}">
-                  <input type="{{ $type }}" name="{{ $rep['key'] }}[][{{ $field }}]" class="form-control form-control-sm" placeholder="{{ $label }}">
+                  <input type="{{ $type }}" name="{{ $rep['key'] }}[__IDX__][{{ $field }}]" class="form-control form-control-sm" placeholder="{{ $label }}">
                 </div>
               @endforeach
               <div class="col-auto">
@@ -251,13 +251,13 @@
             </form>
           @endif
           <div id="rows-checklist_items">
-            @foreach ($checklistItems as $item)
+            @foreach ($checklistItems as $index => $item)
               <div class="row g-2 align-items-center repeat-row-box repeat-row">
                 <div class="col-6">
-                  <input type="text" name="checklist_items[][komponen_diperiksa]" class="form-control form-control-sm" placeholder="Komponen Diperiksa" value="{{ $item->komponen_diperiksa }}">
+                  <input type="text" name="checklist_items[{{ $index }}][komponen_diperiksa]" class="form-control form-control-sm" placeholder="Komponen Diperiksa" value="{{ $item->komponen_diperiksa }}">
                 </div>
                 <div class="col-5">
-                  <input type="text" name="checklist_items[][kriteria_pemeriksaan]" class="form-control form-control-sm" placeholder="Kriteria Pemeriksaan" value="{{ $item->kriteria_pemeriksaan }}">
+                  <input type="text" name="checklist_items[{{ $index }}][kriteria_pemeriksaan]" class="form-control form-control-sm" placeholder="Kriteria Pemeriksaan" value="{{ $item->kriteria_pemeriksaan }}">
                 </div>
                 <div class="col-auto">
                   <button type="button" class="btn btn-outline-danger-600 btn-icon btn-sm" data-repeat-remove title="Hapus baris">
@@ -274,10 +274,10 @@
         <template id="tpl-checklist_items">
           <div class="row g-2 align-items-center repeat-row-box repeat-row">
             <div class="col-6">
-              <input type="text" name="checklist_items[][komponen_diperiksa]" class="form-control form-control-sm" placeholder="Komponen Diperiksa">
+              <input type="text" name="checklist_items[__IDX__][komponen_diperiksa]" class="form-control form-control-sm" placeholder="Komponen Diperiksa">
             </div>
             <div class="col-5">
-              <input type="text" name="checklist_items[][kriteria_pemeriksaan]" class="form-control form-control-sm" placeholder="Kriteria Pemeriksaan">
+              <input type="text" name="checklist_items[__IDX__][kriteria_pemeriksaan]" class="form-control form-control-sm" placeholder="Kriteria Pemeriksaan">
             </div>
             <div class="col-auto">
               <button type="button" class="btn btn-outline-danger-600 btn-icon btn-sm" data-repeat-remove title="Hapus baris">
@@ -323,16 +323,16 @@
             </form>
           @endif
           <div id="rows-usage_rules">
-            @foreach ($usageRules as $item)
+            @foreach ($usageRules as $index => $item)
               <div class="row g-2 align-items-center repeat-row-box repeat-row">
                 <div class="col-2">
-                  <select name="usage_rules[][rule_type]" class="form-select form-select-sm">
+                  <select name="usage_rules[{{ $index }}][rule_type]" class="form-select form-select-sm">
                     <option value="do" @selected($item->rule_type === 'do')>Do</option>
                     <option value="dont" @selected($item->rule_type === 'dont')>Don't</option>
                   </select>
                 </div>
                 <div class="col-9">
-                  <input type="text" name="usage_rules[][description]" class="form-control form-control-sm" placeholder="Deskripsi" value="{{ $item->description }}">
+                  <input type="text" name="usage_rules[{{ $index }}][description]" class="form-control form-control-sm" placeholder="Deskripsi" value="{{ $item->description }}">
                 </div>
                 <div class="col-auto">
                   <button type="button" class="btn btn-outline-danger-600 btn-icon btn-sm" data-repeat-remove title="Hapus baris">
@@ -349,13 +349,13 @@
         <template id="tpl-usage_rules">
           <div class="row g-2 align-items-center repeat-row-box repeat-row">
             <div class="col-2">
-              <select name="usage_rules[][rule_type]" class="form-select form-select-sm">
+              <select name="usage_rules[__IDX__][rule_type]" class="form-select form-select-sm">
                 <option value="do">Do</option>
                 <option value="dont">Don't</option>
               </select>
             </div>
             <div class="col-9">
-              <input type="text" name="usage_rules[][description]" class="form-control form-control-sm" placeholder="Deskripsi">
+              <input type="text" name="usage_rules[__IDX__][description]" class="form-control form-control-sm" placeholder="Deskripsi">
             </div>
             <div class="col-auto">
               <button type="button" class="btn btn-outline-danger-600 btn-icon btn-sm" data-repeat-remove title="Hapus baris">
@@ -401,13 +401,13 @@
             </form>
           @endif
           <div id="rows-attributes">
-            @foreach ($attributes as $item)
+            @foreach ($attributes as $index => $item)
               <div class="row g-2 align-items-center repeat-row-box repeat-row">
                 <div class="col-5">
-                  <input type="text" name="attributes[][attribute_name]" class="form-control form-control-sm" placeholder="Nama Atribut" value="{{ $item->attribute_name }}">
+                  <input type="text" name="attributes[{{ $index }}][attribute_name]" class="form-control form-control-sm" placeholder="Nama Atribut" value="{{ $item->attribute_name }}">
                 </div>
                 <div class="col-6">
-                  <input type="text" name="attributes[][attribute_value]" class="form-control form-control-sm" placeholder="Nilai" value="{{ $item->attribute_value }}">
+                  <input type="text" name="attributes[{{ $index }}][attribute_value]" class="form-control form-control-sm" placeholder="Nilai" value="{{ $item->attribute_value }}">
                 </div>
                 <div class="col-auto">
                   <button type="button" class="btn btn-outline-danger-600 btn-icon btn-sm" data-repeat-remove title="Hapus baris">
@@ -424,10 +424,10 @@
         <template id="tpl-attributes">
           <div class="row g-2 align-items-center repeat-row-box repeat-row">
             <div class="col-5">
-              <input type="text" name="attributes[][attribute_name]" class="form-control form-control-sm" placeholder="Nama Atribut">
+              <input type="text" name="attributes[__IDX__][attribute_name]" class="form-control form-control-sm" placeholder="Nama Atribut">
             </div>
             <div class="col-6">
-              <input type="text" name="attributes[][attribute_value]" class="form-control form-control-sm" placeholder="Nilai">
+              <input type="text" name="attributes[__IDX__][attribute_value]" class="form-control form-control-sm" placeholder="Nilai">
             </div>
             <div class="col-auto">
               <button type="button" class="btn btn-outline-danger-600 btn-icon btn-sm" data-repeat-remove title="Hapus baris">
@@ -445,6 +445,63 @@
     </form>
   </div>
 </div>
+
+@if ($mode === 'edit')
+  @php $toolAssets = $row->relationLoaded('assets') ? $row->assets : collect(); @endphp
+  <div class="card shadow-none border mb-24">
+    <div class="card-header">
+      <h6 class="mb-0">Unit Aset Terdaftar &amp; QR Code</h6>
+      <p class="text-secondary-light text-xs mb-0">Semua unit fisik jenis alat ini yang sudah terdaftar, di semua perusahaan — tiap unit punya Inventory ID, kode RFID, dan QR sendiri.</p>
+    </div>
+    <div class="card-body">
+      @if ($toolAssets->isEmpty())
+        <p class="text-secondary-light text-sm mb-0">Belum ada unit aset untuk jenis alat ini. Unit dibuat otomatis lewat halaman Perusahaan (isi jumlah di "Alat yang Dimiliki"), atau tambah manual lewat Unit Aset.</p>
+      @else
+        <div class="table-responsive">
+          <table class="table bordered-table mb-0 align-middle">
+            <thead>
+              <tr>
+                <th>QR</th>
+                <th>Inventory ID / RFID</th>
+                <th>Perusahaan</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @foreach ($toolAssets as $asset)
+                <tr>
+                  <td><img src="{{ route('pnc-monitoring.inventory-tool-assets.qr', $asset) }}" alt="QR" width="48" height="48"></td>
+                  <td>
+                    <div>{{ $asset->inventory_id }}</div>
+                    <div class="text-xs text-secondary-light">RFID: {{ $asset->rfid_code ?? '-' }}</div>
+                  </td>
+                  <td>{{ $asset->ownerCompany?->name ?? '-' }}</td>
+                  <td>
+                    @php
+                      $badge = match($asset->status_availability) {
+                        'Available' => 'bg-success-focus text-success-main',
+                        'Checked-out' => 'bg-warning-focus text-warning-main',
+                        'In Repair' => 'bg-info-focus text-info-main',
+                        'Scrapped' => 'bg-danger-focus text-danger-main',
+                        default => 'bg-neutral-200 text-neutral-600',
+                      };
+                    @endphp
+                    <span class="badge {{ $badge }}">{{ $asset->status_availability }}</span>
+                  </td>
+                  <td class="text-end">
+                    <a href="{{ route('pnc-monitoring.inventory-tool-assets.label', $asset) }}" target="_blank" class="btn btn-outline-secondary btn-sm">Label</a>
+                    <a href="{{ route('pnc-monitoring.inventory-tool-assets.edit', $asset) }}" class="btn btn-outline-primary-600 btn-sm">Edit</a>
+                  </td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </div>
+      @endif
+    </div>
+  </div>
+@endif
 @endsection
 
 @section('scripts')
@@ -473,6 +530,18 @@
     }
   }
 
+  // Tiap baris butuh index eksplisit yang SAMA untuk semua field-nya
+  // (name="key[idx][field]"), karena name="key[][field]" tidak dikelompokkan
+  // PHP per baris saat ada lebih dari satu field per baris.
+  const rowIndexCounters = {};
+  function nextRowIndex(key) {
+    if (!(key in rowIndexCounters)) {
+      const container = document.getElementById('rows-' + key);
+      rowIndexCounters[key] = container ? container.children.length : 0;
+    }
+    return rowIndexCounters[key]++;
+  }
+
   document.addEventListener('click', (e) => {
     const addBtn = e.target.closest('[data-repeat-add]');
     if (addBtn) {
@@ -480,7 +549,12 @@
       const tpl = document.getElementById('tpl-' + key);
       const container = document.getElementById('rows-' + key);
       if (tpl && container) {
-        container.appendChild(tpl.content.cloneNode(true));
+        const clone = tpl.content.cloneNode(true);
+        const idx = nextRowIndex(key);
+        clone.querySelectorAll('[name]').forEach((el) => {
+          el.name = el.name.replace('__IDX__', String(idx));
+        });
+        container.appendChild(clone);
         refreshEmptyHint(key);
       }
       return;

@@ -87,6 +87,7 @@ final class PncMonitoringInventoryToolMasterController extends Controller
             'category', 'functions', 'inspectionMethods', 'safetyFeatures',
             'standards', 'checklistItems', 'usageRules', 'attributes',
         ]);
+        $inventoryToolMaster->load(['assets' => fn ($q) => $q->with('ownerCompany')->orderBy('asset_id')]);
 
         return view('pnc-monitoring.inventory-tool-master.form', [
             'mode' => 'edit',

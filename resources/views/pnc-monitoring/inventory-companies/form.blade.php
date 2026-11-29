@@ -152,6 +152,70 @@
     </form>
   </div>
 </div>
+
+@if ($mode === 'edit')
+  @php $assets = $row->relationLoaded('assets') ? $row->assets : collect(); @endphp
+  <div class="card shadow-none border mb-24">
+    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div>
+        <h6 class="mb-0">Unit Aset Terdaftar &amp; QR Code</h6>
+        <p class="text-secondary-light text-xs mb-0">Unit fisik yang sudah dibuat otomatis dari template di atas — tiap unit punya Inventory ID, kode RFID, dan QR sendiri.</p>
+      </div>
+      @if ($assets->isNotEmpty())
+        <a href="{{ route('pnc-monitoring.inventory-companies.labels', $row) }}" target="_blank" class="btn btn-outline-secondary btn-sm">
+          <i class="ri-printer-line"></i> Cetak Semua Label ({{ $assets->count() }})
+        </a>
+      @endif
+    </div>
+    <div class="card-body">
+      @if ($assets->isEmpty())
+        <p class="text-secondary-light text-sm mb-0">Belum ada unit aset. Isi "Jumlah" pada template di atas lalu klik Simpan — unit aset beserta QR/RFID-nya akan dibuat otomatis.</p>
+      @else
+        <div class="table-responsive">
+          <table class="table bordered-table mb-0 align-middle">
+            <thead>
+              <tr>
+                <th>QR</th>
+                <th>Inventory ID / RFID</th>
+                <th>Nama Alat</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @foreach ($assets as $asset)
+                <tr>
+                  <td><img src="{{ route('pnc-monitoring.inventory-tool-assets.qr', $asset) }}" alt="QR" width="48" height="48"></td>
+                  <td>
+                    <div>{{ $asset->inventory_id }}</div>
+                    <div class="text-xs text-secondary-light">RFID: {{ $asset->rfid_code ?? '-' }}</div>
+                  </td>
+                  <td>{{ $asset->toolMaster?->standard_name }}</td>
+                  <td>
+                    @php
+                      $badge = match($asset->status_availability) {
+                        'Available' => 'bg-success-focus text-success-main',
+                        'Checked-out' => 'bg-warning-focus text-warning-main',
+                        'In Repair' => 'bg-info-focus text-info-main',
+                        'Scrapped' => 'bg-danger-focus text-danger-main',
+                        default => 'bg-neutral-200 text-neutral-600',
+                      };
+                    @endphp
+                    <span class="badge {{ $badge }}">{{ $asset->status_availability }}</span>
+                  </td>
+                  <td class="text-end">
+                    <a href="{{ route('pnc-monitoring.inventory-tool-assets.label', $asset) }}" target="_blank" class="btn btn-outline-secondary btn-sm">Label</a>
+                    <a href="{{ route('pnc-monitoring.inventory-tool-assets.edit', $asset) }}" class="btn btn-outline-primary-600 btn-sm">Edit</a>
+                  </td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </div>
+      @endif
+    </div>
+  </div>
+@endif
 @endsection
 
 @section('scripts')

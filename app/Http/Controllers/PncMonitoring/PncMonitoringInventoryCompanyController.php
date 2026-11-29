@@ -60,6 +60,7 @@ final class PncMonitoringInventoryCompanyController extends Controller
     public function edit(PncMonitoringInventoryCompany $inventoryCompany): View
     {
         $inventoryCompany->load('tools.toolMaster', 'tools.inspectorPengguna');
+        $inventoryCompany->load(['assets' => fn ($q) => $q->with('toolMaster')->orderBy('tool_master_id')->orderBy('asset_id')]);
 
         return view('pnc-monitoring.inventory-companies.form', [
             'mode' => 'edit',
@@ -83,6 +84,15 @@ final class PncMonitoringInventoryCompanyController extends Controller
         return redirect()
             ->route('pnc-monitoring.inventory-companies.edit', $inventoryCompany)
             ->with('success', $this->savedMessage('Perusahaan diperbarui.', $created));
+    }
+
+    public function labels(PncMonitoringInventoryCompany $inventoryCompany): View
+    {
+        $inventoryCompany->load(['assets' => fn ($q) => $q->with('toolMaster')->orderBy('tool_master_id')->orderBy('asset_id')]);
+
+        return view('pnc-monitoring.inventory-companies.labels', [
+            'company' => $inventoryCompany,
+        ]);
     }
 
     public function destroy(PncMonitoringInventoryCompany $inventoryCompany): RedirectResponse
