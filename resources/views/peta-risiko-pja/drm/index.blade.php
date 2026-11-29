@@ -1345,7 +1345,19 @@
     const G = data.pja.map((g) => { const r = relasi(g); return r ? { ...g, ...r } : null; }).filter(Boolean)
       .sort((p, q) => urutRel[p.relasi] - urutRel[q.relasi] || q.n - p.n || String(p.nama).localeCompare(String(q.nama)));
     const idTerkait = new Set(G.map((g) => g.id));
+    // PJA pemilik yang melapor LANGSUNG (dipakai baris "diam" di bawah — tetap transparan siapa yang benar-benar
+    // belum lapor sendiri). Beda dengan "dicakup" (dipakai kartu %): ikut PJA pemilik yang belum lapor sendiri
+    // tapi SALAH SATU Mitra Kerja-nya sudah lapor di lokasi ini — keputusan user 29 Nov 2026, supaya kartu
+    // ringkas tidak menampilkan 0% padahal lokasinya sudah ada yang melapor (oleh Mitra Kerja pemiliknya).
     const ada = new Set(G.filter((g) => g.relasi === 'mapping').map((g) => g.id));
+    const pemilikDariAnak = (g) => {
+      const byId = pemilik.find(([id]) => id === g.induk);
+      if (byId) return byId[0];
+      const byNama = pemilik.find(([, nama]) => norm(nama) === norm(g.induk_nama));
+      return byNama ? byNama[0] : null;
+    };
+    const dicakup = new Set(ada);
+    G.filter((g) => g.relasi === 'child').forEach((g) => { const idP = pemilikDariAnak(g); if (idP) dicakup.add(idP); });
     const diam = pemilik.filter(([id]) => !ada.has(id));
     const nCp = G.filter((g) => g.relasi !== 'mapping').length;
     const sidMilik = new Set(G.flatMap((g) => g.pelapor.map((o) => kunciPelapor(o.sid, o.nama))));
@@ -1362,15 +1374,17 @@
         ${KEPALA_PJA_PELAPOR}${LG.map(barisPjaPelapor).join('')}</details>` : '';
 
     const html = `<div class="dr-pl-wrap">
-        <div class="dr-pl-head"><b>PJA lokasi ini yang melaporkan · ${DR.fmt(ada.size)} dari ${DR.fmt(pemilik.length)} PJA${nCp ? ` + ${DR.fmt(nCp)} PJA Mitra Kerja/BC` : ''}</b>
+        <div class="dr-pl-head"><b>PJA lokasi ini yang melaporkan · ${DR.fmt(dicakup.size)} dari ${DR.fmt(pemilik.length)} PJA${nCp ? ` + ${DR.fmt(nCp)} PJA Mitra Kerja/BC` : ''}</b>
           <span class="dr-mute">${DR.fmt(nMilik)} laporan oleh personil PJA lokasi ini${nCp ? ' beserta PJA Mitra Kerja/BC-nya' : ''}</span>
           <span class="dr-pl-leg">${JENIS_SAP.map(([, t, c]) => `<span><i style="--c:${c}"></i>${t}</span>`).join('')}</span></div>
         ${pemilik.length ? KEPALA_PJA_PELAPOR + utama : ''}
         ${bagianLuar}
-        <p class="dr-mute" style="font-size:12px;margin:6px 0 0">PJA pelapor = penugasan aktif pelapor di master PJA (m_pja_emp). Bagian atas = PJA mapping lokasi ini beserta PJA Mitra Kerja-nya (m_pja.id_parent = PJA lokasi) dan PJA BC-nya. Bagian "PJA lain" hanya berisi pelapor di luar itu; pelapor yang terdaftar di beberapa PJA dihitung di setiap PJA-nya. Klik baris untuk melihat komposisi dan daftar pelapor.</p></div>`;
+        <p class="dr-mute" style="font-size:12px;margin:6px 0 0">PJA pelapor = penugasan aktif pelapor di master PJA (m_pja_emp). Bagian atas = PJA mapping lokasi ini beserta PJA Mitra Kerja-nya (m_pja.id_parent = PJA lokasi) dan PJA BC-nya. Bagian "PJA lain" hanya berisi pelapor di luar itu; pelapor yang terdaftar di beberapa PJA dihitung di setiap PJA-nya. Klik baris untuk melihat komposisi dan daftar pelapor. "X dari Y PJA" di atas menghitung PJA pemilik lokasi yang SUDAH tercakup laporan — baik melapor sendiri maupun lewat Mitra Kerja-nya (baris pemilik yang belum lapor langsung tetap ditampilkan 0 di bawah, demi transparansi).</p></div>`;
     // Keputusan user 27 Nov 2026: kartu ringkas (persentase) di baris, detail lengkap (termasuk "PJA lain") di modal.
-    const sub = `${DR.fmt(ada.size)} dari ${DR.fmt(pemilik.length)} PJA melapor${nCp ? ` + ${DR.fmt(nCp)} PJA Mitra Kerja/BC` : ''}${nPjaLuar ? ` · ${DR.fmt(nPjaLuar)} PJA lain melapor` : ''}`;
-    return { persen: pctI(ada.size, pemilik.length), sub, html };
+    // Keputusan user 29 Nov 2026: persen/sub memakai "dicakup" (pemilik + tercakup lewat Mitra Kerja), bukan "ada"
+    // (pemilik lapor langsung saja) — supaya kartu ringkas tidak menampilkan 0% padahal Mitra Kerja-nya sudah lapor.
+    const sub = `${DR.fmt(dicakup.size)} dari ${DR.fmt(pemilik.length)} PJA melapor${nCp ? ` + ${DR.fmt(nCp)} PJA Mitra Kerja/BC` : ''}${nPjaLuar ? ` · ${DR.fmt(nPjaLuar)} PJA lain melapor` : ''}`;
+    return { persen: pctI(dicakup.size, pemilik.length), sub, html };
   }
 
   function isiSap(data) {

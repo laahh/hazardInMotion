@@ -31,10 +31,25 @@ class Kernel extends ConsoleKernel
             ->dailyAt('17:00')
             ->appendOutputTo(storage_path('logs/dashboard-screenshot.log'));
 
-        // Peta Risiko PJA (DRM 2.1): hitung ulang dari ClickHouse OBDS tiap pagi (data sampai kemarin)
+        // Turunkan label OAK dari master OAK ClickHouse (obds.m_oak_activity/m_oak_sub_activity) tiap pagi SEBELUM
+        // sync — keputusan user 29 Nov 2026: dulu cuma dijalankan manual sekali lalu tidak pernah diulang, sampai
+        // daftar sub aktivitas OAK di lapangan jauh lebih lengkap dari label di master (47% volume laporan OAK
+        // tidak ketangkap — lihat investigasi "Tidak Teridentifikasi (Open Risk)" melonjak). Dijadwalkan rutin
+        // supaya drift ini tidak terulang; tetap aman diulang (cuma mengganti label bersumber "kurasi aktivitas OAK").
+        $schedule->command('peta-risiko:master-db --turunkan-oak')
+            ->timezone('Asia/Makassar')
+            ->dailyAt('05:00')
+            ->withoutOverlapping(30)
+            ->appendOutputTo(storage_path('logs/peta-risiko-turunkan-oak.log'));
+
+        // Peta Risiko PJA (DRM 2.1): hitung ulang dari ClickHouse OBDS setiap 10 menit (keputusan user 29 Nov
+        // 2026, menerima risiko beban server/ClickHouse meski proses ini pernah kehabisan memori di produksi dan
+        // dashboard-nya sendiri berbasis mingguan — lihat DrmSnapshotBuilder::ringkasUnik). withoutOverlapping(120)
+        // tetap dipertahankan: kalau satu proses sync masih berjalan >10 menit, jadwal berikutnya dilewati
+        // (bukan ditumpuk), jadi frekuensi efektif mengikuti durasi sync yang sesungguhnya.
         $schedule->command('peta-risiko:sync')
             ->timezone('Asia/Makassar')
-            ->dailyAt('05:30')
+            ->everyTenMinutes()
             ->withoutOverlapping(120)
             ->appendOutputTo(storage_path('logs/peta-risiko-sync.log'));
 
