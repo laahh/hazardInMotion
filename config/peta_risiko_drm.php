@@ -10,8 +10,14 @@
 
 return [
 
-    /* Jendela sinyal SAP untuk status (hari) dan panjang strip harian (hari). */
-    'jendela_hari' => (int) env('PETA_RISIKO_JENDELA_HARI', 28),
+    /*
+    | Jendela sinyal SAP untuk status (hari) dan panjang strip harian (hari).
+    | Diubah dari 28 (rolling trailing-window) ke 7 (keputusan user 30 Nov 2026): status "teridentifikasi"
+    | per titik minggu kini hanya menghitung laporan SAP di MINGGU ITU SENDIRI (7 hari), bukan 28 hari ke
+    | belakang — supaya kartu KPI, tren per minggu, coverage, dan Excel mapping semuanya mencerminkan
+    | minggu kalender murni, tidak overlap dengan minggu sebelumnya.
+    */
+    'jendela_hari' => (int) env('PETA_RISIKO_JENDELA_HARI', 7),
     'strip_hari' => (int) env('PETA_RISIKO_STRIP_HARI', 84),
 
     /*
