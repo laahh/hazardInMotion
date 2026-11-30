@@ -130,6 +130,31 @@ class DrmBeranda
         return $hasil;
     }
 
+    /** Kebalikan dari urai(): [0 => 3, 2 => 17] → "0:3,2:17". */
+    private static function tulisJarang(array $bit): string
+    {
+        ksort($bit);
+
+        return implode(',', array_map(fn ($i, $b) => $i.':'.$b, array_keys($bit), $bit));
+    }
+
+    /**
+     * Saring bukti mingguan (bit "w") supaya hanya minggu yang punya laporan SAP dari perusahaan aktif
+     * yang dihitung — laporan BC / subkon lain / minecont lain di lokasi yang sama tidak ikut menghitung
+     * sebagai identifikasi perusahaan ini (keputusan user 30 Nov 2026, lihat DrmSql::evidensiPerusahaan()).
+     * Bit harian ("h", dipakai strip visual, bukan status K/G/T) sengaja TIDAK disaring.
+     *
+     * @param  array{0: string, 1: string}  $bit  [w, h] dari idx['sp']
+     * @param  array<int, bool>  $mingguAda  set minggu (wi) yang punya bukti perusahaan aktif
+     * @return array{0: string, 1: string}
+     */
+    private static function saringEvidensi(array $bit, array $mingguAda): array
+    {
+        $w = array_intersect_key(self::urai($bit[0]), $mingguAda);
+
+        return [self::tulisJarang($w), $bit[1]];
+    }
+
     /**
      * Indeks baris query berandaKelompok / berandaSpesifik.
      *
@@ -168,9 +193,12 @@ class DrmBeranda
      * @param  array<string, array<string, mixed>>  $dl
      * @param  array{kd: array<string, mixed>, sp: array<string, mixed>, dlast: array<string, string>}  $idx
      * @param  array<string, list<array<string, mixed>>>  $rcPerDl
+     * @param  string|null  $perusahaanAktif  bila diisi, bukti mingguan (sp) disaring: hanya minggu yang punya
+     *   laporan dari perusahaan ini yang dihitung (keputusan user 30 Nov 2026) — lihat saringEvidensi().
+     * @param  array<string, array<string, array<string, array<int, bool>>>>  $evidensiPerusahaan  [dl][hid][perusahaan] => set minggu (wi)
      * @return array<string, mixed>
      */
-    public function berkas(array $dlIds, array $hidPerDl, array $hira, array $dl, array $idx, array $rcPerDl): array
+    public function berkas(array $dlIds, array $hidPerDl, array $hira, array $dl, array $idx, array $rcPerDl, ?string $perusahaanAktif = null, array $evidensiPerusahaan = []): array
     {
         $kd = $sp = $dlast = [];
         foreach ($dlIds as $d) {
@@ -181,7 +209,9 @@ class DrmBeranda
                     $kd[$d.'|'.$kel] = $idx['kd'][$d.'|'.$kel];
                 }
                 if (isset($idx['sp'][$d.'|'.$hid])) {
-                    $sp[$d.'|'.$hid] = $idx['sp'][$d.'|'.$hid];
+                    $sp[$d.'|'.$hid] = $perusahaanAktif === null
+                        ? $idx['sp'][$d.'|'.$hid]
+                        : self::saringEvidensi($idx['sp'][$d.'|'.$hid], $evidensiPerusahaan[$d][$hid][$perusahaanAktif] ?? []);
                 }
             }
         }

@@ -79,7 +79,7 @@ class DrmSnapshotBuilder
             'coverage' => $this->ambil('coverage', $sql->coverage()),
             'mapping' => $this->ambil('mapping SAP per bahaya (Excel)', $sql->mappingBahaya()),
             'brc' => $this->ambil('beranda: insiden & root cause', $sql->berandaInsiden()),
-            'akt' => [], 'sorot' => [], 'temuan' => [], 'statusBahaya' => [], 'pasangan' => [], 'bkel' => [], 'bspe' => [],
+            'akt' => [], 'sorot' => [], 'temuan' => [], 'statusBahaya' => [], 'pasangan' => [], 'bkel' => [], 'bspe' => [], 'bperusahaan' => [],
         ];
         // PIC Perusahaan RESMI per detlok (drm_master_lokasi_pic — sejak 27 Nov 2026 dari PIC_Detail_Lokasi
         // ClickHouse/sheet "Coverage Area All Site", BUKAN personil PJA/Mitra) untuk filter "Perusahaan" di
@@ -97,6 +97,7 @@ class DrmSnapshotBuilder
             array_push($d['pasangan'], ...$this->ambil("pasangan baseline {$site}", $s->pasanganBaseline()));
             array_push($d['bkel'], ...$this->ambil("beranda: bukti kelompok {$site}", $s->berandaKelompok()));
             array_push($d['bspe'], ...$this->ambil("beranda: bukti spesifik {$site}", $s->berandaSpesifik()));
+            array_push($d['bperusahaan'], ...$this->ambil("beranda: bukti per perusahaan {$site}", $s->evidensiPerusahaan()));
         }
 
         return $this->susun($d, $sampai, $cfg);
@@ -128,6 +129,7 @@ class DrmSnapshotBuilder
             "temuan open ({$site})" => $s->temuanOpen(), "status per bahaya ({$site})" => $s->statusPerBahaya(), "pasangan baseline ({$site})" => $s->pasanganBaseline(),
             'beranda: insiden & root cause' => $sql->berandaInsiden(),
             "beranda: bukti kelompok ({$site})" => $s->berandaKelompok(), "beranda: bukti spesifik ({$site})" => $s->berandaSpesifik(),
+            "beranda: bukti per perusahaan ({$site})" => $s->evidensiPerusahaan(),
         ];
 
         $hasil = [];
@@ -273,12 +275,15 @@ class DrmSnapshotBuilder
             // berkas PJA (bukan meta.json). Angka ringkasan tidak berubah; opsi ini hanya menambah volume.
             $ringkas = $b->ringkasMgmt($dlIds, $hidPerDl, $hira, $berkas[$id]['beranda'], $berkas[$id]['insiden'], false, true);
             $berkas[$id]['beranda']['rincian'] = $ringkas['rincian']['u'];
-            // Perusahaan personil PJA ini (BC + mitra anak) — dipakai untuk filter "Perusahaan" di tab Group
-            // Lokasi (per detail lokasi, union seluruh PJA pemilik) dan Beranda PJA (pemilih PJA).
+            // Perusahaan personil PJA ini (BC + mitra anak) — dipakai untuk filter "Perusahaan" di Beranda PJA
+            // (pemilih PJA); BUKAN lagi sumber kamusDl[4] (lihat catatan PIC di bawah).
             $pjaPerusahaan = $this->perusahaanDariPersonil($berkas[$id]['personil'] ?? []);
             foreach ($dlIds as $idDl) {
-                $kamusDl[$idDl] ??= [(string) ($dl[$idDl]['site'] ?? ''), (string) ($dl[$idDl]['lokasi'] ?? ''), (string) ($dl[$idDl]['detlok'] ?? ''), (string) ($dl[$idDl]['grp'] ?? ''), []];
-                $kamusDl[$idDl][4] = array_values(array_unique(array_merge($kamusDl[$idDl][4], $pjaPerusahaan)));
+                // kamusDl[4] = PIC RESMI lokasi (drm_master_lokasi_pic, $dl[id]['pic']), bukan personil PJA lagi
+                // (keputusan user 30 Nov 2026): union personil PJA bisa memasukkan BC/PJA lain yang sekadar
+                // ikut mengawasi lokasi itu, padahal syarat minecont adalah PIC RESMI lokasinya, bukan siapa
+                // yang kebetulan tergabung di PJA yang menaunginya.
+                $kamusDl[$idDl] ??= [(string) ($dl[$idDl]['site'] ?? ''), (string) ($dl[$idDl]['lokasi'] ?? ''), (string) ($dl[$idDl]['detlok'] ?? ''), (string) ($dl[$idDl]['grp'] ?? ''), (array) ($dl[$idDl]['pic'] ?? [])];
             }
             // PJA dikecualikan (config pja_dikecualikan, mis. Inspektor): berkasnya tetap lengkap untuk Rapor PJA publik,
             // tetapi tidak masuk daftar PJA dashboard (Beranda PJA, Semua PJA, PJA mapping detail lokasi).
@@ -291,12 +296,21 @@ class DrmSnapshotBuilder
         }
 
         $rute = self::ruteSite($hira, $cfg);
-        // Daftar perusahaan dari union company tiap detail lokasi (kamusDl[id][4], diisi di atas) — dipakai untuk
-        // memecah ringkasUnik() per perusahaan juga (filter "Perusahaan" di tab Overview / Group Lokasi / Kelompok
-        // Aktivitas, bukan cuma baris daftar seperti sebelumnya).
+        // Bukti SAP per perusahaan pelapor (DrmSql::evidensiPerusahaan, keputusan user 30 Nov 2026): dipakai
+        // DrmBeranda::berkas() menyaring minggu yang punya laporan dari perusahaan aktif saja, supaya status
+        // per-perusahaan tidak ikut menghitung laporan BC / subkon lain / minecont lain di lokasi yang sama.
+        // footprintPerusahaan = lokasi tempat perusahaan itu sendiri pernah lapor — dipakai sebagai cakupan
+        // lokasi untuk perusahaan yang TIDAK ada di PIC resmi (subkon: PIC sheet cuma mencatat minecont utama,
+        // bukan tiap subkon), supaya subkon tetap dapat ringkasan sendiri dari lokasi tempat ia nyatanya lapor.
+        [$evidensiPerusahaan, $footprintPerusahaan] = $this->evidensiPerusahaan($d['bperusahaan'] ?? []);
+
+        // Daftar perusahaan dari union company tiap detail lokasi (kamusDl[id][4], PIC resmi) DITAMBAH
+        // perusahaan yang hanya muncul lewat bukti laporan (subkon) — dipakai untuk memecah ringkasUnik()
+        // per perusahaan (filter "Perusahaan" di tab Overview / Group Lokasi / Kelompok Aktivitas).
         $perusahaanSemua = $kamusDl === [] ? [] : array_values(array_unique(array_merge(...array_column($kamusDl, 4))));
+        $perusahaanSemua = array_values(array_unique([...$perusahaanSemua, ...array_keys($footprintPerusahaan)]));
         sort($perusahaanSemua);
-        [$ringkas, $rincian] = $this->ringkasUnik($b, $dl, $hidPerDl, $hira, $idx, $d['master'] ?? null, $rute, $kamusDl, $perusahaanSemua);
+        [$ringkas, $rincian] = $this->ringkasUnik($b, $dl, $hidPerDl, $hira, $idx, $d['master'] ?? null, $rute, $kamusDl, $perusahaanSemua, $evidensiPerusahaan, $footprintPerusahaan);
 
         return [
             'minggu' => $b->minggu(),
@@ -326,15 +340,46 @@ class DrmSnapshotBuilder
     }
 
     /**
+     * Susun hasil mentah DrmSql::evidensiPerusahaan() jadi dua struktur siap pakai (keputusan user 30 Nov 2026):
+     *   evidensi[dl][hid][perusahaan] => set minggu (wi) yang punya laporan dari perusahaan itu — dipakai
+     *     DrmBeranda::berkas() menyaring bukti per perusahaan.
+     *   footprint[perusahaan] => set dl id tempat perusahaan itu pernah lapor — dipakai sebagai cakupan lokasi
+     *     untuk perusahaan yang tidak ada di PIC resmi (subkon).
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return array{0: array<string, array<string, array<string, array<int, bool>>>>, 1: array<string, array<string, bool>>}
+     */
+    private function evidensiPerusahaan(array $rows): array
+    {
+        $evidensi = $footprint = [];
+        foreach ($rows as $r) {
+            $p = trim((string) ($r['perusahaan'] ?? ''));
+            if ($p === '') {
+                continue;
+            }
+            $dl = (string) $r['dl'];
+            $hid = (string) $r['hid'];
+            $minggu = trim((string) ($r['minggu'] ?? ''));
+            $evidensi[$dl][$hid][$p] = $minggu === '' ? [] : array_fill_keys(array_map('intval', explode(',', $minggu)), true);
+            $footprint[$p][$dl] = true;
+        }
+
+        return [$evidensi, $footprint];
+    }
+
+    /**
      * Ringkasan baseline UNIK per cakupan (site × perusahaan, ALL mewakili "semua"): satu baris = kelompok
      * aktivitas × bahaya-risiko, dihitung sekali walau ada di banyak detail lokasi / dimiliki beberapa PJA
      * (tidak dipetakan ke PJA). Status baris digabung dari semua detail lokasi cakupan (terkontrol penuh bila
      * semuanya terkontrol). Bentuk datanya sama dengan ringkasan satu PJA (DrmBeranda::ringkasMgmt), sehingga
      * tampilan bisa dipakai ulang.
      *
-     * Perusahaan = union personil PJA pemilik detail lokasi (kamusDl[id][4], lihat beranda()): satu detail lokasi
-     * dengan ≥2 perusahaan pemilik tetap terhitung UTUH pada ringkasan tiap perusahaan itu (union, bukan irisan),
-     * sama dengan cara filter baris di tab Group Lokasi / Semua PJA sebelum ini.
+     * Perusahaan = PIC RESMI detail lokasi (kamusDl[id][4], drm_master_lokasi_pic, lihat beranda()) DITAMBAH
+     * perusahaan yang hanya terlihat lewat bukti laporan (footprintPerusahaan, subkon — lihat evidensiPerusahaan()
+     * di beranda()): satu detail lokasi dengan ≥2 perusahaan pemilik tetap terhitung UTUH pada ringkasan tiap
+     * perusahaan itu (union, bukan irisan). Status "teridentifikasi" per perusahaan (BUKAN sekadar lokasi masuk
+     * atau tidak) disaring lebih lanjut oleh DrmBeranda::berkas() memakai evidensiPerusahaan (keputusan user
+     * 30 Nov 2026): laporan BC / subkon lain / minecont lain di lokasi yang sama tidak ikut dihitung.
      *
      * PENTING (pelajaran 24 Nov 2026): percobaan pertama menyilangkan TIAP site × TIAP perusahaan membuat sync
      * produksi kehabisan memori (PHP fatal error, limit 2 GB, di DrmBeranda::tambah — dipanggil ribuan kali lewat
@@ -358,9 +403,11 @@ class DrmSnapshotBuilder
      * @param  array<string, mixed>  $idx
      * @param  array<string, array{0: string, 1: string, 2: string, 3: string, 4: list<string>}>  $kamusDl  id DL => [site, lokasi, detlok, grp, perusahaan[]]
      * @param  list<string>  $perusahaan
+     * @param  array<string, array<string, array<string, array<int, bool>>>>  $evidensiPerusahaan  [dl][hid][perusahaan] => set minggu
+     * @param  array<string, array<string, bool>>  $footprintPerusahaan  [perusahaan] => set dl id (cakupan lokasi perusahaan tanpa PIC resmi, mis. subkon)
      * @return array{0: array<string, array<string, array<string, mixed>>>, 1: array<string, mixed>}  [ringkasan[site][perusahaan], rincian baris per status]
      */
-    private function ringkasUnik(DrmBeranda $b, array $dl, array $hidPerDl, array $hira, array $idx, ?DrmMaster $master = null, array $rute = [], array $kamusDl = [], array $perusahaan = []): array
+    private function ringkasUnik(DrmBeranda $b, array $dl, array $hidPerDl, array $hira, array $idx, ?DrmMaster $master = null, array $rute = [], array $kamusDl = [], array $perusahaan = [], array $evidensiPerusahaan = [], array $footprintPerusahaan = []): array
     {
         $cakupan = ['ALL' => []];
         foreach ($dl as $id => $d) {
@@ -385,14 +432,18 @@ class DrmSnapshotBuilder
                 if ($p === 'ALL') {
                     [$idsP, $pasanganP] = [$idsSite, $pasanganSite];
                 } else {
-                    $idsP = array_values(array_filter($idsSite, fn ($id) => in_array($p, $kamusDl[(string) $id][4] ?? [], true)));
+                    // Lokasi milik perusahaan ini = PIC resmi (kamusDl[4]) ATAU lokasi tempat perusahaan ini
+                    // nyatanya pernah lapor (footprintPerusahaan — jalan keluar untuk subkon, yang tidak
+                    // tercatat di sheet PIC resmi karena sheet itu cuma mencatat minecont utama per lokasi).
+                    $idsP = array_values(array_filter($idsSite, fn ($id) => in_array($p, $kamusDl[(string) $id][4] ?? [], true)
+                        || isset($footprintPerusahaan[$p][(string) $id])));
                     if ($idsP === []) {
                         continue; // kombinasi tanpa detail lokasi tidak disimpan
                     }
                     $pasanganP = array_intersect_key($pasanganSite, array_flip($idsP));
                 }
                 $ambilRincian = $p === 'ALL'; // lihat catatan di atas: rincian/lingkup tidak dipecah per perusahaan
-                $berkas = $b->berkas($idsP, $pasanganP, $hira, $dl, $idx, []);
+                $berkas = $b->berkas($idsP, $pasanganP, $hira, $dl, $idx, [], $p === 'ALL' ? null : (string) $p, $evidensiPerusahaan);
                 $r = $b->ringkasMgmt($idsP, $pasanganP, $hira, $berkas, [], true, $ambilRincian);
                 unset($berkas);
                 if ($ambilRincian) {

@@ -223,6 +223,7 @@
 @endif
 @if ($meta)
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
 <script>
 (() => {
   const URL_META = @json(route('peta-risiko-pja.meta'));
@@ -589,7 +590,8 @@
     d.innerHTML = `<div class="dr-modal-kepala"><div><h3 id="dr-modal-judul"></h3><p id="dr-modal-ket"></p></div>
         <button type="button" class="dr-modal-tutup" aria-label="Tutup"><span class="material-symbols-outlined">close</span></button></div>
       <div class="dr-modal-alat"><span class="dr-modal-cari"><span class="material-symbols-outlined">search</span><input type="search" id="dr-modal-q" placeholder="Cari kelompok, aktivitas, atau bahaya…" aria-label="Cari"></span>
-        <span id="dr-modal-n" class="dr-mute"></span></div>
+        <span id="dr-modal-n" class="dr-mute"></span>
+        <button type="button" class="dr-modal-unduh" id="dr-modal-unduh" title="Unduh baris yang sedang tampil (hasil pencarian saat ini) sebagai Excel"><span class="material-symbols-outlined">download</span> Excel</button></div>
       <div class="dr-modal-isi" id="dr-modal-isi"></div>`;
     document.body.appendChild(d);
     d.querySelector('.dr-modal-tutup').addEventListener('click', () => d.close());
@@ -597,6 +599,7 @@
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
     let t = 0;
     d.querySelector('#dr-modal-q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => isiModal(), 200); });
+    d.querySelector('#dr-modal-unduh').addEventListener('click', () => unduhModalExcel());
     return d;
   }
 
@@ -640,6 +643,9 @@
     modalKat = kat;
     // Baseline = tabel cara tertangkap (lebar); kartu status = aktivitas · bahaya · SAP.
     d.classList.toggle('lebar', kat === 't');
+    const btnUnduh = d.querySelector('#dr-modal-unduh');
+    btnUnduh.disabled = kat === 't';
+    btnUnduh.title = kat === 't' ? 'Unduh Excel belum tersedia untuk tabel Baseline' : 'Unduh baris yang sedang tampil (hasil pencarian saat ini) sebagai Excel';
     d.querySelector('#dr-modal-isi').innerHTML = '<div class="pr-empty">Memuat daftar…</div>';
     if (!d.open) d.showModal();
     try {
@@ -768,6 +774,32 @@
         toast.fire({ icon: 'error', title: (j && j.pesan) || 'Gagal menonaktifkan, coba lagi.' });
         if (btn) btn.disabled = false;
       });
+  }
+
+  /**
+   * Unduh Excel dari tabel kartu status (Terkontrol / Ada Gap / Open Risk / Laten / Turun) yang sedang tampil di
+   * modal — persis baris hasil filter kotak cari saat ini. Dibuat dari tabel HTML-nya langsung (table_to_sheet)
+   * agar tidak perlu menduplikasi logika isiModalStatus(); tombol SAP/Nonaktifkan dan baris detail SAP (tersembunyi)
+   * dibuang dulu karena itu aksi, bukan data. Belum didukung untuk tabel Baseline (kolom HIRA/Lokasi-nya async).
+   */
+  function unduhModalExcel() {
+    if (modalKat === 't') { toast.fire({ icon: 'info', title: 'Unduh Excel belum tersedia untuk tabel Baseline.' }); return; }
+    if (!window.XLSX || !window.XLSX.utils) { toast.fire({ icon: 'error', title: 'Library Excel belum termuat, coba muat ulang halaman.' }); return; }
+    const d = dialogModal();
+    const tabel = d.querySelector('#dr-modal-isi table');
+    if (!tabel) { toast.fire({ icon: 'info', title: 'Tidak ada baris untuk diunduh.' }); return; }
+    const klon = tabel.cloneNode(true);
+    klon.querySelectorAll('tr.dr-modal-sap').forEach((tr) => tr.remove());
+    klon.querySelectorAll('button').forEach((btn) => btn.remove());
+    if (BOLEH_PENGECUALIAN) klon.querySelectorAll('tr').forEach((tr) => { if (tr.children.length > 1) tr.lastElementChild.remove(); });
+    const ws = XLSX.utils.table_to_sheet(klon, { raw: true });
+    ws['!cols'] = [{ wch: 28 }, { wch: 42 }, { wch: 16 }, { wch: 16 }, { wch: 24 }, { wch: 46 }, { wch: 24 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, KAT_MODAL[modalKat][0].slice(0, 31));
+    const lokasi = state.site === 'ALL' ? 'BC' : state.site;
+    const nama = `peta-risiko-pja_${KAT_MODAL[modalKat][0]}_${lokasi}_${wKode(state.w)}`.replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase();
+    XLSX.writeFile(wb, `${nama}.xlsx`);
+    toast.fire({ icon: 'success', title: 'Excel berhasil dibuat.' });
   }
 
   function isiModalBaseline() {

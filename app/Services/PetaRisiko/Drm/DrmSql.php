@@ -372,6 +372,48 @@ LEFT JOIN sva c ON c.dl = k.dl AND c.hid = k.hid';
     }
 
     /**
+     * (detail lokasi, baris HIRA, perusahaan pelapor) → minggu (wi, sama persis dengan berandaSpesifik) yang
+     * punya laporan SAP cocok ke baris itu DARI PERUSAHAAN TERSEBUT — dipakai menyaring status "teridentifikasi"
+     * per perusahaan di ringkasan Overview/Group Lokasi/Kelompok Aktivitas, supaya laporan BC / subkon lain /
+     * minecont lain di lokasi yang sama tidak ikut dihitung sebagai identifikasi minecont pemiliknya (keputusan
+     * user 30 Nov 2026). Pencocokan pelapor di level PERUSAHAAN (bep_vw_safety_all_karyawan.nama_perusahaan),
+     * bukan site — satu karyawan site-dedicated lain tetap terhitung asal lokasi laporannya applicable.
+     * Hanya mencakup jalur Hazard/Inspeksi (M09) dan Observasi/OAK via teks (M11/M12, CTE sap); jalur OAK
+     * berbasis ID (oakr/oke, bcbeats.oak_register) belum ikut tersaring karena register itu tidak membawa SID
+     * pelapor langsung (lihat DrmSapBahaya::pelaporOak) — celah kecil, dicatat di komentar sync.
+     */
+    public function evidensiPerusahaan(): string
+    {
+        $wi = 'intDiv(dateDiff(\'day\', toStartOfWeek(d, 0), wk0), 7)';
+
+        return $this->prelude().$this->berandaDasarCte().',
+epk AS (
+  SELECT any(kode_sid) AS sid, any(nama_perusahaan) AS perusahaan
+  FROM obds.bep_vw_safety_all_karyawan GROUP BY kode_sid
+),
+evhp AS (
+  SELECT s.dl AS dl, m.hid AS hid, e.perusahaan AS perusahaan, s.d AS d
+  FROM sap s JOIN ma m ON m.k = s.k AND m.sk = s.sk JOIN epk e ON e.sid = s.sid
+  WHERE s.j IN (\'HAZARD\', \'INSPEKSI\') AND s.sk != \'\' AND (s.dl, m.hid) IN (SELECT dl, hid FROM base)
+),
+evop AS (
+  SELECT s.dl AS dl, mbx.hid AS hid, e.perusahaan AS perusahaan, s.d AS d
+  FROM sap s JOIN mb mbx ON mbx.tx = s.tx JOIN epk e ON e.sid = s.sid
+  WHERE s.j IN (\'OBSERVASI\', \'OBSERVASI AREA KRITIS\') AND NOT s.na
+    AND (s.dl, mbx.hid) IN (SELECT dl, hid FROM base)
+),
+evw AS (
+  SELECT dl, hid, perusahaan, '.$wi.' AS wi
+  FROM (SELECT dl, hid, perusahaan, d FROM evhp UNION ALL SELECT dl, hid, perusahaan, d FROM evop)
+  WHERE perusahaan != \'\' AND d >= wk_awal
+  GROUP BY dl, hid, perusahaan, wi
+)
+SELECT toString(dl) AS dl, toString(hid) AS hid, perusahaan AS perusahaan,
+       arrayStringConcat(groupArray(toString(wi)), \',\') AS minggu
+FROM evw GROUP BY dl, hid, perusahaan';
+    }
+
+    /**
      * Beranda PJA — panel "Insiden dan laporan SAP terkait root cause" (semua site sekaligus; kecil).
      * Root cause = obds.Hazard_Related_Incident berstatus ROOT CAUSE, insiden tahun berjalan. Laporan
      * HAZARD/INSPEKSI berlabel sama (ketidaksesuaian + sub) di detail lokasi insiden dihitung per bulan

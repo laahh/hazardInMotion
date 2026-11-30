@@ -100,6 +100,11 @@
   .dr-modal-cari .material-symbols-outlined { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 19px; color: #8a8d90; }
   .dr-modal-cari input { width: 100%; padding: 9px 12px 9px 36px; border: 1px solid #d9dce0; border-radius: 10px; font: inherit; font-size: 13px; }
   .dr-modal-cari input:focus { outline: 2px solid var(--mc); outline-offset: 0; border-color: transparent; }
+  .dr-modal-unduh { display: inline-flex; align-items: center; gap: 4px; padding: 7px 12px; border-radius: 999px; border: 1px solid #d9dce0; background: #fff;
+    font: 600 12.5px/1 Poppins, sans-serif; color: #1a7f37; cursor: pointer; white-space: nowrap; flex: none; }
+  .dr-modal-unduh .material-symbols-outlined { font-size: 17px; }
+  .dr-modal-unduh:hover { background: #eafbf0; border-color: #1a7f37; }
+  .dr-modal-unduh:disabled { opacity: .45; cursor: default; background: #fff; }
   .dr-modal-isi { overflow: auto; padding: 0 24px 20px; flex: 1; min-height: 160px; }
   .dr-modal-tbl { width: 100%; font-size: 12.5px; }
   .dr-modal-tbl thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
