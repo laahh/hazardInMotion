@@ -121,6 +121,7 @@
       </select>
       <button class="mg-btn sek" type="button" id="mg-reset">Reset filter</button>
       <a class="mg-btn sek" id="mg-unduh" href="{{ route('peta-risiko-pja.master.grup.unduh') }}" title="Unduh baris yang sedang tersaring (filter + kata cari) sebagai CSV (bisa dibuka di Excel), satu baris satu grup/site/perusahaan (tidak digabung)"><span class="material-symbols-outlined" style="font-size:18px">download</span> Unduh CSV</a>
+      <a class="mg-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.index') }}" title="Site · Perusahaan · Aktivitas · Subaktivitas · Bahaya-risiko dengan status relevansi, diubah lewat Excel unduh/unggah"><span class="material-symbols-outlined" style="font-size:18px">rule</span> Status Relevansi</a>
     </div>
 
     <div class="mg-bulk" id="mg-bulk">

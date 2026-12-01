@@ -1,0 +1,134 @@
+@extends('peta-risiko-pja._layout-drm')
+
+@section('title', 'Status Relevansi · Peta Risiko PJA')
+
+@section('hero')
+  <p class="pr-kicker"><span>Dashboard</span><span class="material-symbols-outlined tp-crumb-sep">chevron_right</span><span>Peta Risiko PJA</span><span class="material-symbols-outlined tp-crumb-sep">chevron_right</span><span class="tp-kini">Status Relevansi</span></p>
+  <h1 class="pr-title">Status relevansi Aktivitas &amp; Bahaya-risiko</h1>
+  <p class="pr-sub">Site · Perusahaan · Aktivitas · Subaktivitas · Bahaya-risiko, dengan tiga status: relevansi Aktivitas, relevansi Bahaya-risiko per Aktivitas, dan status Aktivitas harian. Halaman ini murni lihat — ubah lewat Excel (Unduh → edit kolom status → Unggah → periksa pratinjau → Terapkan).</p>
+@endsection
+
+@section('content')
+<style>
+  .sr-banner { display: flex; gap: 12px; align-items: flex-start; padding: 14px 18px; border-radius: 14px; margin-bottom: 16px; font-size: 13.5px; line-height: 1.5; }
+  .sr-banner.warn { background: #fff7e6; color: #8a5300; border: 1px solid rgba(217, 119, 6, .25); }
+  .sr-banner.ok { background: #e9f7ee; color: #146c34; border: 1px solid rgba(22, 163, 74, .25); }
+  .sr-banner.err { background: #fdecef; color: #9b1c31; border: 1px solid rgba(200, 16, 46, .25); }
+  .sr-banner.info { background: #eef1fd; color: #28347a; border: 1px solid rgba(57, 82, 188, .25); }
+  .sr-banner code { background: rgba(0, 0, 0, .06); padding: 1px 6px; border-radius: 6px; }
+  .sr-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 20px; border-bottom: 1px solid rgba(171, 173, 175, .2); }
+  .sr-bar input[type=search] { flex: 1 1 240px; max-width: 360px; padding: 9px 14px; border-radius: 999px; border: 1px solid rgba(171, 173, 175, .45); background: #f8fafc; font-size: 13.5px; }
+  .sr-bar select { padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(171, 173, 175, .45); background: #fff; font-size: 13px; }
+  .sr-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 0; background: #3952bc; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; }
+  .sr-btn.sek { background: #fff; color: #2c2f31; border: 1px solid rgba(171, 173, 175, .45); }
+  .sr-unggah { display: inline-flex; align-items: center; gap: 6px; }
+  .sr-unggah input[type=file] { font-size: 12.5px; max-width: 220px; }
+  .sr-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .sr-tbl th { text-align: left; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #595c5e; padding: 10px 12px; border-bottom: 1px solid rgba(171, 173, 175, .3); background: #f8fafc; }
+  .sr-tbl td { vertical-align: top; padding: 10px 12px; border-bottom: 1px solid rgba(171, 173, 175, .18); }
+  .sr-status { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .sr-status.relevan { background: #e9f7ee; color: #146c34; }
+  .sr-status.tidak_relevan { background: #fdecef; color: #9b1c31; }
+  .sr-scroll { overflow-x: auto; }
+</style>
+
+@if (session('pesan'))
+  <div class="sr-banner ok"><span class="material-symbols-outlined">check_circle</span><div>{{ session('pesan') }}</div></div>
+@endif
+@if ($errors->any())
+  <div class="sr-banner err"><span class="material-symbols-outlined">error</span><div>{!! implode('<br>', array_map('e', $errors->all())) !!}</div></div>
+@endif
+
+@if (! $siap)
+  <div class="sr-banner warn"><span class="material-symbols-outlined">database</span><div>Master database belum siap. Isi dulu tabel master (<code>php artisan peta-risiko:master-db --isi</code>) sebelum memakai halaman ini.</div></div>
+@else
+  <div class="sr-banner info"><span class="material-symbols-outlined">history</span><div>Riwayat siapa &amp; kapan mengubah status bisa dilihat di <a href="{{ route('peta-risiko-pja.master.log') }}">Riwayat Perubahan Master</a> (filter kolom Tabel: <code>drm_status_relevansi_aktivitas</code>, <code>drm_status_relevansi_bahaya</code>, atau <code>drm_status_aktivitas_harian</code>).</div></div>
+
+  @if ($terlaluBanyak)
+    <div class="sr-banner warn"><span class="material-symbols-outlined">warning</span><div>Hasil filter ini {{ number_format(count($rows), 0, ',', '.') }} baris, melebihi batas unduhan Excel ({{ number_format(\App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::MAKS_BARIS, 0, ',', '.') }}). Tabel di bawah tetap tampil (dipotong DataTables per halaman), tapi persempit filter dulu sebelum mengunduh Excel.</div></div>
+  @endif
+
+  <div class="pr-card" style="padding:0">
+    <form class="sr-bar" method="get">
+      <input type="search" id="sr-cari" name="q" value="{{ $filter['q'] ?? '' }}" placeholder="Cari aktivitas, sub aktivitas, atau bahaya…" aria-label="Cari">
+      <select name="kb" aria-label="Risiko awal">
+        <option value="">Semua risiko</option>
+        @foreach (['Significant', 'High', 'Medium', 'Low'] as $lv)
+          <option value="{{ $lv }}" @selected(($filter['kb'] ?? '') === $lv)>{{ $lv }}</option>
+        @endforeach
+      </select>
+      <select name="site" aria-label="Site">
+        <option value="">Semua site</option>
+        @foreach ($site as $st)
+          <option value="{{ $st }}" @selected(($filter['site'] ?? '') === $st)>{{ $st }}</option>
+        @endforeach
+      </select>
+      <select name="pja" aria-label="Perusahaan" style="max-width:220px">
+        <option value="">Semua perusahaan</option>
+        @foreach ($perusahaan as $p)
+          <option value="{{ $p }}" @selected(($filter['pja'] ?? '') === $p)>{{ $p }}</option>
+        @endforeach
+      </select>
+      <button class="sr-btn sek" type="submit">Terapkan filter</button>
+      @if (array_filter($filter))
+        <a class="sr-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.index') }}">Reset</a>
+      @endif
+      <a class="sr-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.unduh', $filter) }}" title="Unduh baris yang sedang tersaring sebagai Excel"><span class="material-symbols-outlined" style="font-size:18px">download</span> Unduh Excel</a>
+    </form>
+    @if ($bolehUbah)
+      <form class="sr-bar" method="post" action="{{ route('peta-risiko-pja.master.relevansi.unggah') }}" enctype="multipart/form-data">
+        @csrf
+        <span class="sr-unggah">
+          <input type="file" name="berkas" accept=".xlsx" required aria-label="Berkas Excel hasil unduhan yang sudah diedit">
+          <button class="sr-btn" type="submit"><span class="material-symbols-outlined" style="font-size:18px">upload</span> Unggah Excel</button>
+        </span>
+      </form>
+    @else
+      <p class="pr-meta" style="padding:0 20px 14px">Anda hanya bisa melihat; hubungi admin untuk menjadi editor master.</p>
+    @endif
+
+    <div class="sr-scroll">
+      <table class="sr-tbl" id="sr-tabel" style="width:100%">
+        <thead><tr>
+          <th>Site</th><th>Perusahaan</th><th>Aktivitas</th><th>Subaktivitas</th><th>Bahaya-risiko</th>
+          <th>Status relevansi Aktivitas</th><th>Status relevansi Bahaya Resiko per Aktivitas</th><th>Status aktivitas (daily)</th>
+        </tr></thead>
+        <tbody>
+          @forelse ($rows as $r)
+            <tr>
+              <td>{{ $r['site'] }}</td>
+              <td>{{ $r['perusahaan'] }}</td>
+              <td>{{ $r['aktivitas'] }}</td>
+              <td>{{ $r['sub'] }}</td>
+              <td>{{ $r['bahaya'] }}</td>
+              <td><span class="sr-status {{ $r['status_aktivitas'] }}">{{ \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::STATUS_BALIK[$r['status_aktivitas']] }}</span></td>
+              <td><span class="sr-status {{ $r['status_bahaya'] }}">{{ \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::STATUS_BALIK[$r['status_bahaya']] }}</span></td>
+              <td><span class="sr-status {{ $r['status_harian'] }}">{{ \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::STATUS_BALIK[$r['status_harian']] }}</span></td>
+            </tr>
+          @empty
+            <tr><td colspan="8" class="pr-empty">Tidak ada baris untuk filter ini (butuh Site + Perusahaan terisi — baris HIRA tanpa grup lokasi/PJA tidak tampil di sini).</td></tr>
+          @endforelse
+        </tbody>
+      </table>
+    </div>
+  </div>
+@endif
+@endsection
+
+@section('scripts')
+@if ($siap)
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/datatables.net-dt@2.1.8/css/dataTables.dataTables.min.css">
+<style>
+  #sr-tabel_wrapper .dt-layout-row { padding: 10px 20px; margin: 0; }
+  #sr-tabel_wrapper .dt-length select { border-radius: 8px; padding: 4px 8px; }
+  #sr-tabel_wrapper .dt-search { display: none; }
+</style>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/datatables.net@2.1.8/js/dataTables.min.js"></script>
+<script>
+  new DataTable('#sr-tabel', { pageLength: 50, order: [], lengthMenu: [25, 50, 100, 250, 500] });
+  // #sr-cari sudah ikut form GET server-side (reload halaman) — bukan pencarian DataTables bawaan, supaya
+  // konsisten dengan filter Site/Perusahaan/Risiko lain yang juga reload (data baris bisa sangat banyak).
+</script>
+@endif
+@endsection

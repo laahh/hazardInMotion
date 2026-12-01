@@ -54,6 +54,7 @@
           <a class="pr-back" href="{{ route('peta-risiko-pja.master.baris.index') }}" @if (request()->routeIs('peta-risiko-pja.master.baris.*')) aria-current="page" @endif><span class="material-symbols-outlined" style="font-size:18px">view_list</span> Master per Baris</a>
           <a class="pr-back" href="{{ route('peta-risiko-pja.master.grup.index') }}" @if (request()->routeIs('peta-risiko-pja.master.grup.*')) aria-current="page" @endif><span class="material-symbols-outlined" style="font-size:18px">account_tree</span> Grup Lokasi &amp; Aktivitas</a>
           <a class="pr-back" href="{{ route('peta-risiko-pja.master.pic.index') }}" @if (request()->routeIs('peta-risiko-pja.master.pic.*')) aria-current="page" @endif><span class="material-symbols-outlined" style="font-size:18px">badge</span> Lokasi &amp; PIC</a>
+          <a class="pr-back" href="{{ route('peta-risiko-pja.master.relevansi.index') }}" @if (request()->routeIs('peta-risiko-pja.master.relevansi.*')) aria-current="page" @endif><span class="material-symbols-outlined" style="font-size:18px">rule</span> Status Relevansi</a>
           <a class="pr-back" href="{{ route('peta-risiko-pja.korelasi.index') }}" @if (request()->routeIs('peta-risiko-pja.korelasi.*')) aria-current="page" @endif><span class="material-symbols-outlined" style="font-size:18px">alt_route</span> Alur Baseline</a>
           {{-- Riwayat Pengecualian disembunyikan dari nav (keputusan user 27 Nov 2026) — halaman & rute tetap ada di /peta-risiko-pja/baseline-pengecualian. --}}
         </nav>

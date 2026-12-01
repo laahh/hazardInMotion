@@ -59,6 +59,16 @@ Route::prefix('peta-risiko-pja')
             Route::post('/aktivitas/{aid}/kelompok', 'kelompok')->whereNumber('aid')->middleware('throttle:60,1')->name('kelompok');
         });
 
+        // Status relevansi (Site · Perusahaan · Aktivitas · Subaktivitas · Bahaya-risiko + 3 status), murni lihat
+        // di halaman + Excel unduh/unggah/pratinjau/terapkan (sama pola dengan master/baris), didaftarkan sebelum /{tabel}.
+        Route::prefix('master/relevansi')->name('master.relevansi.')->controller(\App\Http\Controllers\PetaRisiko\PetaRisikoStatusRelevansiController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/unduh', 'unduh')->middleware('throttle:20,1')->name('unduh');
+            Route::post('/unggah', 'unggah')->middleware('throttle:20,1')->name('unggah');
+            Route::get('/unggah/{token}', 'pratinjau')->where('token', '[A-Za-z0-9]{32}')->name('pratinjau');
+            Route::post('/unggah/{token}/terapkan', 'terapkan')->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:20,1')->name('terapkan');
+        });
+
         // Tabel ringkas lokasi → PJA → PIC Perusahaan (murni lihat), didaftarkan sebelum /{tabel}.
         Route::prefix('master/pic')->name('master.pic.')->controller(\App\Http\Controllers\PetaRisiko\PetaRisikoMasterPicController::class)->group(function () {
             Route::get('/', 'index')->name('index');
