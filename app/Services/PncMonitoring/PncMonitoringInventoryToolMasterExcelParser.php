@@ -96,8 +96,8 @@ final class PncMonitoringInventoryToolMasterExcelParser
         ],
         'checklist_items' => [
             'sheetTitle' => 'ChecklistPemeriksaan',
-            'fields' => ['komponen_diperiksa', 'kriteria_pemeriksaan'],
-            'headers' => ['Komponen Diperiksa', 'Kriteria Pemeriksaan'],
+            'fields' => ['komponen_diperiksa', 'kriteria_pemeriksaan', 'level_resiko'],
+            'headers' => ['Komponen Diperiksa', 'Kriteria Pemeriksaan', 'Level Resiko'],
             'model' => PncMonitoringInventoryToolChecklistItem::class,
             'hasSequence' => true,
             'relation' => 'checklistItems',
