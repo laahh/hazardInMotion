@@ -20,7 +20,7 @@ return new class extends Migration
             $t->id();
             $t->string('sumber', 20)->comment('berkas | editor');
             $t->string('nama_berkas', 255)->nullable();
-            $t->string('status', 20)->default('menunggu')->comment('menunggu | disetujui | ditolak');
+            $t->string('status', 20)->default('PENDING')->comment('PENDING | APPROVED | REJECTED');
             $t->text('ringkasan')->nullable();
             $t->json('perubahan_relevansi')->nullable();
             $t->json('jadwal_baru')->nullable();
