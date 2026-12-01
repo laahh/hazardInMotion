@@ -34,11 +34,19 @@ final class DrmStatusRelevansiUnggah
      * sumber dengan /master/pic — keputusan user 1 Des 2026, lebih sempit & terkurasi dibanding personil PJA):
      * lokasi yang belum diisi PIC-nya tidak akan muncul sama sekali di halaman ini.
      *
+     * Filter site/pja di-saring LAGI di sini per baris (koreksi 2 Des 2026): eksporBarisLazy() sendiri hanya
+     * memakai site/pja sebagai syarat KELULUSAN satu ri (minimal satu lokasinya cocok), lalu tetap meng-yield
+     * SEMUA lokasi × perusahaan milik ri itu lintas site/grup lain (by design untuk unduhan CSV penuh di
+     * /master/grup). Untuk halaman relevansi ini filter site harus benar-benar MEMBATASI baris yang tampil,
+     * jadi baris yang site/perusahaannya tidak cocok filter dibuang di sini, tidak diteruskan ke eksporBarisLazy.
+     *
      * @param  array{kb?: string, kelompok?: string, grup?: string, site?: string, pja?: string, q?: string}  $filter
      * @return list<array{ri: int, site: string, perusahaan: string, aktivitas: string, sub: string, bahaya: string, status_aktivitas: string, status_bahaya: string, status_harian: string}>
      */
     public function ekspor(array $filter = []): array
     {
+        $siteFilter = (string) ($filter['site'] ?? '');
+        $pjaFilter = (string) ($filter['pja'] ?? '');
         $aktStatus = DB::table('drm_status_relevansi_aktivitas')->pluck('status', 'kunci');
         $bahayaStatus = [];
         foreach (DB::table('drm_status_relevansi_bahaya')->get(['ri', 'site', 'perusahaan', 'status']) as $b) {
@@ -51,6 +59,12 @@ final class DrmStatusRelevansiUnggah
         $dilihat = [];
         foreach ($this->grup->eksporBarisLazy($filter, pakaiPic: true) as $b) {
             if ($b['site'] === '' || $b['perusahaan'] === '') {
+                continue;
+            }
+            if ($siteFilter !== '' && $b['site'] !== $siteFilter) {
+                continue;
+            }
+            if ($pjaFilter !== '' && $b['perusahaan'] !== $pjaFilter) {
                 continue;
             }
             $kunciRow = $b['ri'].'|'.$b['site'].'|'.$b['perusahaan'];
