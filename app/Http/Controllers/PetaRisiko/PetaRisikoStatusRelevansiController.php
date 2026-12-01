@@ -217,6 +217,7 @@ final class PetaRisikoStatusRelevansiController extends Controller
     /** Daftar pengajuan (semua sumber, manual + excel), terbaru dulu, bisa disaring per status. */
     public function pengajuanIndex(Request $request): View
     {
+        abort_unless($this->bolehUbah($request), 403, 'Anda tidak termasuk editor master mapping.');
         $daftar = DrmStatusRelevansiPengajuan::query()
             ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
             ->orderByDesc('created_at')
