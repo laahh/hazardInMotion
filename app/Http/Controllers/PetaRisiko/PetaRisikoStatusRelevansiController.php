@@ -10,6 +10,7 @@ use App\Services\PetaRisiko\Drm\Master\DrmMasterGrup;
 use App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel;
 use App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiUnggah;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -18,9 +19,13 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * /peta-risiko-pja/master/relevansi: Site · Perusahaan · Aktivitas · Subaktivitas · Bahaya-risiko dengan tiga
- * status (relevansi Aktivitas, relevansi Bahaya-risiko per Aktivitas, status Aktivitas harian) — murni lihat di
- * halaman ini, diubah lewat Excel unduh → edit → unggah → pratinjau → terapkan (sama pola dengan /master/baris).
- * Riwayat siapa mengubah apa ada di /peta-risiko-pja/master/log (drm_master_log, lihat DrmStatusRelevansiUnggah).
+ * status (relevansi Aktivitas, relevansi Bahaya-risiko per Aktivitas, status Aktivitas harian). Dua cara ubah:
+ * langsung per baris (ubah(), AJAX, untuk satu-dua baris) atau borongan lewat Excel unduh → edit → unggah →
+ * pratinjau → terapkan (sama pola dengan /master/baris, untuk banyak baris sekaligus). Riwayat siapa mengubah apa
+ * ada di /peta-risiko-pja/master/log (drm_master_log, lihat DrmStatusRelevansiUnggah).
+ *
+ * index() mewajibkan filter Site (koreksi 1 Des 2026, keputusan user — halaman tanpa filter terlalu berat): tanpa
+ * itu eksporBarisLazy() bisa memecah jadi puluhan ribu baris (ri × site × perusahaan).
  */
 final class PetaRisikoStatusRelevansiController extends Controller
 {
@@ -30,6 +35,12 @@ final class PetaRisikoStatusRelevansiController extends Controller
     {
     }
 
+    /**
+     * Site WAJIB dipilih dulu (koreksi 1 Des 2026, keputusan user — halaman tanpa filter terlalu berat): tanpa
+     * itu, eksporBarisLazy() bisa memecah jadi puluhan ribu baris (ri × site × perusahaan, lihat dokblok
+     * DrmMasterGrup::eksporBarisLazy) dan membuat tabelnya berat dimuat/di-render. Dengan Site terisi, hasilnya
+     * terbatas ke satu site saja.
+     */
     public function index(Request $request): View
     {
         $data = ['siap' => DrmMasterDb::terisi(), 'bolehUbah' => $this->bolehUbah($request)];
@@ -37,7 +48,7 @@ final class PetaRisikoStatusRelevansiController extends Controller
             return view('peta-risiko-pja.drm.status-relevansi', $data);
         }
         $filter = $this->filter($request);
-        $rows = $this->unggah->ekspor($filter);
+        $rows = ($filter['site'] ?? '') !== '' ? $this->unggah->ekspor($filter) : [];
 
         return view('peta-risiko-pja.drm.status-relevansi', $data + [
             'rows' => $rows,
@@ -46,6 +57,24 @@ final class PetaRisikoStatusRelevansiController extends Controller
             'filter' => $filter,
             'terlaluBanyak' => count($rows) > DrmStatusRelevansiExcel::MAKS_BARIS,
         ]);
+    }
+
+    /** Ubah satu kolom status langsung dari baris tabel (chip edit), tanpa lewat Excel. */
+    public function ubah(Request $request): JsonResponse
+    {
+        abort_unless(DrmMasterDb::terisi(), 404);
+        abort_unless($this->bolehUbah($request), 403, 'Anda tidak termasuk editor master mapping.');
+        $v = $request->validate([
+            'ri' => ['required', 'integer', 'min:1'],
+            'site' => ['required', 'string', 'max:60'],
+            'perusahaan' => ['required', 'string', 'max:200'],
+            'aktivitas' => ['required', 'string', 'max:500'],
+            'field' => ['required', 'in:status_aktivitas,status_bahaya,status_harian'],
+            'status' => ['required', 'in:relevan,tidak_relevan'],
+        ]);
+        $lama = $this->unggah->ubahSatu($v['field'], $v['ri'], $v['site'], $v['perusahaan'], $v['aktivitas'], $v['status'], $request->user()?->getAuthIdentifier());
+
+        return response()->json(['ok' => true, 'berubah' => $lama !== $v['status']]);
     }
 
     /** Unduh Excel baris tersaring (filter sama dengan /master/grup). */

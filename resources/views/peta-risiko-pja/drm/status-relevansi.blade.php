@@ -5,7 +5,7 @@
 @section('hero')
   <p class="pr-kicker"><span>Dashboard</span><span class="material-symbols-outlined tp-crumb-sep">chevron_right</span><span>Peta Risiko PJA</span><span class="material-symbols-outlined tp-crumb-sep">chevron_right</span><span class="tp-kini">Status Relevansi</span></p>
   <h1 class="pr-title">Status relevansi Aktivitas &amp; Bahaya-risiko</h1>
-  <p class="pr-sub">Site · Perusahaan · Aktivitas · Subaktivitas · Bahaya-risiko, dengan tiga status: relevansi Aktivitas, relevansi Bahaya-risiko per Aktivitas, dan status Aktivitas harian. Halaman ini murni lihat — ubah lewat Excel (Unduh → edit kolom status → Unggah → periksa pratinjau → Terapkan).</p>
+  <p class="pr-sub">Site · Perusahaan · Aktivitas · Subaktivitas · Bahaya-risiko, dengan tiga status: relevansi Aktivitas, relevansi Bahaya-risiko per Aktivitas, dan status Aktivitas harian. Ubah langsung lewat dropdown di tiap baris (tersimpan seketika), atau borongan lewat Excel (Unduh → edit → Unggah → Terapkan) untuk banyak baris sekaligus.</p>
 @endsection
 
 @section('content')
@@ -26,10 +26,15 @@
   .sr-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   .sr-tbl th { text-align: left; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #595c5e; padding: 10px 12px; border-bottom: 1px solid rgba(171, 173, 175, .3); background: #f8fafc; }
   .sr-tbl td { vertical-align: top; padding: 10px 12px; border-bottom: 1px solid rgba(171, 173, 175, .18); }
-  .sr-status { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
-  .sr-status.relevan { background: #e9f7ee; color: #146c34; }
-  .sr-status.tidak_relevan { background: #fdecef; color: #9b1c31; }
+  .sr-sel { padding: 4px 24px 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; border: 1px solid transparent; cursor: pointer; appearance: none; background-repeat: no-repeat; background-position: right 6px center; background-size: 14px; }
+  .sr-sel.relevan { background-color: #e9f7ee; color: #146c34; }
+  .sr-sel.tidak_relevan { background-color: #fdecef; color: #9b1c31; }
+  .sr-sel:disabled { opacity: .55; cursor: wait; }
+  .sr-sel.sr-saved { box-shadow: 0 0 0 2px #1a7f37; transition: box-shadow .2s ease; }
+  .sr-sel.sr-gagal { box-shadow: 0 0 0 2px #b42318; transition: box-shadow .2s ease; }
   .sr-scroll { overflow-x: auto; }
+  .sr-prompt { padding: 48px 24px; text-align: center; color: #595c5e; }
+  .sr-prompt .material-symbols-outlined { font-size: 34px; color: #9ca3af; }
 </style>
 
 @if (session('pesan'))
@@ -73,7 +78,9 @@
       @if (array_filter($filter))
         <a class="sr-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.index') }}">Reset</a>
       @endif
-      <a class="sr-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.unduh', $filter) }}" title="Unduh baris yang sedang tersaring sebagai Excel"><span class="material-symbols-outlined" style="font-size:18px">download</span> Unduh Excel</a>
+      @if (($filter['site'] ?? '') !== '')
+        <a class="sr-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.unduh', $filter) }}" title="Unduh baris yang sedang tersaring sebagai Excel"><span class="material-symbols-outlined" style="font-size:18px">download</span> Unduh Excel</a>
+      @endif
     </form>
     @if ($bolehUbah)
       <form class="sr-bar" method="post" action="{{ route('peta-risiko-pja.master.relevansi.unggah') }}" enctype="multipart/form-data">
@@ -87,36 +94,49 @@
       <p class="pr-meta" style="padding:0 20px 14px">Anda hanya bisa melihat; hubungi admin untuk menjadi editor master.</p>
     @endif
 
-    <div class="sr-scroll">
-      <table class="sr-tbl" id="sr-tabel" style="width:100%">
-        <thead><tr>
-          <th>Site</th><th>Perusahaan</th><th>Aktivitas</th><th>Subaktivitas</th><th>Bahaya-risiko</th>
-          <th>Status relevansi Aktivitas</th><th>Status relevansi Bahaya Resiko per Aktivitas</th><th>Status aktivitas (daily)</th>
-        </tr></thead>
-        <tbody>
-          @forelse ($rows as $r)
-            <tr>
-              <td>{{ $r['site'] }}</td>
-              <td>{{ $r['perusahaan'] }}</td>
-              <td>{{ $r['aktivitas'] }}</td>
-              <td>{{ $r['sub'] }}</td>
-              <td>{{ $r['bahaya'] }}</td>
-              <td><span class="sr-status {{ $r['status_aktivitas'] }}">{{ \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::STATUS_BALIK[$r['status_aktivitas']] }}</span></td>
-              <td><span class="sr-status {{ $r['status_bahaya'] }}">{{ \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::STATUS_BALIK[$r['status_bahaya']] }}</span></td>
-              <td><span class="sr-status {{ $r['status_harian'] }}">{{ \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::STATUS_BALIK[$r['status_harian']] }}</span></td>
-            </tr>
-          @empty
-            <tr><td colspan="8" class="pr-empty">Tidak ada baris untuk filter ini (butuh Site + Perusahaan terisi — baris HIRA tanpa grup lokasi/PJA tidak tampil di sini).</td></tr>
-          @endforelse
-        </tbody>
-      </table>
-    </div>
+    @if (($filter['site'] ?? '') === '')
+      <div class="sr-prompt"><span class="material-symbols-outlined">filter_alt</span><p>Pilih <b>Site</b> dulu di atas untuk menampilkan baris (tanpa itu jumlah barisnya bisa puluhan ribu — site × perusahaan × bahaya-risiko — dan berat dimuat).</p></div>
+    @else
+      <div class="sr-scroll">
+        <table class="sr-tbl" id="sr-tabel" style="width:100%">
+          <thead><tr>
+            <th>Site</th><th>Perusahaan</th><th>Aktivitas</th><th>Subaktivitas</th><th>Bahaya-risiko</th>
+            <th>Status relevansi Aktivitas</th><th>Status relevansi Bahaya Resiko per Aktivitas</th><th>Status aktivitas (daily)</th>
+          </tr></thead>
+          <tbody>
+            @forelse ($rows as $r)
+              <tr>
+                <td>{{ $r['site'] }}</td>
+                <td>{{ $r['perusahaan'] }}</td>
+                <td>{{ $r['aktivitas'] }}</td>
+                <td>{{ $r['sub'] }}</td>
+                <td>{{ $r['bahaya'] }}</td>
+                @foreach (['status_aktivitas', 'status_bahaya', 'status_harian'] as $field)
+                  <td>
+                    @if ($bolehUbah)
+                      <select class="sr-sel {{ $r[$field] }}" data-field="{{ $field }}" data-ri="{{ $r['ri'] }}" data-site="{{ $r['site'] }}" data-perusahaan="{{ $r['perusahaan'] }}" data-aktivitas="{{ $r['aktivitas'] }}">
+                        <option value="relevan" @selected($r[$field] === 'relevan')>Relevan</option>
+                        <option value="tidak_relevan" @selected($r[$field] === 'tidak_relevan')>Tidak Relevan</option>
+                      </select>
+                    @else
+                      <span class="sr-sel {{ $r[$field] }}" style="display:inline-block">{{ \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::STATUS_BALIK[$r[$field]] }}</span>
+                    @endif
+                  </td>
+                @endforeach
+              </tr>
+            @empty
+              <tr><td colspan="8" class="pr-empty">Tidak ada baris untuk filter ini (butuh Site + Perusahaan terisi — baris HIRA tanpa grup lokasi/PJA tidak tampil di sini).</td></tr>
+            @endforelse
+          </tbody>
+        </table>
+      </div>
+    @endif
   </div>
 @endif
 @endsection
 
 @section('scripts')
-@if ($siap)
+@if ($siap && ($filter['site'] ?? '') !== '')
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/datatables.net-dt@2.1.8/css/dataTables.dataTables.min.css">
 <style>
   #sr-tabel_wrapper .dt-layout-row { padding: 10px 20px; margin: 0; }
@@ -129,6 +149,41 @@
   new DataTable('#sr-tabel', { pageLength: 50, order: [], lengthMenu: [25, 50, 100, 250, 500] });
   // #sr-cari sudah ikut form GET server-side (reload halaman) — bukan pencarian DataTables bawaan, supaya
   // konsisten dengan filter Site/Perusahaan/Risiko lain yang juga reload (data baris bisa sangat banyak).
+
+  // Edit langsung per baris (koreksi 1 Des 2026, keputusan user): tiap dropdown status menyimpan seketika lewat
+  // AJAX, tanpa perlu lewat alur Excel unduh/unggah/pratinjau untuk satu-dua baris saja.
+  const URL_UBAH = @json(route('peta-risiko-pja.master.relevansi.ubah'));
+  const CSRF = @json(csrf_token());
+  document.getElementById('sr-tabel').addEventListener('change', (e) => {
+    const sel = e.target;
+    if (!sel.classList.contains('sr-sel')) return;
+    const nilaiLama = sel.dataset.nilai || (sel.classList.contains('tidak_relevan') ? 'tidak_relevan' : 'relevan');
+    const nilaiBaru = sel.value;
+    sel.disabled = true;
+    sel.classList.remove('sr-saved', 'sr-gagal');
+    fetch(URL_UBAH, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
+      body: JSON.stringify({
+        ri: sel.dataset.ri, site: sel.dataset.site, perusahaan: sel.dataset.perusahaan, aktivitas: sel.dataset.aktivitas,
+        field: sel.dataset.field, status: nilaiBaru,
+      }),
+    })
+      .then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(j))))
+      .then(() => {
+        sel.dataset.nilai = nilaiBaru;
+        sel.classList.remove('relevan', 'tidak_relevan');
+        sel.classList.add(nilaiBaru, 'sr-saved');
+        setTimeout(() => sel.classList.remove('sr-saved'), 1200);
+      })
+      .catch((j) => {
+        sel.value = nilaiLama; // kembalikan ke nilai semula, gagal disimpan
+        sel.classList.add('sr-gagal');
+        setTimeout(() => sel.classList.remove('sr-gagal'), 1500);
+        alert((j && j.message) || 'Gagal menyimpan, coba lagi.');
+      })
+      .finally(() => { sel.disabled = false; });
+  });
 </script>
 @endif
 @endsection

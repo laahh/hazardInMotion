@@ -63,6 +63,7 @@ Route::prefix('peta-risiko-pja')
         // di halaman + Excel unduh/unggah/pratinjau/terapkan (sama pola dengan master/baris), didaftarkan sebelum /{tabel}.
         Route::prefix('master/relevansi')->name('master.relevansi.')->controller(\App\Http\Controllers\PetaRisiko\PetaRisikoStatusRelevansiController::class)->group(function () {
             Route::get('/', 'index')->name('index');
+            Route::post('/ubah', 'ubah')->middleware('throttle:120,1')->name('ubah');
             Route::get('/unduh', 'unduh')->middleware('throttle:20,1')->name('unduh');
             Route::post('/unggah', 'unggah')->middleware('throttle:20,1')->name('unggah');
             Route::get('/unggah/{token}', 'pratinjau')->where('token', '[A-Za-z0-9]{32}')->name('pratinjau');

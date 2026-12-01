@@ -190,6 +190,36 @@ final class DrmStatusRelevansiUnggah
         });
     }
 
+    /**
+     * Ubah satu kolom status langsung dari halaman (chip edit per baris, tanpa lewat Excel). Tidak melakukan apa
+     * pun bila nilainya sudah sama (idempotent, aman diklik ulang). Mengembalikan nilai sebelumnya.
+     */
+    public function ubahSatu(string $field, int $ri, string $site, string $perusahaan, string $aktivitas, string $statusBaru, ?int $user): string
+    {
+        $lama = $this->nilaiSekarang($field, $ri, $site, $perusahaan, $aktivitas);
+        if ($lama === $statusBaru) {
+            return $lama;
+        }
+        $this->simpanSatu($field, ['ri' => $ri, 'site' => $site, 'perusahaan' => $perusahaan, 'aktivitas' => $aktivitas],
+            ['dari' => $lama, 'ke' => $statusBaru], $user, now()->toDateString(), 'edit langsung di halaman');
+
+        return $lama;
+    }
+
+    /** Nilai status saat ini untuk satu kolom + kombinasi, bawaan 'relevan' bila belum pernah diisi. */
+    private function nilaiSekarang(string $field, int $ri, string $site, string $perusahaan, string $aktivitas): string
+    {
+        if ($field === 'status_bahaya') {
+            return (string) (DB::table('drm_status_relevansi_bahaya')->where(['ri' => $ri, 'site' => $site, 'perusahaan' => $perusahaan])->value('status') ?? 'relevan');
+        }
+        $kunci = $this->kunciAktivitas($site, $perusahaan, $aktivitas);
+        if ($field === 'status_aktivitas') {
+            return (string) (DB::table('drm_status_relevansi_aktivitas')->where('kunci', $kunci)->value('status') ?? 'relevan');
+        }
+
+        return (string) (DB::table('drm_status_aktivitas_harian')->where(['kunci' => $kunci, 'tanggal' => now()->toDateString()])->value('status') ?? 'relevan');
+    }
+
     /** Simpan satu kolom status yang berubah ke tabelnya masing-masing + catat di drm_master_log. */
     private function simpanSatu(string $k, array $u, array $perubahan, ?int $user, string $hariIni, string $namaBerkas): void
     {
