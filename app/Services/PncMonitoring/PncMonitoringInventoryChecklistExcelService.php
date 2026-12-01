@@ -23,7 +23,7 @@ final class PncMonitoringInventoryChecklistExcelService
     /**
      * @var list<string>
      */
-    public const HEADERS = ['No', 'Komponen Diperiksa', 'Kriteria Pemeriksaan'];
+    public const HEADERS = ['No', 'Komponen Diperiksa', 'Kriteria Pemeriksaan', 'Level Resiko'];
 
     public function download(PncMonitoringInventoryToolMaster $toolMaster): StreamedResponse
     {
@@ -31,17 +31,18 @@ final class PncMonitoringInventoryChecklistExcelService
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Checklist');
         $sheet->fromArray(self::HEADERS, null, 'A1');
-        $sheet->getStyle('A1:C1')->applyFromArray([
+        $sheet->getStyle('A1:D1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => '1E3A8A']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'DBEAFE']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
         $sheet->getColumnDimension('B')->setWidth(35);
         $sheet->getColumnDimension('C')->setWidth(50);
+        $sheet->getColumnDimension('D')->setWidth(16);
 
         $rowIndex = 2;
         foreach ($toolMaster->checklistItems as $item) {
-            $sheet->fromArray([$item->sequence, $item->komponen_diperiksa, $item->kriteria_pemeriksaan], null, 'A'.$rowIndex);
+            $sheet->fromArray([$item->sequence, $item->komponen_diperiksa, $item->kriteria_pemeriksaan, $item->level_resiko], null, 'A'.$rowIndex);
             $rowIndex++;
         }
 
@@ -75,6 +76,7 @@ final class PncMonitoringInventoryChecklistExcelService
         for ($rowIndex = 2; $rowIndex <= $highestRow; $rowIndex++) {
             $komponen = trim((string) $sheet->getCell([2, $rowIndex])->getValue());
             $kriteria = trim((string) $sheet->getCell([3, $rowIndex])->getValue());
+            $levelResiko = trim((string) $sheet->getCell([4, $rowIndex])->getValue());
             if ($komponen === '') {
                 continue;
             }
@@ -83,6 +85,7 @@ final class PncMonitoringInventoryChecklistExcelService
                 'sequence' => count($items) + 1,
                 'komponen_diperiksa' => $komponen,
                 'kriteria_pemeriksaan' => $kriteria,
+                'level_resiko' => in_array($levelResiko, ['Low', 'Medium', 'High'], true) ? $levelResiko : null,
             ];
         }
 

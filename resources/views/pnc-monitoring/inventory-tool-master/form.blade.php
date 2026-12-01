@@ -242,7 +242,7 @@
             <form method="POST" action="{{ route('pnc-monitoring.inventory-tool-master.checklist-import', $row) }}" enctype="multipart/form-data" class="row g-2 align-items-end mb-16 pb-16 border-bottom">
               @csrf
               <div class="col-md-8">
-                <label class="form-label text-xs mb-1">Import Excel checklist (2 kolom: Komponen Diperiksa, Kriteria Pemeriksaan) — menggantikan seluruh checklist saat ini</label>
+                <label class="form-label text-xs mb-1">Import Excel checklist (3 kolom: Komponen Diperiksa, Kriteria Pemeriksaan, Level Resiko) — menggantikan seluruh checklist saat ini</label>
                 <input type="file" name="file" class="form-control form-control-sm" accept=".xlsx,.xls" required>
               </div>
               <div class="col-md-2">
@@ -253,11 +253,19 @@
           <div id="rows-checklist_items">
             @foreach ($checklistItems as $index => $item)
               <div class="row g-2 align-items-center repeat-row-box repeat-row">
-                <div class="col-6">
+                <div class="col-4">
                   <input type="text" name="checklist_items[{{ $index }}][komponen_diperiksa]" class="form-control form-control-sm" placeholder="Komponen Diperiksa" value="{{ $item->komponen_diperiksa }}">
                 </div>
-                <div class="col-5">
+                <div class="col-4">
                   <input type="text" name="checklist_items[{{ $index }}][kriteria_pemeriksaan]" class="form-control form-control-sm" placeholder="Kriteria Pemeriksaan" value="{{ $item->kriteria_pemeriksaan }}">
+                </div>
+                <div class="col-3">
+                  <select name="checklist_items[{{ $index }}][level_resiko]" class="form-select form-select-sm">
+                    <option value="">Level Resiko</option>
+                    @foreach (['Low', 'Medium', 'High'] as $opt)
+                      <option value="{{ $opt }}" @selected($item->level_resiko === $opt)>{{ $opt }}</option>
+                    @endforeach
+                  </select>
                 </div>
                 <div class="col-auto">
                   <button type="button" class="btn btn-outline-danger-600 btn-icon btn-sm" data-repeat-remove title="Hapus baris">
@@ -273,11 +281,19 @@
         </div>
         <template id="tpl-checklist_items">
           <div class="row g-2 align-items-center repeat-row-box repeat-row">
-            <div class="col-6">
+            <div class="col-4">
               <input type="text" name="checklist_items[__IDX__][komponen_diperiksa]" class="form-control form-control-sm" placeholder="Komponen Diperiksa">
             </div>
-            <div class="col-5">
+            <div class="col-4">
               <input type="text" name="checklist_items[__IDX__][kriteria_pemeriksaan]" class="form-control form-control-sm" placeholder="Kriteria Pemeriksaan">
+            </div>
+            <div class="col-3">
+              <select name="checklist_items[__IDX__][level_resiko]" class="form-select form-select-sm">
+                <option value="">Level Resiko</option>
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+              </select>
             </div>
             <div class="col-auto">
               <button type="button" class="btn btn-outline-danger-600 btn-icon btn-sm" data-repeat-remove title="Hapus baris">

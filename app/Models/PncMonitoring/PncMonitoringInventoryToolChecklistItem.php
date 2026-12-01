@@ -19,6 +19,7 @@ final class PncMonitoringInventoryToolChecklistItem extends Model
         'sequence',
         'komponen_diperiksa',
         'kriteria_pemeriksaan',
+        'level_resiko',
     ];
 
     public function toolMaster(): BelongsTo

@@ -46,6 +46,7 @@ final class PncMonitoringInventoryToolMasterRequest extends FormRequest
             'checklist_items' => ['nullable', 'array'],
             'checklist_items.*.komponen_diperiksa' => ['nullable', 'string', 'max:200'],
             'checklist_items.*.kriteria_pemeriksaan' => ['nullable', 'string'],
+            'checklist_items.*.level_resiko' => ['nullable', 'string', 'in:Low,Medium,High'],
 
             'usage_rules' => ['nullable', 'array'],
             'usage_rules.*.rule_type' => ['nullable', 'string', 'in:do,dont'],
@@ -118,7 +119,7 @@ final class PncMonitoringInventoryToolMasterRequest extends FormRequest
     }
 
     /**
-     * @return list<array{sequence:int,komponen_diperiksa:string,kriteria_pemeriksaan:?string}>
+     * @return list<array{sequence:int,komponen_diperiksa:string,kriteria_pemeriksaan:?string,level_resiko:?string}>
      */
     public function checklistItemsPayload(): array
     {
@@ -132,6 +133,7 @@ final class PncMonitoringInventoryToolMasterRequest extends FormRequest
                 'sequence' => count($rows) + 1,
                 'komponen_diperiksa' => $komponen,
                 'kriteria_pemeriksaan' => trim((string) ($row['kriteria_pemeriksaan'] ?? '')),
+                'level_resiko' => $this->blankToNull($row['level_resiko'] ?? null),
             ];
         }
 
