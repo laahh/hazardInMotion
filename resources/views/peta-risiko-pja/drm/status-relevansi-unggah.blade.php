@@ -54,10 +54,10 @@
             <td>{{ $u['site'] }}<small>{{ $u['perusahaan'] }}</small></td>
             <td>{{ $u['aktivitas'] }}<small>{{ $u['bahaya'] }}</small></td>
             <td>
-              @foreach ($u['ubah'] as $c)
+              @foreach ($u['ubah'] as $k => $c)
                 <div class="mu-ubah"><b>{{ $c['label'] }}</b>
-                  <span class="mu-dari">{{ \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::STATUS_BALIK[$c['dari']] }}</span> →
-                  <span class="mu-ke">{{ \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::STATUS_BALIK[$c['ke']] }}</span>
+                  <span class="mu-dari">{{ \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::STATUS_BALIK[$k][$c['dari']] }}</span> →
+                  <span class="mu-ke">{{ \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::STATUS_BALIK[$k][$c['ke']] }}</span>
                 </div>
               @endforeach
             </td>

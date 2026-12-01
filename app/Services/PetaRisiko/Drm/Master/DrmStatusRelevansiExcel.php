@@ -17,8 +17,10 @@ use RuntimeException;
 /**
  * Berkas Excel halaman /peta-risiko-pja/master/relevansi, SATU sheet: satu baris = satu kombinasi Site ·
  * Perusahaan · Aktivitas · Subaktivitas · Bahaya-risiko (ID baris HIRA + Site + Perusahaan), dengan tiga kolom
- * status yang bisa diedit (dropdown Relevan / Tidak Relevan). Kolom dikenali dari JUDULNYA (bukan posisi), sama
- * pola dengan DrmMasterBarisExcel. Versi = sidik tiga nilai status saat diunduh (deteksi konflik).
+ * status yang bisa diedit (dropdown Relevan / Tidak Relevan untuk dua kolom relevansi, Aktif / Non Aktif untuk
+ * "Status aktivitas (daily)" — lihat STATUS/STATUS_BALIK). Kode internal sama ('relevan'/'tidak_relevan') untuk
+ * semua field, cuma label Excel-nya beda. Kolom dikenali dari JUDULNYA (bukan posisi), sama pola dengan
+ * DrmMasterBarisExcel. Versi = sidik tiga nilai status saat diunduh (deteksi konflik).
  *
  * "Status relevansi Aktivitas" dan "Status aktivitas (daily)" berlaku per (site, perusahaan, aktivitas), jadi
  * nilainya berulang di semua baris Aktivitas yang sama — cukup ubah di salah satu baris; kalau baris-baris itu
@@ -31,11 +33,23 @@ final class DrmStatusRelevansiExcel
 
     public const MAKS_BARIS = 20000;
 
-    /** label Excel => kode status. */
-    public const STATUS = ['Relevan' => 'relevan', 'Tidak Relevan' => 'tidak_relevan'];
+    /**
+     * field => [label Excel => kode status]. Kode internal sama untuk semua field ('relevan' / 'tidak_relevan'),
+     * tapi label yang ditampilkan beda untuk "Status aktivitas (daily)" (Aktif / Non Aktif, keputusan user 1 Des
+     * 2026) dibanding dua kolom relevansi lain (Relevan / Tidak Relevan).
+     */
+    public const STATUS = [
+        'status_aktivitas' => ['Relevan' => 'relevan', 'Tidak Relevan' => 'tidak_relevan'],
+        'status_bahaya' => ['Relevan' => 'relevan', 'Tidak Relevan' => 'tidak_relevan'],
+        'status_harian' => ['Aktif' => 'relevan', 'Non Aktif' => 'tidak_relevan'],
+    ];
 
-    /** kode status => label Excel. */
-    public const STATUS_BALIK = ['relevan' => 'Relevan', 'tidak_relevan' => 'Tidak Relevan'];
+    /** field => [kode status => label Excel]. */
+    public const STATUS_BALIK = [
+        'status_aktivitas' => ['relevan' => 'Relevan', 'tidak_relevan' => 'Tidak Relevan'],
+        'status_bahaya' => ['relevan' => 'Relevan', 'tidak_relevan' => 'Tidak Relevan'],
+        'status_harian' => ['relevan' => 'Aktif', 'tidak_relevan' => 'Non Aktif'],
+    ];
 
     /** kunci => [judul kolom, lebar, bisa diedit]. */
     public const KOLOM = [
@@ -54,7 +68,13 @@ final class DrmStatusRelevansiExcel
     private const PESAN = [
         'status_aktivitas' => 'Pilih Relevan atau Tidak Relevan. Berlaku untuk SEMUA baris Site+Perusahaan+Aktivitas yang sama; cukup ubah di salah satu baris.',
         'status_bahaya' => 'Pilih Relevan atau Tidak Relevan, khusus kombinasi Site+Perusahaan+Bahaya-risiko baris ini.',
-        'status_harian' => 'Pilih Relevan atau Tidak Relevan. Dicatat untuk TANGGAL SAAT BERKAS INI DIUNGGAH (bukan tanggal saat diunduh).',
+        'status_harian' => 'Pilih Aktif atau Non Aktif. Dicatat untuk TANGGAL SAAT BERKAS INI DIUNGGAH (bukan tanggal saat diunduh).',
+    ];
+
+    private const PESAN_GALAT = [
+        'status_aktivitas' => 'Pilih Relevan atau Tidak Relevan.',
+        'status_bahaya' => 'Pilih Relevan atau Tidak Relevan.',
+        'status_harian' => 'Pilih Aktif atau Non Aktif.',
     ];
 
     /**
@@ -79,9 +99,9 @@ final class DrmStatusRelevansiExcel
         $n = 2;
         foreach ($baris as $b) {
             foreach ($kunci as $c => $k) {
-                $v = match ($k) {
-                    'status_aktivitas', 'status_bahaya', 'status_harian' => self::STATUS_BALIK[$b[$k]] ?? 'Relevan',
-                    'versi' => self::versi($b),
+                $v = match (true) {
+                    isset(self::STATUS_BALIK[$k]) => self::STATUS_BALIK[$k][$b[$k]] ?? self::STATUS_BALIK[$k]['relevan'],
+                    $k === 'versi' => self::versi($b),
                     default => $b[$k] ?? '',
                 };
                 $s->setCellValueExplicit(Coordinate::stringFromColumnIndex($c + 1).$n, (string) $v, DataType::TYPE_STRING);
@@ -145,7 +165,7 @@ final class DrmStatusRelevansiExcel
             foreach (['status_aktivitas', 'status_bahaya', 'status_harian'] as $k) {
                 $teks = $sel($row, $k);
                 $r[$k.'_raw'] = $teks;
-                $r[$k] = self::STATUS[$teks] ?? ($teks === '' ? 'relevan' : '__invalid__');
+                $r[$k] = self::STATUS[$k][$teks] ?? ($teks === '' ? 'relevan' : '__invalid__');
             }
             $rows[] = $r;
         }
@@ -165,16 +185,16 @@ final class DrmStatusRelevansiExcel
         return Coordinate::stringFromColumnIndex(array_search($kunci, array_keys(self::KOLOM), true) + 1);
     }
 
-    /** Dropdown Relevan / Tidak Relevan + petunjuk sel untuk ketiga kolom status. */
+    /** Dropdown (Relevan/Tidak Relevan, atau Aktif/Non Aktif untuk harian) + petunjuk sel untuk ketiga kolom status. */
     private function dropdown(Worksheet $s, int $batas): void
     {
         foreach (['status_aktivitas', 'status_bahaya', 'status_harian'] as $k) {
             $kol = $this->kol($k);
             $s->setDataValidation($kol.'2:'.$kol.$batas, (new DataValidation())->setType(DataValidation::TYPE_LIST)
                 ->setErrorStyle(DataValidation::STYLE_STOP)->setAllowBlank(true)->setShowDropDown(true)
-                ->setShowErrorMessage(true)->setErrorTitle('Pilihan tidak dikenal')->setError('Pilih Relevan atau Tidak Relevan.')
+                ->setShowErrorMessage(true)->setErrorTitle('Pilihan tidak dikenal')->setError(self::PESAN_GALAT[$k])
                 ->setShowInputMessage(true)->setPromptTitle(self::KOLOM[$k][0])->setPrompt(self::PESAN[$k])
-                ->setFormula1('"Relevan,Tidak Relevan"'));
+                ->setFormula1('"'.implode(',', array_keys(self::STATUS[$k])).'"'));
         }
     }
 }

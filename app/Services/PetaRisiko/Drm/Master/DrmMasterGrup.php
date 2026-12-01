@@ -300,11 +300,29 @@ final class DrmMasterGrup
         return DB::table('drm_master_dl')->where('aktif', true)->distinct()->orderBy('site')->pluck('site')->map(fn ($v) => (string) $v)->all();
     }
 
-    /** @return list<string> Nama perusahaan (lewat PJA) aktif, untuk opsi dropdown filter. */
+    /** @return list<string> Nama perusahaan (lewat personil PJA) aktif, untuk opsi dropdown filter. */
     public function daftarPerusahaan(): array
     {
         $unik = [];
         foreach (DB::table('drm_master_lokasi_pja')->where('aktif', true)->pluck('perusahaan') as $isi) {
+            foreach (DrmMasterDb::pisahLabel($isi) as $p) {
+                $unik[$p] = true;
+            }
+        }
+        $daftar = array_keys($unik);
+        sort($daftar, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return $daftar;
+    }
+
+    /**
+     * @return list<string> Nama perusahaan PIC RESMI per detlok (drm_master_lokasi_pic, sama sumber dengan
+     *                       /master/pic) aktif, untuk opsi dropdown filter di /master/relevansi.
+     */
+    public function daftarPerusahaanPic(): array
+    {
+        $unik = [];
+        foreach (DB::table('drm_master_lokasi_pic')->where('aktif', true)->pluck('pic_perusahaan') as $isi) {
             foreach (DrmMasterDb::pisahLabel($isi) as $p) {
                 $unik[$p] = true;
             }
@@ -399,10 +417,15 @@ final class DrmMasterGrup
      * terpisah "ada perusahaan ini di baris", yang bisa salah pasang — pelajaran dari koreksi "Per Perusahaan"
      * Master per Baris 24-25 Nov 2026).
      *
+     * $pakaiPic (bawaan false, dipakai /peta-risiko-pja/master/relevansi — keputusan user 1 Des 2026): true berarti
+     * kolom 'perusahaan' yang di-yield (dan filter 'pja') memakai PIC Perusahaan RESMI per detlok
+     * (drm_master_lokasi_pic, sama sumber dengan /master/pic) alih-alih personil PJA (drm_master_lokasi_pja) —
+     * lebih sempit & terkurasi, tapi lokasi yang belum diisi PIC-nya tidak akan muncul sama sekali.
+     *
      * @param  array{kb?: string, kelompok?: string, grup?: string, site?: string, pja?: string, q?: string}  $filter
      * @return \Generator<int, array<string, string>>
      */
-    public function eksporBarisLazy(array $filter = []): \Generator
+    public function eksporBarisLazy(array $filter = [], bool $pakaiPic = false): \Generator
     {
         $baris = DB::table('drm_master_baris as b')->join('drm_master_aktivitas as a', 'a.aid', '=', 'b.aid')
             ->orderBy('b.aktivitas')->orderBy('b.sub')->orderBy('b.bahaya')
@@ -429,7 +452,7 @@ final class DrmMasterGrup
                 continue;
             }
             if (($siteFilter !== '' || $pjaFilter !== '') && ! collect($list)->contains(
-                fn ($l) => ($siteFilter === '' || $l['site'] === $siteFilter) && ($pjaFilter === '' || in_array($pjaFilter, $l['perusahaan'], true))
+                fn ($l) => ($siteFilter === '' || $l['site'] === $siteFilter) && ($pjaFilter === '' || in_array($pjaFilter, $pakaiPic ? $l['pic'] : $l['perusahaan'], true))
             )) {
                 continue;
             }
@@ -449,12 +472,13 @@ final class DrmMasterGrup
             foreach ($list as $l) {
                 $detail = $l['lokasi'] !== '' ? $l['lokasi'].($l['detail'] !== '' ? ' ('.$l['detail'].')' : '') : '';
                 $pic = implode('; ', $l['pic']);
-                if ($l['perusahaan'] === []) {
+                $daftarPerusahaan = $pakaiPic ? $l['pic'] : $l['perusahaan'];
+                if ($daftarPerusahaan === []) {
                     yield $dasar + ['grup' => $l['grup'], 'site' => $l['site'], 'detail' => $detail, 'perusahaan' => '', 'pic' => $pic];
 
                     continue;
                 }
-                foreach ($l['perusahaan'] as $p) {
+                foreach ($daftarPerusahaan as $p) {
                     yield $dasar + ['grup' => $l['grup'], 'site' => $l['site'], 'detail' => $detail, 'perusahaan' => $p, 'pic' => $pic];
                 }
             }

@@ -29,8 +29,10 @@ final class DrmStatusRelevansiUnggah
 
     /**
      * Baris unik (ri, site, perusahaan), digabung dengan status saat ini (bawaan 'relevan' bila belum pernah diisi).
-     * Baris tanpa Site atau Perusahaan (belum ada grup lokasi / PJA) dilewati — status di halaman ini butuh
-     * keduanya supaya tahu kombinasi mana yang disimpan.
+     * Baris tanpa Site atau Perusahaan dilewati — status di halaman ini butuh keduanya supaya tahu kombinasi mana
+     * yang disimpan. "Perusahaan" di sini adalah PIC Perusahaan RESMI per detlok (drm_master_lokasi_pic, sama
+     * sumber dengan /master/pic — keputusan user 1 Des 2026, lebih sempit & terkurasi dibanding personil PJA):
+     * lokasi yang belum diisi PIC-nya tidak akan muncul sama sekali di halaman ini.
      *
      * @param  array{kb?: string, kelompok?: string, grup?: string, site?: string, pja?: string, q?: string}  $filter
      * @return list<array{ri: int, site: string, perusahaan: string, aktivitas: string, sub: string, bahaya: string, status_aktivitas: string, status_bahaya: string, status_harian: string}>
@@ -47,7 +49,7 @@ final class DrmStatusRelevansiUnggah
 
         $rows = [];
         $dilihat = [];
-        foreach ($this->grup->eksporBarisLazy($filter) as $b) {
+        foreach ($this->grup->eksporBarisLazy($filter, pakaiPic: true) as $b) {
             if ($b['site'] === '' || $b['perusahaan'] === '') {
                 continue;
             }
@@ -71,6 +73,32 @@ final class DrmStatusRelevansiUnggah
             ?: strcmp($x['aktivitas'], $y['aktivitas']) ?: strcmp($x['bahaya'], $y['bahaya']));
 
         return $rows;
+    }
+
+    /**
+     * Kelompokkan baris flat ekspor() untuk tampilan halaman (koreksi 1 Des 2026, keputusan user): satu kelompok
+     * = (site, perusahaan, aktivitas), dengan status_aktivitas & status_harian SEKALI per kelompok — bukan
+     * diulang di tiap baris bahaya-risiko, yang sebelumnya bikin tabel membengkak untuk aktivitas dengan banyak
+     * bahaya-risiko (status_aktivitas/status_harian memang berlaku per aktivitas, bukan per bahaya, jadi
+     * mengulangnya di tiap baris cuma duplikasi tampilan). Excel & pratinjau/terapkan tetap pakai ekspor() flat —
+     * ini murni untuk HTML di index().
+     *
+     * @param  list<array<string, mixed>>  $rows  hasil ekspor()
+     * @return list<array{site: string, perusahaan: string, aktivitas: string, status_aktivitas: string, status_harian: string, bahaya: list<array{ri: int, sub: string, bahaya: string, status_bahaya: string}>}>
+     */
+    public function kelompokkan(array $rows): array
+    {
+        $grup = [];
+        foreach ($rows as $r) {
+            $kunci = $r['site'].'|'.$r['perusahaan'].'|'.$r['aktivitas'];
+            $grup[$kunci] ??= [
+                'site' => $r['site'], 'perusahaan' => $r['perusahaan'], 'aktivitas' => $r['aktivitas'],
+                'status_aktivitas' => $r['status_aktivitas'], 'status_harian' => $r['status_harian'], 'bahaya' => [],
+            ];
+            $grup[$kunci]['bahaya'][] = ['ri' => $r['ri'], 'sub' => $r['sub'], 'bahaya' => $r['bahaya'], 'status_bahaya' => $r['status_bahaya']];
+        }
+
+        return array_values($grup);
     }
 
     /** Label kolom untuk pesan pratinjau/riwayat. */

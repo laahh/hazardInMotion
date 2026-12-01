@@ -35,6 +35,17 @@
   .sr-scroll { overflow-x: auto; }
   .sr-prompt { padding: 48px 24px; text-align: center; color: #595c5e; }
   .sr-prompt .material-symbols-outlined { font-size: 34px; color: #9ca3af; }
+  /* Daftar bahaya-risiko per kelompok (Site · Perusahaan · Aktivitas) — koreksi 1 Des 2026: status relevansi
+     Aktivitas & status harian cukup sekali per kelompok, bukan diulang di tiap baris bahaya-risiko. */
+  .sr-expand summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: #3952bc; list-style: none; white-space: nowrap; }
+  .sr-expand summary::-webkit-details-marker { display: none; }
+  .sr-expand summary::before { content: '▸'; display: inline-block; margin-right: 4px; transition: transform .15s; }
+  .sr-expand[open] summary::before { transform: rotate(90deg); }
+  .sr-bahaya-item { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 8px 0; border-top: 1px solid rgba(171, 173, 175, .18); }
+  .sr-bahaya-item:first-of-type { border-top: none; margin-top: 8px; }
+  .sr-bahaya-item .sr-bahaya-teks { flex: 1; min-width: 0; }
+  .sr-bahaya-item .sr-bahaya-teks small { display: block; color: #8a8d90; font-size: 11.5px; }
+  .sr-bahaya-item .sr-sel { flex: none; }
 </style>
 
 @if (session('pesan'))
@@ -50,7 +61,7 @@
   <div class="sr-banner info"><span class="material-symbols-outlined">history</span><div>Riwayat siapa &amp; kapan mengubah status bisa dilihat di <a href="{{ route('peta-risiko-pja.master.log') }}">Riwayat Perubahan Master</a> (filter kolom Tabel: <code>drm_status_relevansi_aktivitas</code>, <code>drm_status_relevansi_bahaya</code>, atau <code>drm_status_aktivitas_harian</code>).</div></div>
 
   @if ($terlaluBanyak)
-    <div class="sr-banner warn"><span class="material-symbols-outlined">warning</span><div>Hasil filter ini {{ number_format(count($rows), 0, ',', '.') }} baris, melebihi batas unduhan Excel ({{ number_format(\App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::MAKS_BARIS, 0, ',', '.') }}). Tabel di bawah tetap tampil (dipotong DataTables per halaman), tapi persempit filter dulu sebelum mengunduh Excel.</div></div>
+    <div class="sr-banner warn"><span class="material-symbols-outlined">warning</span><div>Hasil filter ini {{ number_format($jumlahBaris, 0, ',', '.') }} baris bahaya-risiko, melebihi batas unduhan Excel ({{ number_format(\App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::MAKS_BARIS, 0, ',', '.') }}). Tabel di bawah tetap tampil terkelompok, tapi persempit filter dulu sebelum mengunduh Excel.</div></div>
   @endif
 
   <div class="pr-card" style="padding:0">
@@ -97,35 +108,49 @@
     @if (($filter['site'] ?? '') === '')
       <div class="sr-prompt"><span class="material-symbols-outlined">filter_alt</span><p>Pilih <b>Site</b> dulu di atas untuk menampilkan baris (tanpa itu jumlah barisnya bisa puluhan ribu — site × perusahaan × bahaya-risiko — dan berat dimuat).</p></div>
     @else
+      @php
+        $B = \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::STATUS_BALIK;
+        $selStatus = function (string $field, string $nilai, array $data) use ($B, $bolehUbah) {
+          if (! $bolehUbah) {
+            return '<span class="sr-sel '.$nilai.'" style="display:inline-block">'.e($B[$field][$nilai]).'</span>';
+          }
+          $attr = collect($data)->map(fn ($v, $k) => 'data-'.$k.'="'.e($v).'"')->implode(' ');
+          return '<select class="sr-sel '.$nilai.'" data-field="'.$field.'" '.$attr.'>'
+            .'<option value="relevan" '.($nilai === 'relevan' ? 'selected' : '').'>'.e($B[$field]['relevan']).'</option>'
+            .'<option value="tidak_relevan" '.($nilai === 'tidak_relevan' ? 'selected' : '').'>'.e($B[$field]['tidak_relevan']).'</option></select>';
+        };
+      @endphp
       <div class="sr-scroll">
         <table class="sr-tbl" id="sr-tabel" style="width:100%">
           <thead><tr>
-            <th>Site</th><th>Perusahaan</th><th>Aktivitas</th><th>Subaktivitas</th><th>Bahaya-risiko</th>
-            <th>Status relevansi Aktivitas</th><th>Status relevansi Bahaya Resiko per Aktivitas</th><th>Status aktivitas (daily)</th>
+            <th>Site</th><th>Perusahaan</th><th>Aktivitas</th>
+            <th>Status relevansi Aktivitas</th><th>Status aktivitas (daily)</th><th>Bahaya-risiko</th>
           </tr></thead>
           <tbody>
-            @forelse ($rows as $r)
+            @forelse ($kelompok as $g)
+              @php $riWakil = $g['bahaya'][0]['ri'] ?? 0; @endphp
               <tr>
-                <td>{{ $r['site'] }}</td>
-                <td>{{ $r['perusahaan'] }}</td>
-                <td>{{ $r['aktivitas'] }}</td>
-                <td>{{ $r['sub'] }}</td>
-                <td>{{ $r['bahaya'] }}</td>
-                @foreach (['status_aktivitas', 'status_bahaya', 'status_harian'] as $field)
-                  <td>
-                    @if ($bolehUbah)
-                      <select class="sr-sel {{ $r[$field] }}" data-field="{{ $field }}" data-ri="{{ $r['ri'] }}" data-site="{{ $r['site'] }}" data-perusahaan="{{ $r['perusahaan'] }}" data-aktivitas="{{ $r['aktivitas'] }}">
-                        <option value="relevan" @selected($r[$field] === 'relevan')>Relevan</option>
-                        <option value="tidak_relevan" @selected($r[$field] === 'tidak_relevan')>Tidak Relevan</option>
-                      </select>
-                    @else
-                      <span class="sr-sel {{ $r[$field] }}" style="display:inline-block">{{ \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::STATUS_BALIK[$r[$field]] }}</span>
-                    @endif
-                  </td>
-                @endforeach
+                <td>{{ $g['site'] }}</td>
+                <td>{{ $g['perusahaan'] }}</td>
+                <td>{{ $g['aktivitas'] }}</td>
+                <td>{!! $selStatus('status_aktivitas', $g['status_aktivitas'], ['ri' => $riWakil, 'site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) !!}</td>
+                <td>{!! $selStatus('status_harian', $g['status_harian'], ['ri' => $riWakil, 'site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) !!}</td>
+                <td>
+                  <details class="sr-expand">
+                    <summary>{{ count($g['bahaya']) }} bahaya-risiko</summary>
+                    <div class="sr-bahaya-list">
+                      @foreach ($g['bahaya'] as $b)
+                        <div class="sr-bahaya-item">
+                          <div class="sr-bahaya-teks">{{ $b['bahaya'] ?: '(tanpa teks bahaya)' }}@if ($b['sub'])<small>{{ $b['sub'] }}</small>@endif</div>
+                          {!! $selStatus('status_bahaya', $b['status_bahaya'], ['ri' => $b['ri'], 'site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) !!}
+                        </div>
+                      @endforeach
+                    </div>
+                  </details>
+                </td>
               </tr>
             @empty
-              <tr><td colspan="8" class="pr-empty">Tidak ada baris untuk filter ini (butuh Site + Perusahaan terisi — baris HIRA tanpa grup lokasi/PJA tidak tampil di sini).</td></tr>
+              <tr><td colspan="6" class="pr-empty">Tidak ada baris untuk filter ini (butuh Site + Perusahaan terisi — baris HIRA tanpa grup lokasi/PJA tidak tampil di sini).</td></tr>
             @endforelse
           </tbody>
         </table>

@@ -25,7 +25,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  * ada di /peta-risiko-pja/master/log (drm_master_log, lihat DrmStatusRelevansiUnggah).
  *
  * index() mewajibkan filter Site (koreksi 1 Des 2026, keputusan user — halaman tanpa filter terlalu berat): tanpa
- * itu eksporBarisLazy() bisa memecah jadi puluhan ribu baris (ri × site × perusahaan).
+ * itu eksporBarisLazy() bisa memecah jadi puluhan ribu baris (ri × site × perusahaan). "Perusahaan" di sini PIC
+ * Perusahaan RESMI per detlok (drm_master_lokasi_pic, sama sumber dengan /master/pic), bukan personil PJA —
+ * keputusan user 1 Des 2026; lokasi yang belum diisi PIC-nya tidak muncul sama sekali.
  */
 final class PetaRisikoStatusRelevansiController extends Controller
 {
@@ -51,9 +53,10 @@ final class PetaRisikoStatusRelevansiController extends Controller
         $rows = ($filter['site'] ?? '') !== '' ? $this->unggah->ekspor($filter) : [];
 
         return view('peta-risiko-pja.drm.status-relevansi', $data + [
-            'rows' => $rows,
+            'kelompok' => $this->unggah->kelompokkan($rows),
+            'jumlahBaris' => count($rows),
             'site' => $this->grup->daftarSite(),
-            'perusahaan' => $this->grup->daftarPerusahaan(),
+            'perusahaan' => $this->grup->daftarPerusahaanPic(),
             'filter' => $filter,
             'terlaluBanyak' => count($rows) > DrmStatusRelevansiExcel::MAKS_BARIS,
         ]);
