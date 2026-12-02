@@ -89,11 +89,7 @@
     <b>Tabel master belum dibuat.</b> Jalankan migrasi <code>2026_11_17_100000_create_drm_master_tables</code>, lalu isi dari baseline awal dengan
     <code>php artisan peta-risiko:master-db --isi</code>.</div></div>
 @else
-  @if (! $terisi)
-    <div class="mm-banner warn"><span class="material-symbols-outlined">inventory</span><div>
-      <b>Tabel master masih kosong.</b> Isi dari baseline awal (workbook master + aturan regex + PJA per lokasi) dengan
-      <code>php artisan peta-risiko:master-db --isi</code>. Selama kosong, sync tetap memakai master.json.</div></div>
-  @elseif ($adaPerubahanBaru)
+  @if ($adaPerubahanBaru)
     <div class="mm-banner warn"><span class="material-symbols-outlined">sync_problem</span><div>
       <b>Ada perubahan master setelah sync terakhir</b>{{ $syncTerakhir ? ' ('.\Carbon\Carbon::parse($syncTerakhir)->translatedFormat('d M Y H:i').')' : '' }}.
       Dashboard belum memakai perubahan ini sampai <code>php artisan peta-risiko:sync</code> dijalankan.</div></div>
