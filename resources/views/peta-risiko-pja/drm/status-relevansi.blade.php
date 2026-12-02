@@ -75,7 +75,7 @@
 @if (! $siap)
   <div class="sr-banner warn"><span class="material-symbols-outlined">database</span><div>Master database belum siap. Isi dulu tabel master (<code>php artisan peta-risiko:master-db --isi</code>) sebelum memakai halaman ini.</div></div>
 @else
-  <div class="sr-banner info"><span class="material-symbols-outlined">history</span><div>Perubahan tidak langsung tersimpan — setiap pengajuan menunggu persetujuan admin. Lihat status pengajuan (menunggu/disetujui/ditolak) di <a href="{{ route('peta-risiko-pja.master.relevansi.pengajuan.index') }}">Daftar Pengajuan</a>. Riwayat perubahan yang sudah disetujui tetap bisa dilihat di <a href="{{ route('peta-risiko-pja.master.log') }}">Riwayat Perubahan Master</a> (filter kolom Tabel: <code>drm_status_relevansi_aktivitas</code>, <code>drm_status_relevansi_bahaya</code>).</div></div>
+  <div class="sr-banner info"><span class="material-symbols-outlined">history</span><div>Perubahan tidak langsung tersimpan — setiap pengajuan menunggu persetujuan admin (lihat tombol <b>Daftar Pengajuan</b> di bawah). Riwayat perubahan yang sudah disetujui tetap bisa dilihat di <a href="{{ route('peta-risiko-pja.master.log') }}"><b>Riwayat Perubahan Master</b></a> (filter kolom Tabel: <code>drm_status_relevansi_aktivitas</code>, <code>drm_status_relevansi_bahaya</code>).</div></div>
 
   @if ($terlaluBanyak)
     <div class="sr-banner warn"><span class="material-symbols-outlined">warning</span><div>Hasil filter ini {{ number_format($jumlahBaris, 0, ',', '.') }} baris bahaya-risiko, melebihi batas unduhan Excel ({{ number_format(\App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::MAKS_BARIS, 0, ',', '.') }}). Tabel di bawah tetap tampil terkelompok, tapi persempit filter dulu sebelum mengunduh Excel.</div></div>
@@ -109,6 +109,7 @@
       @if (($filter['site'] ?? '') !== '')
         <a class="sr-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.unduh', $filter) }}" title="Unduh baris yang sedang tersaring sebagai Excel"><span class="material-symbols-outlined" style="font-size:18px">download</span> Unduh Excel</a>
       @endif
+      <a class="sr-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.pengajuan.index') }}" style="margin-left:auto" title="Lihat status pengajuan: menunggu, disetujui, atau ditolak"><span class="material-symbols-outlined" style="font-size:18px">fact_check</span> Daftar Pengajuan</a>
     </form>
     @if ($bolehUbah)
       <form class="sr-bar" method="post" action="{{ route('peta-risiko-pja.master.relevansi.unggah') }}" enctype="multipart/form-data">
