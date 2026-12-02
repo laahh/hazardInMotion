@@ -71,7 +71,7 @@
 @section('scripts')
 <script>
   const URL_UBAH = @json(route('peta-risiko-pja.master.relevansi.ubah'));
-  const URL_INDEX = @json(route('peta-risiko-pja.master.relevansi.index'));
+  const URL_INDEX = @json(route('peta-risiko-pja.master.relevansi.index', ['site' => $site, 'diajukan' => 1]));
   const CSRF = @json(csrf_token());
   const form = document.getElementById('jf-form');
   const galat = document.getElementById('jf-galat');
@@ -99,7 +99,7 @@
       body: JSON.stringify(payload),
     })
       .then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(j))))
-      .then(() => { window.location = URL_INDEX + '?diajukan=1'; })
+      .then(() => { window.location = URL_INDEX; })
       .catch((j) => {
         galat.textContent = (j && (j.message || j.pesan)) || 'Gagal mengajukan, periksa isian lalu coba lagi.';
         galat.style.display = 'block';

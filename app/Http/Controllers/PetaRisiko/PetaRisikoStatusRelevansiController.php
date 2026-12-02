@@ -229,7 +229,7 @@ final class PetaRisikoStatusRelevansiController extends Controller
     /** Daftar pengajuan (semua sumber, manual + excel), terbaru dulu, bisa disaring per status. */
     public function pengajuanIndex(Request $request): View
     {
-        abort_unless($this->bolehUbah($request), 403, 'Anda tidak termasuk editor master mapping.');
+        abort_unless($this->bolehUbah($request) || $this->bolehApprove($request), 403, 'Anda tidak termasuk editor atau approver master mapping.');
         $daftar = DrmStatusRelevansiPengajuan::query()
             ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
             ->orderByDesc('created_at')
@@ -246,7 +246,7 @@ final class PetaRisikoStatusRelevansiController extends Controller
     /** Detail satu pengajuan: isi perubahan_relevansi/jadwal_baru lengkap, untuk ditinjau sebelum disetujui/ditolak. */
     public function pengajuanShow(Request $request, int $id): View
     {
-        abort_unless($this->bolehUbah($request), 403, 'Anda tidak termasuk editor master mapping.');
+        abort_unless($this->bolehUbah($request) || $this->bolehApprove($request), 403, 'Anda tidak termasuk editor atau approver master mapping.');
         $pengajuan = DrmStatusRelevansiPengajuan::findOrFail($id);
 
         return view('peta-risiko-pja.drm.relevansi-pengajuan-show', [

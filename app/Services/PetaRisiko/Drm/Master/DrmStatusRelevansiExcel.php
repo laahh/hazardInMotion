@@ -211,7 +211,9 @@ final class DrmStatusRelevansiExcel
         // jadi serial dikonversi ke Y-m-d dulu; selain itu diperlakukan sebagai teks biasa seperti kolom lain.
         $selTanggal = function (array $row, string $k) use ($p, $sel): string {
             $raw = $row[$p[$k]] ?? '';
-            if (is_numeric($raw) && (float) $raw > 0) {
+            // 2958465 = serial Excel untuk 9999-12-31 (tanggal maksimum yang sah) — angka biasa yang lebih besar
+            // dari itu (mis. "20261205" hasil ketik tanpa pemisah) tidak dianggap tanggal, jatuh ke teks biasa.
+            if (is_numeric($raw) && (float) $raw > 0 && (float) $raw <= 2958465) {
                 try {
                     return Date::excelToDateTimeObject((float) $raw)->format('Y-m-d');
                 } catch (\Throwable) {

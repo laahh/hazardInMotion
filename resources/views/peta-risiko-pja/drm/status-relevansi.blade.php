@@ -145,7 +145,9 @@
                 </td>
                 <td>
                   <span class="sr-sel {{ $g['status_harian'] }}" style="display:inline-block">{{ $g['status_harian'] === 'relevan' ? 'Aktif' : 'Non Aktif' }}</span>
-                  <a class="sr-jadwal-link" href="{{ route('peta-risiko-pja.master.relevansi.jadwal', ['site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) }}">+ Jadwal</a>
+                  @if ($bolehUbah)
+                    <a class="sr-jadwal-link" href="{{ route('peta-risiko-pja.master.relevansi.jadwal', ['site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) }}">+ Jadwal</a>
+                  @endif
                 </td>
                 <td>
                   <details class="sr-expand">
