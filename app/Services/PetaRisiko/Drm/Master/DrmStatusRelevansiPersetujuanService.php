@@ -261,6 +261,35 @@ class DrmStatusRelevansiPersetujuanService
         return ['aktivitas' => $aktivitas, 'bahaya' => $bahaya];
     }
 
+    /**
+     * Daftar perusahaan yang sudah menandai TIDAK RELEVAN, dikelompokkan per ri dan per aktivitas (teks
+     * ternormalisasi) — TANPA memandang site, dipakai untuk badge informasi di /peta-risiko-pja/master/baris
+     * dan /peta-risiko-pja/master/grup (keputusan user 2 Des 2026). Baris di dua halaman itu company-agnostic
+     * (satu ri bisa dipakai banyak perusahaan sekaligus), jadi TIDAK bisa dikeluarkan dari daftar seperti di
+     * Overview/Alur Baseline — ini murni informasi "siapa saja yang sudah menandai", bukan pengurang hitungan.
+     * Longgar sengaja: tidak memeriksa site, jadi perusahaan yang cuma menandai di SATU lokasi tertentu tetap
+     * muncul di sini walau ri itu juga dipakai di lokasi lain milik perusahaan yang sama.
+     *
+     * @return array{bahaya: array<int, list<string>>, aktivitas: array<string, list<string>>}
+     */
+    public function perusahaanMenandaiTidakRelevan(): array
+    {
+        $bahaya = [];
+        foreach (DB::table('drm_status_relevansi_bahaya')->where('status', 'tidak_relevan')->get(['ri', 'perusahaan']) as $b) {
+            $bahaya[(int) $b->ri][] = (string) $b->perusahaan;
+        }
+
+        $aktivitas = [];
+        foreach (DB::table('drm_status_relevansi_aktivitas')->where('status', 'tidak_relevan')->get(['aktivitas', 'perusahaan']) as $a) {
+            $aktivitas[DrmMaster::norm((string) $a->aktivitas)][] = (string) $a->perusahaan;
+        }
+
+        return [
+            'bahaya' => array_map(fn (array $p) => array_values(array_unique($p)), $bahaya),
+            'aktivitas' => array_map(fn (array $p) => array_values(array_unique($p)), $aktivitas),
+        ];
+    }
+
     /** Kunci pencocokan bentrok untuk satu entri perubahan_relevansi (field + lokasi + aktivitas-atau-ri). */
     private function kunciPerubahan(string $field, array $item): string
     {

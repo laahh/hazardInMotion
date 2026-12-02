@@ -8,6 +8,7 @@ use App\Services\PetaRisiko\Drm\DrmMaster;
 use App\Services\PetaRisiko\Drm\Master\DrmMasterBarisExcel;
 use App\Services\PetaRisiko\Drm\Master\DrmMasterBarisUnggah;
 use App\Services\PetaRisiko\Drm\Master\DrmMasterDb;
+use App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiPersetujuanService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -30,7 +31,7 @@ final class PetaRisikoMasterBarisController extends Controller
 {
     private const KUNCI_UNGGAH = 'peta-risiko:unggah-baris:';
 
-    public function __construct(private readonly DrmMasterDb $db)
+    public function __construct(private readonly DrmMasterDb $db, private readonly DrmStatusRelevansiPersetujuanService $relevansi)
     {
     }
 
@@ -71,6 +72,10 @@ final class PetaRisikoMasterBarisController extends Controller
             $ikkInput[(int) $b->ri] = ['aktivitas' => (string) $b->aktivitas, 'sub' => (string) ($b->sub ?? ''), 'bahaya' => (string) $b->bahaya];
         }
         $ikkPer = $unggah->ikkPerBaris($ikkInput);
+        // Perusahaan yang sudah menandai baris/aktivitas ini TIDAK RELEVAN di /peta-risiko-pja/master/relevansi
+        // (keputusan user 2 Des 2026) — murni informasi (badge), bukan pengurang: halaman ini company-agnostic,
+        // satu baris bisa dipakai banyak perusahaan sekaligus, jadi tidak bisa "dihilangkan" seperti Overview.
+        $tidakRelevan = $this->relevansi->perusahaanMenandaiTidakRelevan();
         $rows = array_map(fn ($b) => [
             'ri' => (int) $b->ri,
             'a' => (string) $b->aktivitas,
@@ -84,6 +89,10 @@ final class PetaRisikoMasterBarisController extends Controller
             'st' => $sitePer[(int) $b->ri] ?? [],
             'pja' => $pjaPer[(int) $b->ri] ?? [],
             'ikk' => $ikkPer[(int) $b->ri] ?? false,
+            'tr' => array_values(array_unique([
+                ...($tidakRelevan['bahaya'][(int) $b->ri] ?? []),
+                ...($tidakRelevan['aktivitas'][DrmMaster::norm((string) $b->aktivitas)] ?? []),
+            ])),
             'OBS' => $label[(int) $b->ri]['OBS'] ?? [],
             'OAK' => $label[(int) $b->ri]['OAK'] ?? [],
             'KET' => $label[(int) $b->ri]['KET'] ?? [],

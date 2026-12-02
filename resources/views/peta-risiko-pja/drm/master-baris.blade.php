@@ -30,6 +30,7 @@
   .mb-lv.Significant { background: #fdecee; color: #b91c1c; } .mb-lv.High { background: #fff0e3; color: #b45309; }
   .mb-lv.Medium { background: #fef8e1; color: #92650a; } .mb-lv.Low { background: #eef8f0; color: #15803d; }
   .mb-ikk { display: inline-block; margin-top: 4px; margin-left: 4px; padding: 1px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #fdecee; color: #9b1c31; }
+  .mb-tr { display: block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #fff7e6; color: #8a5300; width: fit-content; }
   .mb-chip { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 6px; padding: 5px 6px 5px 10px; border-radius: 10px; background: #f1f5f9; border: 1px solid #e2e8f0; font-size: 12px; line-height: 1.35; }
   .mb-chip.turunan { background: #fffbeb; border-color: #fde68a; }
   .mb-chip.manual { background: #ecfdf5; border-color: #a7f3d0; }
@@ -273,7 +274,8 @@
     { data: 's', className: 'hira', render: (d, type) => type === 'display' ? (d ? esc(d) : '—') : d },
     { data: 'b', className: 'hira', render: (d, type, r) => type === 'display'
         ? esc(d) + '<br><span class="mb-lv ' + esc(r.kb) + '">' + esc(r.kb || '-') + '</span>' + (r.ikk ? '<span class="mb-ikk" title="Item Sumber OAK baris ini cocok daftar aktivitas IKK (/peta-risiko-pja/master, tab Aktivitas IKK)">IKK</span>' : '')
-        : d + ' ' + r.kb + (r.ikk ? ' ikk' : '') },
+          + ((r.tr || []).length ? '<span class="mb-tr" title="Ditandai Tidak Relevan di /peta-risiko-pja/master/relevansi — baris tetap tampil di sini karena bisa masih relevan buat perusahaan lain">Tidak Relevan: ' + esc(r.tr.join(', ')) + '</span>' : '')
+        : d + ' ' + r.kb + (r.ikk ? ' ikk' : '') + ' ' + (r.tr || []).join(' ') },
   ];
   const kolomLabelSet = [kolomLabel('OBS'), kolomLabel('OAK'), kolomLabel('KET')];
 
@@ -321,6 +323,10 @@
     if (CACHE_PERUSAHAAN.has(kunci)) return CACHE_PERUSAHAAN.get(kunci);
     const out = [];
     ROWS.forEach((r) => {
+      // Perusahaan ini sendiri sudah menandai baris ini Tidak Relevan di /peta-risiko-pja/master/relevansi
+      // (keputusan user 2 Des 2026) — di pov Per Perusahaan konteksnya jelas satu perusahaan, jadi baris itu
+      // dihilangkan (bukan cuma badge seperti pov Per Baris, yang company-agnostic).
+      if ((r.tr || []).includes(nama)) return;
       const lokSet = {};
       r.pja.forEach((p) => {
         if (!p.perusahaan.includes(nama)) return;

@@ -31,6 +31,7 @@
   .mg-lv.Significant { background: #fdecee; color: #b91c1c; } .mg-lv.High { background: #fff0e3; color: #b45309; }
   .mg-lv.Medium { background: #fef8e1; color: #92650a; } .mg-lv.Low { background: #eef8f0; color: #15803d; }
   .mg-nonaktif { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 700; background: #f3f4f6; color: #8a8d90; }
+  .mg-tr { display: block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #fff7e6; color: #8a5300; width: fit-content; }
   .mg-chip { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 6px; padding: 5px 6px 5px 10px; border-radius: 10px; background: #f1f5f9; border: 1px solid #e2e8f0; font-size: 12px; line-height: 1.35; }
   .mg-chip span { flex: 1; }
   .mg-chip form { margin: 0; }
@@ -334,7 +335,9 @@
           : esc(d) + '<small>ID ' + r.ri + '</small>' + (r.aktif ? '' : '<span class="mg-nonaktif">nonaktif</span>') },
       { data: 's', className: 'hira', render: (d, type) => type === 'display' ? (d ? esc(d) : '—') : d },
       { data: 'b', className: 'hira', render: (d, type, r) => type === 'display'
-          ? esc(d) + '<br><span class="mg-lv ' + esc(r.kb) + '">' + esc(r.kb || '-') + '</span>' : d + ' ' + r.kb },
+          ? esc(d) + '<br><span class="mg-lv ' + esc(r.kb) + '">' + esc(r.kb || '-') + '</span>'
+            + ((r.tr || []).length ? '<span class="mg-tr" title="Ditandai Tidak Relevan di /peta-risiko-pja/master/relevansi — baris tetap tampil karena bisa masih relevan buat perusahaan lain">Tidak Relevan: ' + esc(r.tr.join(', ')) + '</span>' : '')
+          : d + ' ' + r.kb + ' ' + (r.tr || []).join(' ') },
       kolomHira, kolomKelompok, kolomGrup, kolomPic,
     ],
     // Isi chip "Asal HIRA" halaman yang sedang tampil setiap draw (termasuk draw pertama saat tabel dibuat;

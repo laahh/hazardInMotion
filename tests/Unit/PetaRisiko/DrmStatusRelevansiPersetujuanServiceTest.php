@@ -230,6 +230,28 @@ class DrmStatusRelevansiPersetujuanServiceTest extends TestCase
         $this->assertArrayHasKey(\App\Services\PetaRisiko\Drm\DrmMaster::norm('  BMO 1 ').'|'.\App\Services\PetaRisiko\Drm\DrmMaster::norm('CV HULU PUTRA BANUA').'|'.\App\Services\PetaRisiko\Drm\DrmMaster::norm(' Jalan   Tambang'), $r['aktivitas']);
     }
 
+    public function test_perusahaan_menandai_tidak_relevan_dikelompokkan_per_ri_dan_aktivitas_tanpa_memandang_site(): void
+    {
+        $s = app(DrmStatusRelevansiPersetujuanService::class);
+
+        // ri=1 ditandai tidak relevan oleh CV Hulu Putra Banua (status_bahaya, bukan status_aktivitas).
+        $s->setujui($s->ajukan('manual', null, [$this->perubahan([
+            'ubah' => ['status_bahaya' => ['label' => 'x', 'dari' => 'relevan', 'ke' => 'tidak_relevan']],
+        ])], [], 7, 'Budi Editor'), 1, 'Admin');
+        // Aktivitas "Jalan Tambang" (ri=5, site beda) ditandai tidak relevan oleh PT Lain (status_aktivitas) —
+        // sengaja beda site dari baris di atas, untuk membuktikan fungsi ini longgar terhadap site.
+        $s->setujui($s->ajukan('manual', null, [$this->perubahan([
+            'ri' => 5, 'site' => 'BMO 2', 'perusahaan' => 'PT Lain',
+            'ubah' => ['status_aktivitas' => ['label' => 'x', 'dari' => 'relevan', 'ke' => 'tidak_relevan']],
+        ])], [], 7, 'Budi Editor'), 1, 'Admin');
+
+        $r = $s->perusahaanMenandaiTidakRelevan();
+
+        $this->assertSame(['CV Hulu Putra Banua'], $r['bahaya'][1] ?? null);
+        $this->assertArrayNotHasKey(5, $r['bahaya']);
+        $this->assertSame(['PT Lain'], $r['aktivitas']['jalan tambang'] ?? null);
+    }
+
     public function test_status_jadwal_massal_sama_dengan_per_kunci_dan_memisahkan_kunci_lain(): void
     {
         $s = app(DrmStatusRelevansiPersetujuanService::class);

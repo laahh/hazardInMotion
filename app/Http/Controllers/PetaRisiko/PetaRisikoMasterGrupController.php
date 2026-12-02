@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers\PetaRisiko;
 
 use App\Http\Controllers\Controller;
+use App\Services\PetaRisiko\Drm\DrmMaster;
 use App\Services\PetaRisiko\Drm\Master\DrmMasterDb;
 use App\Services\PetaRisiko\Drm\Master\DrmMasterGrup;
+use App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiPersetujuanService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +22,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class PetaRisikoMasterGrupController extends Controller
 {
-    public function __construct(private readonly DrmMasterGrup $grup)
+    public function __construct(private readonly DrmMasterGrup $grup, private readonly DrmStatusRelevansiPersetujuanService $relevansi)
     {
     }
 
@@ -40,7 +42,13 @@ final class PetaRisikoMasterGrupController extends Controller
         // PIC Perusahaan: ditampilkan sebagai KOLOM (bukan filter) — keputusan user 26 Nov 2026, beda perlakuan
         // dengan Site/Perusahaan di atas.
         $pic = $this->grup->picPerRi();
-        $rows = array_map(fn (array $r) => $r + ['lok' => $lokasi[$r['ri']] ?? [], 'pic' => $pic[$r['ri']] ?? []], $this->grup->semuaBaris());
+        // Perusahaan yang sudah menandai baris/aktivitas ini TIDAK RELEVAN di /peta-risiko-pja/master/relevansi
+        // (keputusan user 2 Des 2026) — badge informasi, bukan pengurang (halaman ini company-agnostic juga).
+        $tidakRelevan = $this->relevansi->perusahaanMenandaiTidakRelevan();
+        $rows = array_map(fn (array $r) => $r + ['lok' => $lokasi[$r['ri']] ?? [], 'pic' => $pic[$r['ri']] ?? [], 'tr' => array_values(array_unique([
+            ...($tidakRelevan['bahaya'][$r['ri']] ?? []),
+            ...($tidakRelevan['aktivitas'][DrmMaster::norm($r['a'])] ?? []),
+        ]))], $this->grup->semuaBaris());
 
         return view('peta-risiko-pja.drm.master-grup', $data + [
             'daftarGrup' => $this->grup->daftarGrup(),
