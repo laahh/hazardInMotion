@@ -125,17 +125,31 @@ final class DrmMasterDb
         $kelompokAktivitasSebelumnya = Schema::hasTable('drm_master_aktivitas')
             ? DB::table('drm_master_aktivitas')->pluck('kelompok', 'aid')->mapWithKeys(fn ($v, $k) => [(int) $k => (string) $v])->all()
             : [];
+        // Label per baris (item_sumber_*, ditambah manual lewat "+Label" di Master per Baris — lihat
+        // PetaRisikoMasterBarisController::tambah()): dipertahankan, supaya --isi tidak mereset ke NULL
+        // (yang membuat labelDiBaris() balik ke drm_master_label/teks lama dan banyak laporan SAP tidak
+        // terpetakan lagi — ikut menyebabkan lonjakan Tidak Teridentifikasi).
+        $labelBarisSebelumnya = self::labelDiBaris()
+            ? DB::table('drm_master_baris')->get(['ri', 'item_sumber_observasi', 'item_sumber_oak', 'item_sumber_ketidaksesuaian'])->keyBy('ri')
+            : collect();
         // nama PJA (dinormalisasi) => daftar nama perusahaan unik personilnya (PJA itu + mitra anaknya digabung).
         $perusahaanPerNamaPja = self::perusahaanPerNamaPja($pjaList, $perusahaanPerPja);
         // nama PJA (dinormalisasi) => daftar nama PJA anak (Mitra) SATU level, untuk kolom "PJA Child" di Alur Baseline.
         $anakPerNamaPja = self::anakPerNamaPja($pjaList);
 
         $isi = [
-            'drm_master_baris' => array_map(fn ($b) => $cap([
-                'ri' => $b['ri'], 'aid' => $b['aid'], 'aktivitas' => mb_substr($b['aktivitas'], 0, 500), 'sub' => mb_substr($b['sub'], 0, 500),
-                'bahaya' => mb_substr($b['bahaya'], 0, 1000), 'kb' => $b['kb'], 'umum' => $b['umum'], 'idh' => implode(',', $b['idh']),
-                'aktif' => ! isset($riNonaktifSebelumnya[(int) $b['ri']]),
-            ]), $d['baris']),
+            'drm_master_baris' => array_map(function ($b) use ($cap, $riNonaktifSebelumnya, $labelBarisSebelumnya) {
+                $lama = $labelBarisSebelumnya[(int) $b['ri']] ?? null;
+
+                return $cap([
+                    'ri' => $b['ri'], 'aid' => $b['aid'], 'aktivitas' => mb_substr($b['aktivitas'], 0, 500), 'sub' => mb_substr($b['sub'], 0, 500),
+                    'bahaya' => mb_substr($b['bahaya'], 0, 1000), 'kb' => $b['kb'], 'umum' => $b['umum'], 'idh' => implode(',', $b['idh']),
+                    'aktif' => ! isset($riNonaktifSebelumnya[(int) $b['ri']]),
+                    'item_sumber_observasi' => $lama->item_sumber_observasi ?? null,
+                    'item_sumber_oak' => $lama->item_sumber_oak ?? null,
+                    'item_sumber_ketidaksesuaian' => $lama->item_sumber_ketidaksesuaian ?? null,
+                ]);
+            }, $d['baris']),
             'drm_master_kelompok' => array_map(fn ($kode, $k) => $cap(['kode' => $kode, 'nama' => $k[0], 'regex' => $k[2], 'urutan' => $kode === 'K0' ? 999 : (int) substr($kode, 1)]),
                 array_keys($cfg['proses_bisnis']), $cfg['proses_bisnis']),
             'drm_master_aktivitas' => array_values(array_reduce($d['baris'], function (array $c, array $b) use ($kelBaris, $cap, $kelompokAktivitasSebelumnya) {

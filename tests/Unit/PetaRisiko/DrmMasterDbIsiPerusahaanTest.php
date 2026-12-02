@@ -26,7 +26,8 @@ class DrmMasterDbIsiPerusahaanTest extends TestCase
         $this->koneksiAsal = (string) config('database.default');
         config(['database.connections.uji_drm' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
         DB::setDefaultConnection('uji_drm');
-        foreach (['2026_11_17_100000_create_drm_master_tables', '2026_11_24_100000_add_perusahaan_to_drm_master_lokasi_pja_table',
+        foreach (['2026_11_17_100000_create_drm_master_tables', '2026_11_18_120000_add_item_sumber_to_drm_master_baris_table',
+            '2026_11_24_100000_add_perusahaan_to_drm_master_lokasi_pja_table',
             '2026_11_26_100000_add_pja_anak_to_drm_master_lokasi_pja_table', '2026_11_26_110000_create_drm_master_lokasi_pic_table',
             '2026_11_27_100000_add_detail_to_drm_master_lokasi_pic_table'] as $m) {
             (require base_path("database/migrations/{$m}.php"))->up();
@@ -176,6 +177,39 @@ class DrmMasterDbIsiPerusahaanTest extends TestCase
         $aktivitas = DB::table('drm_master_aktivitas')->orderBy('aid')->get()->keyBy('aid');
         $this->assertSame('K9', $aktivitas[1]->kelompok, 'Kelompok aktivitas yang sudah dikoreksi manual harus tetap, bukan tertimpa hasil regex (K1).');
         $this->assertSame('K0', $aktivitas[2]->kelompok, 'Aktivitas baru yang tidak cocok regex manapun tetap default K0.');
+    }
+
+    /**
+     * Bug ditemukan 2026-12-02 (pola sama lagi): isi() membangun ulang drm_master_baris tanpa menyertakan
+     * item_sumber_observasi/oak/ketidaksesuaian sama sekali, sehingga label yang ditambahkan manual lewat
+     * "+Label" (PetaRisikoMasterBarisController::tambah()) jadi NULL setiap --isi dijalankan — labelDiBaris()
+     * lalu jatuh balik ke drm_master_label/teks lama, dan laporan SAP yang sudah dipetakan manual jadi lepas lagi.
+     */
+    public function test_isi_mempertahankan_label_item_sumber_per_baris_yang_ditambah_manual(): void
+    {
+        DB::table('drm_master_baris')->insert([
+            'ri' => 1, 'aid' => 1, 'aktivitas' => 'Jalan Tambang', 'sub' => '', 'bahaya' => 'Jalan licin', 'kb' => 'High', 'umum' => false, 'idh' => '',
+            'aktif' => true, 'item_sumber_observasi' => "Patroli Jalan\nInspeksi Harian", 'item_sumber_oak' => 'OAK A / Sub A',
+            'item_sumber_ketidaksesuaian' => 'Ketidaksesuaian A / Sub A', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $master = DrmMaster::dariArray([
+            'baris' => [
+                ['ri' => 1, 'aid' => 1, 'aktivitas' => 'Jalan Tambang', 'sub' => '', 'bahaya' => 'Jalan licin', 'kb' => 'High', 'kelompokM01' => '', 'umum' => false, 'idh' => []],
+                ['ri' => 2, 'aid' => 1, 'aktivitas' => 'Jalan Tambang', 'sub' => '', 'bahaya' => 'Longsor', 'kb' => 'High', 'kelompokM01' => '', 'umum' => false, 'idh' => []],
+            ],
+            'grup' => [1 => 'Loading Point'], 'grupBaris' => [1 => [1, 2]],
+            'dl' => [['id' => 1, 'site' => 'LMO', 'lokasi' => 'Pit A', 'detail' => 'Front', 'gid' => 1]],
+            'label' => [], 'obs' => [], 'oak' => [],
+        ]);
+
+        (new DrmMasterDb())->isi($master, (array) config('peta_risiko_drm'), []);
+
+        $baris = DB::table('drm_master_baris')->orderBy('ri')->get()->keyBy('ri');
+        $this->assertSame("Patroli Jalan\nInspeksi Harian", $baris[1]->item_sumber_observasi, 'Label OBS manual harus tetap, bukan jadi NULL.');
+        $this->assertSame('OAK A / Sub A', $baris[1]->item_sumber_oak);
+        $this->assertSame('Ketidaksesuaian A / Sub A', $baris[1]->item_sumber_ketidaksesuaian);
+        $this->assertNull($baris[2]->item_sumber_observasi, 'Baris baru yang belum pernah ada memang belum punya label, tetap NULL.');
     }
 
     public function test_perusahaan_per_nama_pja_murni_tanpa_db(): void
