@@ -231,7 +231,8 @@ final class PetaRisikoStatusRelevansiController extends Controller
         $daftar = DrmStatusRelevansiPengajuan::query()
             ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
             ->orderByDesc('created_at')
-            ->paginate(20);
+            ->paginate(20)
+            ->withQueryString();
 
         return view('peta-risiko-pja.drm.relevansi-pengajuan', [
             'daftar' => $daftar,

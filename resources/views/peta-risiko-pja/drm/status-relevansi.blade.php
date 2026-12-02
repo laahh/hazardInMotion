@@ -220,7 +220,7 @@
         sel.value = nilaiLama; // kembalikan ke nilai semula, gagal diajukan
         sel.classList.add('sr-gagal');
         setTimeout(() => sel.classList.remove('sr-gagal'), 1500);
-        alert((j && j.message) || 'Gagal mengajukan, coba lagi.');
+        alert((j && (j.message || j.pesan)) || 'Gagal mengajukan, coba lagi.');
       })
       .finally(() => { sel.disabled = false; });
   });
