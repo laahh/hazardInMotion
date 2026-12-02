@@ -83,6 +83,10 @@ Route::prefix('peta-risiko-pja')
             Route::get('/', 'index')->name('index');
             Route::get('/log', 'log')->name('log');
             Route::post('/baris/manual', 'simpanBarisManual')->middleware('throttle:60,1')->name('baris.manual');
+            Route::get('/baris/manual/pengajuan', 'barisManualPengajuanIndex')->name('baris.manual.pengajuan.index');
+            Route::get('/baris/manual/pengajuan/{id}', 'barisManualPengajuanShow')->whereNumber('id')->name('baris.manual.pengajuan.show');
+            Route::post('/baris/manual/pengajuan/{id}/setujui', 'barisManualPengajuanSetujui')->whereNumber('id')->middleware('throttle:30,1')->name('baris.manual.pengajuan.setujui');
+            Route::post('/baris/manual/pengajuan/{id}/tolak', 'barisManualPengajuanTolak')->whereNumber('id')->middleware('throttle:30,1')->name('baris.manual.pengajuan.tolak');
             Route::post('/{tabel}', 'simpan')->where('tabel', '[a-z_]+')->middleware('throttle:60,1')->name('simpan');
             Route::post('/{tabel}/{id}/hapus', 'hapus')->where(['tabel' => '[a-z_]+', 'id' => '[A-Za-z0-9]+'])->middleware('throttle:60,1')->name('hapus');
         });

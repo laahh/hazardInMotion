@@ -117,6 +117,7 @@
       <div class="mm-sumber-tabs">
         <a class="mm-sumber-tab{{ $sumberTab === 'hira' ? ' on' : '' }}" href="{{ route('peta-risiko-pja.master.index', ['t' => 'baris', 'q' => $q, 'sumber' => 'hira']) }}">Dari Master HIRA <span>{{ number_format($jumlahSumber['hira'], 0, ',', '.') }}</span></a>
         <a class="mm-sumber-tab{{ $sumberTab === 'manual' ? ' on' : '' }}" href="{{ route('peta-risiko-pja.master.index', ['t' => 'baris', 'q' => $q, 'sumber' => 'manual']) }}">Input Manual <span>{{ number_format($jumlahSumber['manual'], 0, ',', '.') }}</span></a>
+        <a class="mm-btn sek" style="margin-left:auto;align-self:center" href="{{ route('peta-risiko-pja.master.baris.manual.pengajuan.index') }}"><span class="material-symbols-outlined" style="font-size:18px">fact_check</span> Daftar Pengajuan</a>
       </div>
     @endif
     @php

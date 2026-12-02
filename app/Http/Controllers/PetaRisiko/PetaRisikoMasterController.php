@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\PetaRisiko;
 
 use App\Http\Controllers\Controller;
+use App\Models\DrmMasterBarisManualPengajuan;
 use App\Services\PetaRisiko\Drm\DrmRepository;
 use App\Services\PetaRisiko\Drm\Master\DrmMasterBarisManual;
 use App\Services\PetaRisiko\Drm\Master\DrmMasterDb;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use RuntimeException;
 
 /**
  * Halaman /peta-risiko-pja/master: koreksi tabel master mapping DRM 2.1 (baseline HIRA → grup → detail lokasi →
@@ -220,10 +222,56 @@ class PetaRisikoMasterController extends Controller
             }
         }
 
-        $ri = $this->barisManual->tambah($nilai, $request->user()?->getAuthIdentifier());
+        $this->barisManual->ajukan($nilai, $request->user()?->getAuthIdentifier(), $request->user()?->name);
 
-        return redirect()->route('peta-risiko-pja.master.index', ['t' => 'baris', 'sumber' => 'manual'])
-            ->with('pesan', 'Tersimpan (baris HIRA manual · '.$ri.'). Berlaku setelah peta-risiko:sync berikutnya.');
+        return redirect()->route('peta-risiko-pja.master.baris.manual.pengajuan.index')
+            ->with('pesan', 'Pengajuan aktivitas manual dikirim, menunggu persetujuan.');
+    }
+
+    public function barisManualPengajuanIndex(Request $request): View
+    {
+        abort_unless($this->bolehUbah($request), 403, 'Anda tidak termasuk editor master mapping.');
+
+        return view('peta-risiko-pja.drm.master-baris-manual-pengajuan', [
+            'daftar' => DrmMasterBarisManualPengajuan::query()
+                ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+                ->orderByDesc('created_at')->paginate(20)->withQueryString(),
+            'bolehApprove' => $this->bolehApprove($request),
+        ]);
+    }
+
+    public function barisManualPengajuanShow(Request $request, int $id): View
+    {
+        abort_unless($this->bolehUbah($request) || $this->bolehApprove($request), 403, 'Anda tidak termasuk editor atau approver master mapping.');
+
+        return view('peta-risiko-pja.drm.master-baris-manual-pengajuan-show', [
+            'pengajuan' => DrmMasterBarisManualPengajuan::findOrFail($id),
+            'bolehApprove' => $this->bolehApprove($request),
+        ]);
+    }
+
+    public function barisManualPengajuanSetujui(Request $request, int $id): RedirectResponse
+    {
+        abort_unless($this->bolehApprove($request), 403, 'Anda tidak termasuk approver master mapping.');
+        $p = DrmMasterBarisManualPengajuan::findOrFail($id);
+        try {
+            $this->barisManual->setujui($p, (int) $request->user()->getAuthIdentifier(), (string) ($request->user()->name ?? $request->user()->email));
+            $pesan = 'Pengajuan disetujui, baris sudah masuk master.';
+        } catch (RuntimeException $e) {
+            return back()->withErrors(['_umum' => $e->getMessage()]);
+        }
+
+        return redirect()->route('peta-risiko-pja.master.baris.manual.pengajuan.show', $id)->with('pesan', $pesan);
+    }
+
+    public function barisManualPengajuanTolak(Request $request, int $id): RedirectResponse
+    {
+        abort_unless($this->bolehApprove($request), 403, 'Anda tidak termasuk approver master mapping.');
+        $v = $request->validate(['catatan_review' => ['required', 'string', 'max:1000']], [], ['catatan_review' => 'Catatan']);
+        $p = DrmMasterBarisManualPengajuan::findOrFail($id);
+        $this->barisManual->tolak($p, (int) $request->user()->getAuthIdentifier(), (string) ($request->user()->name ?? $request->user()->email), $v['catatan_review']);
+
+        return redirect()->route('peta-risiko-pja.master.baris.manual.pengajuan.show', $id)->with('pesan', 'Pengajuan ditolak.');
     }
 
     public function hapus(Request $request, string $kode, string $id): RedirectResponse
@@ -325,5 +373,17 @@ class PetaRisikoMasterController extends Controller
         }
 
         return $editor === [] || in_array((string) $user->getAuthIdentifier(), $editor, true) || in_array((string) ($user->email ?? ''), $editor, true);
+    }
+
+    /** Approver pengajuan baris HIRA manual — daftar sama dengan /peta-risiko-pja/master/relevansi (config 'approver'), fail-closed bila kosong. */
+    private function bolehApprove(Request $request): bool
+    {
+        $approver = (array) config('peta_risiko_drm.master.approver', []);
+        $user = $request->user();
+        if ($user === null || $approver === []) {
+            return false;
+        }
+
+        return in_array((string) $user->getAuthIdentifier(), $approver, true) || in_array((string) ($user->email ?? ''), $approver, true);
     }
 }
