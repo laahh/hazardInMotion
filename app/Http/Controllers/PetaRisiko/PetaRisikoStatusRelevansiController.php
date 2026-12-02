@@ -167,18 +167,6 @@ final class PetaRisikoStatusRelevansiController extends Controller
         return view('peta-risiko-pja.drm.status-relevansi-unggah', [...$data, 'token' => $token, 'bolehUbah' => $this->bolehUbah($request)]);
     }
 
-    /** Halaman form "Jadwal Aktivitas" (status harian) satu baris — hanya menampilkan form, submit lewat AJAX ke ajukan(). */
-    public function jadwalForm(Request $request): View
-    {
-        abort_unless($this->bolehUbah($request), 403, 'Anda tidak termasuk editor master mapping.');
-
-        return view('peta-risiko-pja.drm.relevansi-jadwal-form', [
-            'site' => (string) $request->query('site', ''),
-            'perusahaan' => (string) $request->query('perusahaan', ''),
-            'aktivitas' => (string) $request->query('aktivitas', ''),
-        ]);
-    }
-
     /** Ajukan unggahan yang sudah dipratinjau: satu pengajuan PENDING, menunggu disetujui admin sebelum ditulis. */
     public function ajukanDariPratinjau(Request $request, string $token): RedirectResponse
     {

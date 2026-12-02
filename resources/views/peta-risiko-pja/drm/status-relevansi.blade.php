@@ -33,7 +33,7 @@
   .sr-sel.sr-saved { box-shadow: 0 0 0 2px #1a7f37; transition: box-shadow .2s ease; }
   .sr-sel.sr-gagal { box-shadow: 0 0 0 2px #b42318; transition: box-shadow .2s ease; }
   .sr-menunggu { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #fff7e6; color: #8a5300; white-space: nowrap; }
-  .sr-jadwal-link { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; color: #3952bc; text-decoration: none; white-space: nowrap; }
+  .sr-jadwal-link { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; color: #3952bc; text-decoration: none; white-space: nowrap; background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
   .sr-jadwal-link:hover { text-decoration: underline; }
   .sr-scroll { overflow-x: auto; }
   .sr-prompt { padding: 48px 24px; text-align: center; color: #595c5e; }
@@ -49,14 +49,25 @@
   .sr-bahaya-item .sr-bahaya-teks { flex: 1; min-width: 0; }
   .sr-bahaya-item .sr-bahaya-teks small { display: block; color: #8a8d90; font-size: 11.5px; }
   .sr-bahaya-item .sr-sel { flex: none; }
+  .sr-modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 1000; align-items: center; justify-content: center; padding: 20px; }
+  .sr-modal-overlay.terbuka { display: flex; }
+  .sr-modal { background: #fff; border-radius: 16px; width: 100%; max-width: 440px; padding: 22px 24px; box-shadow: 0 20px 60px rgba(15, 23, 42, .25); }
+  .sr-modal h2 { margin: 0 0 4px; font-size: 18px; font-weight: 800; }
+  .sr-modal p { margin: 0 0 16px; font-size: 13px; color: #595c5e; }
+  .sr-modal-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .sr-modal-info span { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8a8d90; }
+  .sr-modal-info b { display: block; font-size: 13px; font-weight: 600; color: #2c2f31; margin-top: 2px; word-break: break-word; }
+  .sr-modal-field { margin-bottom: 14px; }
+  .sr-modal-field label { display: block; font-size: 12.5px; font-weight: 600; color: #2c2f31; margin-bottom: 4px; }
+  .sr-modal-field select, .sr-modal-field input { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(171, 173, 175, .45); font-size: 13.5px; box-sizing: border-box; }
+  .sr-modal-aksi { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  .sr-modal-galat { display: none; padding: 10px 14px; border-radius: 10px; background: #fdecef; color: #9b1c31; font-size: 13px; margin-top: 12px; }
 </style>
 
 @if (session('pesan'))
   <div class="sr-banner ok"><span class="material-symbols-outlined">check_circle</span><div>{{ session('pesan') }}</div></div>
 @endif
-@if (request('diajukan'))
-  <div class="sr-banner ok"><span class="material-symbols-outlined">check_circle</span><div>Pengajuan berhasil dikirim, menunggu persetujuan.</div></div>
-@endif
+<div class="sr-banner ok" id="sr-banner-diajukan" style="display:none"><span class="material-symbols-outlined">check_circle</span><div>Pengajuan jadwal berhasil dikirim, menunggu persetujuan.</div></div>
 @if ($errors->any())
   <div class="sr-banner err"><span class="material-symbols-outlined">error</span><div>{!! implode('<br>', array_map('e', $errors->all())) !!}</div></div>
 @endif
@@ -146,7 +157,7 @@
                 <td>
                   <span class="sr-sel {{ $g['status_harian'] }}" style="display:inline-block">{{ $g['status_harian'] === 'relevan' ? 'Aktif' : 'Non Aktif' }}</span>
                   @if ($bolehUbah)
-                    <a class="sr-jadwal-link" href="{{ route('peta-risiko-pja.master.relevansi.jadwal', ['site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) }}">+ Jadwal</a>
+                    <button type="button" class="sr-jadwal-link" data-site="{{ $g['site'] }}" data-perusahaan="{{ $g['perusahaan'] }}" data-aktivitas="{{ $g['aktivitas'] }}">+ Jadwal</button>
                   @endif
                 </td>
                 <td>
@@ -173,6 +184,38 @@
         </table>
       </div>
     @endif
+  </div>
+
+  <div class="sr-modal-overlay" id="sr-modal-jadwal">
+    <div class="sr-modal" role="dialog" aria-modal="true" aria-labelledby="sr-modal-judul">
+      <h2 id="sr-modal-judul">Ajukan jadwal Aktivitas</h2>
+      <p>Tentukan rentang tanggal status Aktivitas ini aktif/non aktif. Pengajuan ini menunggu disetujui admin sebelum berlaku.</p>
+      <div class="sr-modal-info">
+        <div><span>Site</span><b id="sr-modal-site"></b></div>
+        <div><span>Perusahaan</span><b id="sr-modal-perusahaan"></b></div>
+        <div><span>Aktivitas</span><b id="sr-modal-aktivitas"></b></div>
+      </div>
+      <div class="sr-modal-field">
+        <label for="sr-modal-status">Status</label>
+        <select id="sr-modal-status">
+          <option value="Aktif">Aktif</option>
+          <option value="Non Aktif">Non Aktif</option>
+        </select>
+      </div>
+      <div class="sr-modal-field">
+        <label for="sr-modal-mulai">Mulai</label>
+        <input type="date" id="sr-modal-mulai">
+      </div>
+      <div class="sr-modal-field">
+        <label for="sr-modal-selesai">Selesai (opsional, kosongkan jika masih berlaku)</label>
+        <input type="date" id="sr-modal-selesai">
+      </div>
+      <div class="sr-modal-aksi">
+        <button type="button" class="sr-btn" id="sr-modal-ajukan"><span class="material-symbols-outlined" style="font-size:18px">send</span> Ajukan</button>
+        <button type="button" class="sr-btn sek" id="sr-modal-batal">Batal</button>
+      </div>
+      <div class="sr-modal-galat" id="sr-modal-galat"></div>
+    </div>
   </div>
 @endif
 @endsection
@@ -230,6 +273,64 @@
         alert((j && (j.message || j.pesan)) || 'Gagal mengajukan, coba lagi.');
       })
       .finally(() => { sel.disabled = false; });
+  });
+
+  // Modal "+ Jadwal" (pengganti halaman terpisah — langsung di sini supaya tidak pindah halaman).
+  const modal = document.getElementById('sr-modal-jadwal');
+  const modalGalat = document.getElementById('sr-modal-galat');
+  const modalAjukan = document.getElementById('sr-modal-ajukan');
+  let modalKonteks = null;
+
+  document.querySelectorAll('.sr-jadwal-link').forEach((tombol) => {
+    tombol.addEventListener('click', () => {
+      modalKonteks = { site: tombol.dataset.site, perusahaan: tombol.dataset.perusahaan, aktivitas: tombol.dataset.aktivitas };
+      document.getElementById('sr-modal-site').textContent = modalKonteks.site;
+      document.getElementById('sr-modal-perusahaan').textContent = modalKonteks.perusahaan;
+      document.getElementById('sr-modal-aktivitas').textContent = modalKonteks.aktivitas;
+      document.getElementById('sr-modal-status').value = 'Aktif';
+      document.getElementById('sr-modal-mulai').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('sr-modal-selesai').value = '';
+      modalGalat.style.display = 'none';
+      modal.classList.add('terbuka');
+    });
+  });
+
+  const tutupModal = () => modal.classList.remove('terbuka');
+  document.getElementById('sr-modal-batal').addEventListener('click', tutupModal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) tutupModal(); });
+
+  modalAjukan.addEventListener('click', () => {
+    if (!modalKonteks) return;
+    const statusTeks = document.getElementById('sr-modal-status').value;
+    const mulai = document.getElementById('sr-modal-mulai').value;
+    const selesai = document.getElementById('sr-modal-selesai').value;
+    if (!mulai) {
+      modalGalat.textContent = 'Tanggal Mulai wajib diisi.';
+      modalGalat.style.display = 'block';
+      return;
+    }
+    modalAjukan.disabled = true;
+    modalGalat.style.display = 'none';
+    fetch(URL_UBAH, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
+      body: JSON.stringify({
+        ri: 1, site: modalKonteks.site, perusahaan: modalKonteks.perusahaan, aktivitas: modalKonteks.aktivitas,
+        field: 'status_harian', status: statusTeks === 'Aktif' ? 'relevan' : 'tidak_relevan',
+        mulai, selesai: selesai || null,
+      }),
+    })
+      .then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(j))))
+      .then(() => {
+        tutupModal();
+        document.getElementById('sr-banner-diajukan').style.display = 'flex';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      })
+      .catch((j) => {
+        modalGalat.textContent = (j && (j.message || j.pesan)) || 'Gagal mengajukan, periksa isian lalu coba lagi.';
+        modalGalat.style.display = 'block';
+      })
+      .finally(() => { modalAjukan.disabled = false; });
   });
 </script>
 @endif
