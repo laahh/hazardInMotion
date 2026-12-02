@@ -3,6 +3,7 @@
 namespace App\Services\PetaRisiko\Drm;
 
 use App\Services\PetaRisiko\Drm\Master\DrmMasterDb;
+use App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiPersetujuanService;
 use App\Services\SportEvaluation\RfidClickHouseClient;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -39,7 +40,7 @@ class DrmSnapshotBuilder
     /** @var Closure(string): void */
     private Closure $log;
 
-    public function __construct(private readonly RfidClickHouseClient $ch)
+    public function __construct(private readonly RfidClickHouseClient $ch, private readonly DrmStatusRelevansiPersetujuanService $relevansi)
     {
         $this->log = static function (string $pesan): void {
         };
@@ -310,7 +311,10 @@ class DrmSnapshotBuilder
         $perusahaanSemua = $kamusDl === [] ? [] : array_values(array_unique(array_merge(...array_column($kamusDl, 4))));
         $perusahaanSemua = array_values(array_unique([...$perusahaanSemua, ...array_keys($footprintPerusahaan)]));
         sort($perusahaanSemua);
-        [$ringkas, $rincian] = $this->ringkasUnik($b, $dl, $hidPerDl, $hira, $idx, $d['master'] ?? null, $rute, $kamusDl, $perusahaanSemua, $evidensiPerusahaan, $footprintPerusahaan);
+        // Status relevansi per perusahaan (keputusan user 2 Des 2026): dimuat sekali per sync, dipakai ringkasUnik()
+        // untuk menyaring pecahan SATU perusahaan saja — lihat DrmStatusRelevansiPersetujuanService::pengecualianBaseline().
+        $pengecualianRelevansi = $this->relevansi->pengecualianBaseline();
+        [$ringkas, $rincian] = $this->ringkasUnik($b, $dl, $hidPerDl, $hira, $idx, $d['master'] ?? null, $rute, $kamusDl, $perusahaanSemua, $evidensiPerusahaan, $footprintPerusahaan, $pengecualianRelevansi);
 
         return [
             'minggu' => $b->minggu(),
@@ -407,7 +411,7 @@ class DrmSnapshotBuilder
      * @param  array<string, array<string, bool>>  $footprintPerusahaan  [perusahaan] => set dl id (cakupan lokasi perusahaan tanpa PIC resmi, mis. subkon)
      * @return array{0: array<string, array<string, array<string, mixed>>>, 1: array<string, mixed>}  [ringkasan[site][perusahaan], rincian baris per status]
      */
-    private function ringkasUnik(DrmBeranda $b, array $dl, array $hidPerDl, array $hira, array $idx, ?DrmMaster $master = null, array $rute = [], array $kamusDl = [], array $perusahaan = [], array $evidensiPerusahaan = [], array $footprintPerusahaan = []): array
+    private function ringkasUnik(DrmBeranda $b, array $dl, array $hidPerDl, array $hira, array $idx, ?DrmMaster $master = null, array $rute = [], array $kamusDl = [], array $perusahaan = [], array $evidensiPerusahaan = [], array $footprintPerusahaan = [], array $pengecualianRelevansi = ['aktivitas' => [], 'bahaya' => []]): array
     {
         $cakupan = ['ALL' => []];
         foreach ($dl as $id => $d) {
@@ -441,6 +445,9 @@ class DrmSnapshotBuilder
                         continue; // kombinasi tanpa detail lokasi tidak disimpan
                     }
                     $pasanganP = array_intersect_key($pasanganSite, array_flip($idsP));
+                    if ($pengecualianRelevansi['aktivitas'] !== [] || $pengecualianRelevansi['bahaya'] !== []) {
+                        $pasanganP = $this->saringPengecualianRelevansi($pasanganP, $idsP, $dl, $hira, (string) $p, $pengecualianRelevansi);
+                    }
                 }
                 $ambilRincian = $p === 'ALL'; // lihat catatan di atas: rincian/lingkup tidak dipecah per perusahaan
                 $berkas = $b->berkas($idsP, $pasanganP, $hira, $dl, $idx, [], $p === 'ALL' ? null : (string) $p, $evidensiPerusahaan);
@@ -492,6 +499,40 @@ class DrmSnapshotBuilder
         }
 
         return [$hasil, ['minggu' => $b->minggu(), 'teks' => (object) $teks, 'lingkup' => $lingkup]];
+    }
+
+    /**
+     * Buang pasangan (DL, hid) yang sudah ditandai TIDAK RELEVAN oleh perusahaan $perusahaan sendiri lewat
+     * /peta-risiko-pja/master/relevansi (status aktivitas/bahaya-risiko, atau jadwal hari ini) — lihat
+     * DrmStatusRelevansiPersetujuanService::pengecualianBaseline(). Hanya dipanggil untuk pecahan SATU
+     * perusahaan (p !== 'ALL'); gabungan "Semua perusahaan" sengaja tidak disaring di sini (bahaya/aktivitas
+     * yang sama bisa saja tetap relevan buat perusahaan lain di lokasi yang sama).
+     *
+     * @param  array<string, list<string>>  $pasanganP  DL id => list hid
+     * @param  list<string>  $idsP
+     * @param  array<string, array<string, mixed>>  $dl
+     * @param  array<string, array<string, mixed>>  $hira
+     * @param  array{aktivitas: array<int, true>, bahaya: array<string, true>}  $pengecualian
+     * @return array<string, list<string>>
+     */
+    private function saringPengecualianRelevansi(array $pasanganP, array $idsP, array $dl, array $hira, string $perusahaan, array $pengecualian): array
+    {
+        $pNorm = DrmMaster::norm($perusahaan);
+        $hasil = [];
+        foreach ($idsP as $idDl) {
+            $siteNorm = DrmMaster::norm((string) ($dl[$idDl]['site'] ?? ''));
+            $hasil[$idDl] = array_values(array_filter($pasanganP[$idDl] ?? [], function (string $hid) use ($hira, $siteNorm, $pNorm, $pengecualian): bool {
+                if (isset($pengecualian['bahaya'][$hid.'|'.$siteNorm.'|'.$pNorm])) {
+                    return false;
+                }
+                $aktivitas = (string) ($hira[$hid]['an'] ?? '');
+                $kunciAktivitas = crc32($siteNorm.'|'.$pNorm.'|'.DrmMaster::norm($aktivitas));
+
+                return ! isset($pengecualian['aktivitas'][$kunciAktivitas]);
+            }));
+        }
+
+        return $hasil;
     }
 
     /**

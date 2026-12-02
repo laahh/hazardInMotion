@@ -188,6 +188,37 @@ class DrmStatusRelevansiPersetujuanService
         return $hasil;
     }
 
+    /**
+     * Pengecualian baseline PER PERUSAHAAN (keputusan user 2 Des 2026): baris yang harus dikeluarkan dari
+     * hitungan Overview/Per Group Lokasi/Per Kelompok Aktivitas untuk satu perusahaan tertentu, karena
+     * perusahaan itu sendiri sudah menandai aktivitas/bahaya-risikonya tidak relevan atau sedang tidak aktif
+     * (jadwal hari ini). Dipakai DrmSnapshotBuilder::ringkasUnik() saat peta-risiko:sync, HANYA untuk pecahan
+     * satu perusahaan — gabungan "Semua perusahaan" tidak disaring (bisa saja tetap relevan buat perusahaan
+     * lain di lokasi yang sama). Beda sumber & granularitas dari DrmBaselinePengecualian (kel+hid, lintas
+     * perusahaan, dipakai di Overview via JS tanpa sync) — dua mekanisme ini sengaja terpisah.
+     *
+     * @return array{aktivitas: array<int, true>, bahaya: array<string, true>}
+     */
+    public function pengecualianBaseline(): array
+    {
+        $aktivitas = [];
+        foreach (DB::table('drm_status_relevansi_aktivitas')->where('status', 'tidak_relevan')->pluck('kunci') as $kunci) {
+            $aktivitas[(int) $kunci] = true;
+        }
+        foreach ($this->statusJadwalMassal(now()->toDateString()) as $kunci => $status) {
+            if ($status === 'tidak_relevan') {
+                $aktivitas[(int) $kunci] = true;
+            }
+        }
+
+        $bahaya = [];
+        foreach (DB::table('drm_status_relevansi_bahaya')->where('status', 'tidak_relevan')->get(['ri', 'site', 'perusahaan']) as $b) {
+            $bahaya[$b->ri.'|'.DrmMaster::norm((string) $b->site).'|'.DrmMaster::norm((string) $b->perusahaan)] = true;
+        }
+
+        return ['aktivitas' => $aktivitas, 'bahaya' => $bahaya];
+    }
+
     /** Kunci pencocokan bentrok untuk satu entri perubahan_relevansi (field + lokasi + aktivitas-atau-ri). */
     private function kunciPerubahan(string $field, array $item): string
     {

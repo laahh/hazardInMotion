@@ -6,6 +6,8 @@ use App\Services\PetaRisiko\Drm\DrmMappingEkspor;
 use App\Services\PetaRisiko\Drm\DrmMaster;
 use App\Services\PetaRisiko\Drm\DrmSnapshotBuilder;
 use App\Services\PetaRisiko\Drm\DrmSql;
+use App\Services\PetaRisiko\Drm\Master\DrmMasterDb;
+use App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiPersetujuanService;
 use App\Services\SportEvaluation\RfidClickHouseClient;
 use Carbon\CarbonImmutable;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -238,6 +240,37 @@ class DrmSnapshotBuilderTest extends TestCase
         $this->assertArrayHasKey('akt', $r['ALL']['ALL']);
     }
 
+    public function test_saring_pengecualian_relevansi_membuang_pasangan_tidak_relevan_perusahaan_itu(): void
+    {
+        $relevansiKosong = new class(new DrmMasterDb()) extends DrmStatusRelevansiPersetujuanService
+        {
+            public function pengecualianBaseline(): array
+            {
+                return ['aktivitas' => [], 'bahaya' => []];
+            }
+        };
+        $builder = new DrmSnapshotBuilder(new RfidClickHouseClient(), $relevansiKosong);
+        $dl = ['101' => ['site' => 'BMO 1'], '102' => ['site' => 'BMO 1']];
+        $hira = ['1' => ['an' => 'Jalan Tambang'], '2' => ['an' => 'Jalan Tambang'], '3' => ['an' => 'Aktivitas Lain']];
+        $pasanganP = ['101' => ['1', '3'], '102' => ['2']];
+        $pengecualian = [
+            // hid 1 & 2 (aktivitas "Jalan Tambang") dikeluarkan via status_aktivitas/jadwal untuk CV Hulu Putra Banua.
+            'aktivitas' => [$relevansiKosong->kunciAktivitas('BMO 1', 'CV Hulu Putra Banua', 'Jalan Tambang') => true],
+            // hid 3 dikeluarkan langsung via status_bahaya untuk perusahaan yang sama.
+            'bahaya' => ['3|bmo 1|cv hulu putra banua' => true],
+        ];
+
+        $metode = new \ReflectionMethod(DrmSnapshotBuilder::class, 'saringPengecualianRelevansi');
+        $metode->setAccessible(true);
+        $hasilSama = $metode->invoke($builder, $pasanganP, ['101', '102'], $dl, $hira, 'CV Hulu Putra Banua', $pengecualian);
+        $hasilLain = $metode->invoke($builder, $pasanganP, ['101', '102'], $dl, $hira, 'Perusahaan Lain', $pengecualian);
+
+        // Perusahaan yang menandai: kedua pasangan DL kehilangan semua hid-nya (1,2 via aktivitas; 3 via bahaya).
+        $this->assertSame(['101' => [], '102' => []], $hasilSama);
+        // Perusahaan lain yang tidak pernah menandai apa pun: tidak ada yang dibuang.
+        $this->assertSame($pasanganP, $hasilLain);
+    }
+
     public function test_proses_bisnis_masuk_meta_cakupan_dan_baris_aktivitas(): void
     {
         $snap = $this->susun();
@@ -384,7 +417,17 @@ class DrmSnapshotBuilderTest extends TestCase
             $data['dl'][2]['pja'] = ['12'];
         }
 
-        return (new DrmSnapshotBuilder(new RfidClickHouseClient()))
+        // Tidak ada migrasi/DB di tes ini (fixture murni array) — pengecualianBaseline() diganti versi kosong
+        // supaya DrmSnapshotBuilder tidak menyentuh koneksi default (lihat catatan keamanan di README tes PetaRisiko).
+        $relevansiKosong = new class(new DrmMasterDb()) extends DrmStatusRelevansiPersetujuanService
+        {
+            public function pengecualianBaseline(): array
+            {
+                return ['aktivitas' => [], 'bahaya' => []];
+            }
+        };
+
+        return (new DrmSnapshotBuilder(new RfidClickHouseClient(), $relevansiKosong))
             ->susun($data, CarbonImmutable::parse(self::SAMPAI), config('peta_risiko_drm'));
     }
 }

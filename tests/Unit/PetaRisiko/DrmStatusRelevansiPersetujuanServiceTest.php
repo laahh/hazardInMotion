@@ -176,6 +176,35 @@ class DrmStatusRelevansiPersetujuanServiceTest extends TestCase
         $this->assertSame('tidak_relevan', $s->statusJadwalMassal('2026-12-15')[$s->kunciAktivitas('BMO 1', 'CV Hulu Putra Banua', 'Jalan Tambang')] ?? null);
     }
 
+    public function test_pengecualian_baseline_menggabungkan_aktivitas_bahaya_dan_jadwal_hari_ini(): void
+    {
+        $s = app(DrmStatusRelevansiPersetujuanService::class);
+
+        // status_aktivitas tidak_relevan: BMO 1 / CV Hulu Putra Banua / Jalan Tambang.
+        $s->setujui($s->ajukan('manual', null, [$this->perubahan()], [], 7, 'Budi Editor'), 1, 'Admin');
+
+        // status_bahaya tidak_relevan: ri=9, aktivitas lain, sama site/perusahaan.
+        $bahaya = $this->perubahan([
+            'ri' => 9, 'aktivitas' => 'Aktivitas Lain',
+            'ubah' => ['status_bahaya' => ['label' => 'Status relevansi Bahaya Resiko per Aktivitas', 'dari' => 'relevan', 'ke' => 'tidak_relevan']],
+        ]);
+        $s->setujui($s->ajukan('manual', null, [$bahaya], [], 7, 'Budi Editor'), 1, 'Admin');
+
+        // jadwal tidak_relevan sejak lampau, tanpa tanggal selesai (masih berlaku hari ini), aktivitas ketiga.
+        $jadwal = $this->jadwal(['aktivitas' => 'Aktivitas Jadwal', 'tanggal_mulai' => '2020-01-01']);
+        $s->setujui($s->ajukan('manual', null, [], [$jadwal], 7, 'Budi Editor'), 1, 'Admin');
+
+        $pengecualian = $s->pengecualianBaseline();
+
+        $this->assertArrayHasKey($s->kunciAktivitas('BMO 1', 'CV Hulu Putra Banua', 'Jalan Tambang'), $pengecualian['aktivitas']);
+        $this->assertArrayHasKey($s->kunciAktivitas('BMO 1', 'CV Hulu Putra Banua', 'Aktivitas Jadwal'), $pengecualian['aktivitas']);
+        $this->assertCount(2, $pengecualian['aktivitas']);
+        $this->assertArrayHasKey('9|bmo 1|cv hulu putra banua', $pengecualian['bahaya']);
+        $this->assertCount(1, $pengecualian['bahaya']);
+        // Kombinasi yang tidak pernah ditandai tidak boleh ikut masuk.
+        $this->assertArrayNotHasKey($s->kunciAktivitas('BMO 1', 'CV Hulu Putra Banua', 'Aktivitas Tidak Disentuh'), $pengecualian['aktivitas']);
+    }
+
     public function test_status_jadwal_massal_sama_dengan_per_kunci_dan_memisahkan_kunci_lain(): void
     {
         $s = app(DrmStatusRelevansiPersetujuanService::class);
