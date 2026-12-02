@@ -132,6 +132,22 @@ final class DrmMasterDb
         $labelBarisSebelumnya = self::labelDiBaris()
             ? DB::table('drm_master_baris')->get(['ri', 'item_sumber_observasi', 'item_sumber_oak', 'item_sumber_ketidaksesuaian'])->keyBy('ri')
             : collect();
+        // Grup lokasi per baris (M05, drm_master_grup_baris) yang sudah dikoreksi manual (mis. "koreksi M05 salah
+        // grup lokasi"): dipertahankan per 'ri' yang sudah pernah ada, supaya --isi tidak menimpanya balik ke
+        // mapping mentah workbook. Baris 'ri' yang benar-benar baru tetap pakai mapping workbook apa adanya.
+        $grupBarisBaruPerRi = [];
+        foreach ($d['grupBaris'] as $gidWorkbook => $riList) {
+            foreach (array_unique($riList) as $ri) {
+                $grupBarisBaruPerRi[$ri][] = (int) $gidWorkbook;
+            }
+        }
+        $grupBarisSebelumnyaPerRi = Schema::hasTable('drm_master_grup_baris')
+            ? DB::table('drm_master_grup_baris')->get(['ri', 'gid'])
+                ->groupBy('ri')
+                ->map(fn ($rows) => $rows->pluck('gid')->map(fn ($v) => (int) $v)->unique()->values()->all())
+                ->all()
+            : [];
+        $grupBarisPerRi = $grupBarisSebelumnyaPerRi + $grupBarisBaruPerRi;
         // nama PJA (dinormalisasi) => daftar nama perusahaan unik personilnya (PJA itu + mitra anaknya digabung).
         $perusahaanPerNamaPja = self::perusahaanPerNamaPja($pjaList, $perusahaanPerPja);
         // nama PJA (dinormalisasi) => daftar nama PJA anak (Mitra) SATU level, untuk kolom "PJA Child" di Alur Baseline.
@@ -159,7 +175,10 @@ final class DrmMasterDb
                 return $c;
             }, [])),
             'drm_master_grup' => array_map(fn ($gid, $nama) => $cap(['gid' => (int) $gid, 'nama' => $nama, 'aktif' => true]), array_keys($d['grup']), $d['grup']),
-            'drm_master_grup_baris' => $this->rata($d['grupBaris'], fn ($gid, $ri) => $cap(['gid' => (int) $gid, 'ri' => $ri])),
+            'drm_master_grup_baris' => array_merge([], ...array_map(
+                fn ($ri, $gids) => array_map(fn ($gid) => $cap(['gid' => (int) $gid, 'ri' => (int) $ri]), $gids),
+                array_keys($grupBarisPerRi), array_values($grupBarisPerRi)
+            )),
             'drm_master_dl' => array_map(fn ($x) => $cap(['site' => $x['site'], 'lokasi' => $x['lokasi'], 'detail' => $x['detail'], 'gid' => $x['gid'], 'aktif' => true]), $d['dl']),
             'drm_master_lokasi_pja' => array_map(fn ($x) => $cap(['site' => $x[0], 'lokasi' => $x[1], 'nama_pja' => $x[2], 'aktif' => true,
                 'perusahaan' => implode("\n", $perusahaanPerNamaPja[self::normNamaPja($x[2])] ?? []),

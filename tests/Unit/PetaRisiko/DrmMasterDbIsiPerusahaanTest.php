@@ -212,6 +212,39 @@ class DrmMasterDbIsiPerusahaanTest extends TestCase
         $this->assertNull($baris[2]->item_sumber_observasi, 'Baris baru yang belum pernah ada memang belum punya label, tetap NULL.');
     }
 
+    /**
+     * Bug ditemukan 2026-12-02 (pola sama, skala PALING BESAR dari semua yang ditemukan sesi ini): isi()
+     * membangun ulang drm_master_grup_baris (M05: grup lokasi -> baris HIRA) murni dari mapping workbook,
+     * menimpa ratusan koreksi manual ("koreksi M05 salah grup lokasi") yang sudah dibuat sebelumnya. Baris
+     * dengan grup yang salah membuat pasangan (detail lokasi x bahaya) yang dihitung jadi salah total,
+     * sehingga tidak pernah bisa cocok ke laporan SAP — penyumbang terbesar lonjakan "Tidak Teridentifikasi".
+     */
+    public function test_isi_mempertahankan_grup_baris_yang_sudah_dikoreksi_manual(): void
+    {
+        DB::table('drm_master_grup_baris')->insert([
+            ['gid' => 3, 'ri' => 1, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $master = DrmMaster::dariArray([
+            'baris' => [
+                ['ri' => 1, 'aid' => 1, 'aktivitas' => 'Jalan Tambang', 'sub' => '', 'bahaya' => 'Jalan licin', 'kb' => 'High', 'kelompokM01' => '', 'umum' => false, 'idh' => []],
+                ['ri' => 2, 'aid' => 1, 'aktivitas' => 'Jalan Tambang', 'sub' => '', 'bahaya' => 'Longsor', 'kb' => 'High', 'kelompokM01' => '', 'umum' => false, 'idh' => []],
+            ],
+            // Workbook bilang ri=1 masuk grup 20 (mentah/salah) dan ri=2 masuk grup 5 (baru, belum pernah ada).
+            'grup' => [3 => 'Loading Point Benar', 20 => 'Grup Mentah Salah', 5 => 'Grup Baru'],
+            'grupBaris' => [20 => [1], 5 => [2]],
+            'dl' => [['id' => 1, 'site' => 'LMO', 'lokasi' => 'Pit A', 'detail' => 'Front', 'gid' => 3]],
+            'label' => [], 'obs' => [], 'oak' => [],
+        ]);
+
+        (new DrmMasterDb())->isi($master, (array) config('peta_risiko_drm'), []);
+
+        $grupRi1 = DB::table('drm_master_grup_baris')->where('ri', 1)->pluck('gid')->all();
+        $grupRi2 = DB::table('drm_master_grup_baris')->where('ri', 2)->pluck('gid')->all();
+        $this->assertSame([3], $grupRi1, 'ri=1 yang sudah dikoreksi manual ke gid=3 harus tetap gid=3, bukan balik ke gid=20 dari workbook.');
+        $this->assertSame([5], $grupRi2, 'ri=2 yang baru (belum pernah ada) tetap pakai mapping workbook apa adanya.');
+    }
+
     public function test_perusahaan_per_nama_pja_murni_tanpa_db(): void
     {
         $pjaList = [
