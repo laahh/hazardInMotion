@@ -608,17 +608,40 @@
   const uraiVol = (v) => Object.fromEntries((v || '').split(',').filter(Boolean).map((p) => { const x = p.split(':').map(Number); return [x[0], x.slice(1)]; }));
   /** {kel, hid} baris yang sedang dikecualikan — dikeluarkan dari SEMUA daftar modal, apa pun tab/cakupannya. */
   const dikecualikanSet = () => new Set(pengecualianAktif.map((p) => p.kel + '|' + p.hid));
+  /** sama normalisasi dengan DrmMaster::norm() (PHP) — dipakai mencocokkan kunci teks R.relevansi. */
+  const normTeks = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  /**
+   * Baris yang harus disembunyikan untuk PERUSAHAAN TERPILIH (keputusan user 2 Des 2026): perusahaan itu sendiri
+   * sudah menandai aktivitas/bahaya-risiko baris ini tidak relevan di /peta-risiko-pja/master/relevansi, atau
+   * jadwalnya sedang tidak aktif hari ini — lihat R.relevansi (DrmStatusRelevansiPersetujuanService::
+   * pengecualianRincian(), ditulis ke rincian.json saat sync). Beda dari dikecualikanSet() (lintas perusahaan,
+   * live tanpa sync): ini per perusahaan, dan hanya berlaku saat satu perusahaan spesifik dipilih (bukan "ALL").
+   */
+  function relevansiTidakBolehSet(R) {
+    if (state.perusahaan === 'ALL' || !R.relevansi) return null;
+    const site = normTeks(state.site === 'ALL' ? '' : state.site), per = normTeks(state.perusahaan);
+    return { aktivitas: R.relevansi.aktivitas || {}, bahaya: R.relevansi.bahaya || {}, site, per };
+  }
+  function relevansiMenyembunyikan(rel, hid, teks) {
+    if (!rel) return false;
+    if (rel.bahaya[hid + '|' + rel.site + '|' + rel.per]) return true;
+    const aktivitas = normTeks((teks || [])[0] || '');
+
+    return !!rel.aktivitas[rel.site + '|' + rel.per + '|' + aktivitas];
+  }
   /** Baris rincian untuk cakupan & filter aktif (tab, site, grup, kelompok, level, minggu) — sama dengan angka kartu. */
   function barisModal(R, kat) {
     const L = R.lingkup[state.site];
     if (!L) return null;
     const lvBoleh = state.lv === 'ALL' ? null : new Set(['Significant', 'High']);
     const kecuali = dikecualikanSet();
+    const rel = relevansiTidakBolehSet(R);
     const daftar = state.tab === 'grup'
       ? L.g.filter((x) => x[0] === state.grup).map(([, kel, hid, lv, inc, tr, kode, gap, vol]) => ({ kel, hid, lv, inc, tr, kode, gap, vol }))
       : L.u.map(([kel, hid, lv, inc, tr, kode, gap, vol]) => ({ kel, hid, lv, inc, tr, kode, gap, vol }));
     const f = KAT_MODAL[kat][3];
-    return daftar.filter((b) => !kecuali.has(b.kel + '|' + b.hid) && (state.tab !== 'proses' || b.kel === state.proses) && (!lvBoleh || lvBoleh.has(b.lv)) && f(b, b.kode[state.w] || 'T'));
+    return daftar.filter((b) => !kecuali.has(b.kel + '|' + b.hid) && !relevansiMenyembunyikan(rel, b.hid, R.teks[b.hid])
+      && (state.tab !== 'proses' || b.kel === state.proses) && (!lvBoleh || lvBoleh.has(b.lv)) && f(b, b.kode[state.w] || 'T'));
   }
 
   /** Tab Beranda PJA: baris rincian satu PJA (format sama dengan lingkup u). Null bila snapshot belum menyimpannya. */

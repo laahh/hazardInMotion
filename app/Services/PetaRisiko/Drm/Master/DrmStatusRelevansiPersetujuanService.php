@@ -219,6 +219,48 @@ class DrmStatusRelevansiPersetujuanService
         return ['aktivitas' => $aktivitas, 'bahaya' => $bahaya];
     }
 
+    /**
+     * Versi teks (bukan crc32) dari pengecualianBaseline(), untuk disisipkan ke rincian.json dan dicocokkan di
+     * JS modal kartu KPI Overview (keputusan user 2 Des 2026: daftar baris modal "Baseline" dkk juga harus
+     * ikut menghilangkan baris yang tidak relevan untuk perusahaan yang sedang dipilih, bukan cuma angka
+     * kartu/treemap). JS tidak punya crc32, jadi kunci di sini murni teks ternormalisasi (site|perusahaan|
+     * aktivitas, atau ri|site|perusahaan) — DrmSnapshotBuilder menulisnya apa adanya ke rincian.json per sync.
+     *
+     * @return array{aktivitas: array<string, true>, bahaya: array<string, true>}
+     */
+    public function pengecualianRincian(): array
+    {
+        $norm = fn (string $s): string => DrmMaster::norm($s);
+        $kunciAktivitasTeks = fn (string $site, string $perusahaan, string $aktivitas): string => $norm($site).'|'.$norm($perusahaan).'|'.$norm($aktivitas);
+
+        $aktivitas = [];
+        foreach (DB::table('drm_status_relevansi_aktivitas')->where('status', 'tidak_relevan')->get(['site', 'perusahaan', 'aktivitas']) as $a) {
+            $aktivitas[$kunciAktivitasTeks((string) $a->site, (string) $a->perusahaan, (string) $a->aktivitas)] = true;
+        }
+
+        $tanggal = now()->toDateString();
+        $jadwalTerbaru = [];
+        foreach (DB::table('drm_status_relevansi_jadwal')
+            ->where('tanggal_mulai', '<=', $tanggal)
+            ->where(fn ($q) => $q->whereNull('tanggal_selesai')->orWhere('tanggal_selesai', '>=', $tanggal))
+            ->orderBy('kunci')->orderByDesc('tanggal_mulai')->orderByDesc('id')
+            ->get(['kunci', 'site', 'perusahaan', 'aktivitas', 'status']) as $j) {
+            $jadwalTerbaru[$j->kunci] ??= $j; // baris pertama per kunci = tanggal_mulai TERBARU (lihat urutan query).
+        }
+        foreach ($jadwalTerbaru as $j) {
+            if ($j->status === 'tidak_relevan') {
+                $aktivitas[$kunciAktivitasTeks((string) $j->site, (string) $j->perusahaan, (string) $j->aktivitas)] = true;
+            }
+        }
+
+        $bahaya = [];
+        foreach (DB::table('drm_status_relevansi_bahaya')->where('status', 'tidak_relevan')->get(['ri', 'site', 'perusahaan']) as $b) {
+            $bahaya[$b->ri.'|'.$norm((string) $b->site).'|'.$norm((string) $b->perusahaan)] = true;
+        }
+
+        return ['aktivitas' => $aktivitas, 'bahaya' => $bahaya];
+    }
+
     /** Kunci pencocokan bentrok untuk satu entri perubahan_relevansi (field + lokasi + aktivitas-atau-ri). */
     private function kunciPerubahan(string $field, array $item): string
     {

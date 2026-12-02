@@ -248,6 +248,11 @@ class DrmSnapshotBuilderTest extends TestCase
             {
                 return ['aktivitas' => [], 'bahaya' => []];
             }
+
+            public function pengecualianRincian(): array
+            {
+                return ['aktivitas' => [], 'bahaya' => []];
+            }
         };
         $builder = new DrmSnapshotBuilder(new RfidClickHouseClient(), $relevansiKosong);
         $dl = ['101' => ['site' => 'BMO 1'], '102' => ['site' => 'BMO 1']];
@@ -422,6 +427,11 @@ class DrmSnapshotBuilderTest extends TestCase
         $relevansiKosong = new class(new DrmMasterDb()) extends DrmStatusRelevansiPersetujuanService
         {
             public function pengecualianBaseline(): array
+            {
+                return ['aktivitas' => [], 'bahaya' => []];
+            }
+
+            public function pengecualianRincian(): array
             {
                 return ['aktivitas' => [], 'bahaya' => []];
             }

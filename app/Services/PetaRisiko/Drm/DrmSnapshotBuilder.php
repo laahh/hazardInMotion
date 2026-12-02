@@ -498,7 +498,10 @@ class DrmSnapshotBuilder
                 (string) ($h['k1'] ?? ''), (string) ($h['c1'] ?? ''), (string) ($h['k2'] ?? ''), (string) ($h['c2'] ?? ''), (string) ($h['kt'] ?? '')];
         }
 
-        return [$hasil, ['minggu' => $b->minggu(), 'teks' => (object) $teks, 'lingkup' => $lingkup]];
+        // Dikirim apa adanya ke rincian.json supaya JS modal kartu KPI (Overview/Per Group Lokasi/Per Kelompok
+        // Aktivitas) bisa ikut menyaring daftar barisnya per perusahaan terpilih, sama seperti angka kartu di
+        // atas — lihat DrmStatusRelevansiPersetujuanService::pengecualianRincian().
+        return [$hasil, ['minggu' => $b->minggu(), 'teks' => (object) $teks, 'lingkup' => $lingkup, 'relevansi' => $this->relevansi->pengecualianRincian()]];
     }
 
     /**

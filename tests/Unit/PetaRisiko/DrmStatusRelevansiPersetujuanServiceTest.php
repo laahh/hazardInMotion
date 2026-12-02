@@ -205,6 +205,31 @@ class DrmStatusRelevansiPersetujuanServiceTest extends TestCase
         $this->assertArrayNotHasKey($s->kunciAktivitas('BMO 1', 'CV Hulu Putra Banua', 'Aktivitas Tidak Disentuh'), $pengecualian['aktivitas']);
     }
 
+    public function test_pengecualian_rincian_pakai_kunci_teks_untuk_dicocokkan_di_js(): void
+    {
+        $s = app(DrmStatusRelevansiPersetujuanService::class);
+
+        $s->setujui($s->ajukan('manual', null, [$this->perubahan()], [], 7, 'Budi Editor'), 1, 'Admin');
+        $bahaya = $this->perubahan([
+            'ri' => 9, 'aktivitas' => 'Aktivitas Lain',
+            'ubah' => ['status_bahaya' => ['label' => 'Status relevansi Bahaya Resiko per Aktivitas', 'dari' => 'relevan', 'ke' => 'tidak_relevan']],
+        ]);
+        $s->setujui($s->ajukan('manual', null, [$bahaya], [], 7, 'Budi Editor'), 1, 'Admin');
+        $jadwal = $this->jadwal(['aktivitas' => 'Aktivitas Jadwal', 'tanggal_mulai' => '2020-01-01']);
+        $s->setujui($s->ajukan('manual', null, [], [$jadwal], 7, 'Budi Editor'), 1, 'Admin');
+
+        $r = $s->pengecualianRincian();
+
+        // Kunci teks ternormalisasi (site|perusahaan|aktivitas), bukan crc32 — ini yang dibaca JS dari rincian.json.
+        $this->assertArrayHasKey('bmo 1|cv hulu putra banua|jalan tambang', $r['aktivitas']);
+        $this->assertArrayHasKey('bmo 1|cv hulu putra banua|aktivitas jadwal', $r['aktivitas']);
+        $this->assertCount(2, $r['aktivitas']);
+        $this->assertArrayHasKey('9|bmo 1|cv hulu putra banua', $r['bahaya']);
+        $this->assertCount(1, $r['bahaya']);
+        // Beda spasi/huruf besar-kecil tetap cocok (sama normalisasi dengan sisi JS).
+        $this->assertArrayHasKey(\App\Services\PetaRisiko\Drm\DrmMaster::norm('  BMO 1 ').'|'.\App\Services\PetaRisiko\Drm\DrmMaster::norm('CV HULU PUTRA BANUA').'|'.\App\Services\PetaRisiko\Drm\DrmMaster::norm(' Jalan   Tambang'), $r['aktivitas']);
+    }
+
     public function test_status_jadwal_massal_sama_dengan_per_kunci_dan_memisahkan_kunci_lain(): void
     {
         $s = app(DrmStatusRelevansiPersetujuanService::class);
