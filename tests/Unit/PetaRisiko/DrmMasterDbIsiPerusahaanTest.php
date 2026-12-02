@@ -116,6 +116,37 @@ class DrmMasterDbIsiPerusahaanTest extends TestCase
         $this->assertSame('', DB::table('drm_master_lokasi_pja')->first()->perusahaan);
     }
 
+    /**
+     * Bug ditemukan 2026-12-02: --isi (isi()) hardcode 'aktif' => true untuk SEMUA baris drm_master_baris
+     * hasil rebuild dari workbook, sehingga baris yang sudah dinonaktifkan manual (mis. karena belum
+     * teridentifikasi SAP, lewat Master per Baris) ter-reaktifkan setiap kali --isi dijalankan ulang —
+     * baseline "Tidak Teridentifikasi (Open Risk)" banjir lagi. Baris yang BARU (belum pernah ada di DB)
+     * tetap default aktif=true seperti biasa.
+     */
+    public function test_isi_mempertahankan_aktif_false_pada_baris_yang_sudah_dinonaktifkan_manual(): void
+    {
+        DB::table('drm_master_baris')->insert([
+            'ri' => 1, 'aid' => 1, 'aktivitas' => 'Jalan Tambang', 'sub' => '', 'bahaya' => 'Jalan licin',
+            'kb' => 'High', 'umum' => false, 'idh' => '', 'aktif' => false, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $master = DrmMaster::dariArray([
+            'baris' => [
+                ['ri' => 1, 'aid' => 1, 'aktivitas' => 'Jalan Tambang', 'sub' => '', 'bahaya' => 'Jalan licin', 'kb' => 'High', 'kelompokM01' => '', 'umum' => false, 'idh' => []],
+                ['ri' => 2, 'aid' => 1, 'aktivitas' => 'Jalan Tambang', 'sub' => '', 'bahaya' => 'Longsor', 'kb' => 'High', 'kelompokM01' => '', 'umum' => false, 'idh' => []],
+            ],
+            'grup' => [1 => 'Loading Point'], 'grupBaris' => [1 => [1, 2]],
+            'dl' => [['id' => 1, 'site' => 'LMO', 'lokasi' => 'Pit A', 'detail' => 'Front', 'gid' => 1]],
+            'label' => [], 'obs' => [], 'oak' => [],
+        ]);
+
+        (new DrmMasterDb())->isi($master, (array) config('peta_risiko_drm'), []);
+
+        $baris = DB::table('drm_master_baris')->orderBy('ri')->get()->keyBy('ri');
+        $this->assertFalse((bool) $baris[1]->aktif, 'Baris yang sudah dinonaktifkan manual harus tetap nonaktif setelah --isi.');
+        $this->assertTrue((bool) $baris[2]->aktif, 'Baris baru yang belum pernah ada harus tetap aktif secara default.');
+    }
+
     public function test_perusahaan_per_nama_pja_murni_tanpa_db(): void
     {
         $pjaList = [

@@ -113,6 +113,11 @@ final class DrmMasterDb
         $sekarang = now();
         $cap = fn (array $r) => $r + ['created_at' => $sekarang, 'updated_at' => $sekarang];
         $kelBaris = $master->kelompokBaris($cfg['proses_bisnis']);
+        // Baris yang sudah dinonaktifkan manual (mis. via Master per Baris) sebelum --isi ini dijalankan:
+        // dipertahankan nonaktif, supaya --isi tidak mereaktifkan baris yang sengaja disembunyikan dari baseline.
+        $riNonaktifSebelumnya = Schema::hasTable('drm_master_baris')
+            ? array_flip(DB::table('drm_master_baris')->where('aktif', false)->pluck('ri')->map(fn ($v) => (int) $v)->all())
+            : [];
         // nama PJA (dinormalisasi) => daftar nama perusahaan unik personilnya (PJA itu + mitra anaknya digabung).
         $perusahaanPerNamaPja = self::perusahaanPerNamaPja($pjaList, $perusahaanPerPja);
         // nama PJA (dinormalisasi) => daftar nama PJA anak (Mitra) SATU level, untuk kolom "PJA Child" di Alur Baseline.
@@ -121,7 +126,8 @@ final class DrmMasterDb
         $isi = [
             'drm_master_baris' => array_map(fn ($b) => $cap([
                 'ri' => $b['ri'], 'aid' => $b['aid'], 'aktivitas' => mb_substr($b['aktivitas'], 0, 500), 'sub' => mb_substr($b['sub'], 0, 500),
-                'bahaya' => mb_substr($b['bahaya'], 0, 1000), 'kb' => $b['kb'], 'umum' => $b['umum'], 'idh' => implode(',', $b['idh']), 'aktif' => true,
+                'bahaya' => mb_substr($b['bahaya'], 0, 1000), 'kb' => $b['kb'], 'umum' => $b['umum'], 'idh' => implode(',', $b['idh']),
+                'aktif' => ! isset($riNonaktifSebelumnya[(int) $b['ri']]),
             ]), $d['baris']),
             'drm_master_kelompok' => array_map(fn ($kode, $k) => $cap(['kode' => $kode, 'nama' => $k[0], 'regex' => $k[2], 'urutan' => $kode === 'K0' ? 999 : (int) substr($kode, 1)]),
                 array_keys($cfg['proses_bisnis']), $cfg['proses_bisnis']),
