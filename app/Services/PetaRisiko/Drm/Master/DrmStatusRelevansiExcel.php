@@ -8,8 +8,10 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use RuntimeException;
@@ -122,6 +124,12 @@ final class DrmStatusRelevansiExcel
             ->setShowErrorMessage(true)->setErrorTitle('Pilihan tidak dikenal')->setError('Pilih Aktif atau Non Aktif.')
             ->setShowInputMessage(true)->setPromptTitle('Status (Aktif/Non Aktif)')
             ->setPrompt('Pilih Aktif atau Non Aktif.')->setFormula1('"Aktif,Non Aktif"'));
+        // Kolom tanggal diformat TEXT supaya tanggal yang diketik tidak diubah Excel jadi nilai tanggal (serial).
+        // Berkas lama/yang formatnya diubah tetap aman: bacaJadwal() juga mengonversi serial tanggal Excel.
+        foreach (['tanggal_mulai', 'tanggal_selesai'] as $k) {
+            $kolTanggal = Coordinate::stringFromColumnIndex(array_search($k, array_keys(self::KOLOM_JADWAL), true) + 1);
+            $jadwal->getStyle($kolTanggal.'2:'.$kolTanggal.$akhirJadwal)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
+        }
 
         $path = tempnam(sys_get_temp_dir(), 'dsrx').'.xlsx';
         (new Xlsx($x))->save($path);
@@ -155,19 +163,7 @@ final class DrmStatusRelevansiExcel
         $x = IOFactory::createReader('Xlsx')->setReadDataOnly(true)->load($path);
         $s = $x->getSheetByName(self::SHEET) ?? throw new RuntimeException('Sheet "'.self::SHEET.'" tidak ditemukan. Gunakan berkas hasil Unduh Excel.');
         $data = $s->toArray(null, false, false, false);
-        $judul = array_map(fn ($v) => mb_strtolower(trim((string) $v)), $data[0] ?? []);
-        $p = [];
-        foreach (self::KOLOM as $k => [$teks]) {
-            $idx = array_search(mb_strtolower($teks), $judul, true);
-            if ($idx !== false) {
-                $p[$k] = $idx;
-            }
-        }
-        foreach (['ri', 'site', 'perusahaan'] as $k) {
-            if (! isset($p[$k])) {
-                throw new RuntimeException('Kolom "'.self::KOLOM[$k][0].'" tidak ditemukan di baris judul. Gunakan berkas hasil Unduh Excel.');
-            }
-        }
+        $p = $this->petakanJudul($data[0] ?? [], self::KOLOM, ['ri', 'site', 'perusahaan']);
         $sel = fn (array $row, string $k) => isset($p[$k]) ? trim(preg_replace('/\s+/u', ' ', (string) ($row[$p[$k]] ?? ''))) : '';
 
         $rows = [];
@@ -209,20 +205,22 @@ final class DrmStatusRelevansiExcel
         $x = IOFactory::createReader('Xlsx')->setReadDataOnly(true)->load($path);
         $s = $x->getSheetByName(self::SHEET_JADWAL) ?? throw new RuntimeException('Sheet "'.self::SHEET_JADWAL.'" tidak ditemukan. Gunakan berkas hasil Unduh Excel.');
         $data = $s->toArray(null, false, false, false);
-        $judul = array_map(fn ($v) => mb_strtolower(trim((string) $v)), $data[0] ?? []);
-        $p = [];
-        foreach (self::KOLOM_JADWAL as $k => [$teks]) {
-            $idx = array_search(mb_strtolower($teks), $judul, true);
-            if ($idx !== false) {
-                $p[$k] = $idx;
-            }
-        }
-        foreach (array_keys(self::KOLOM_JADWAL) as $k) {
-            if (! isset($p[$k])) {
-                throw new RuntimeException('Kolom "'.self::KOLOM_JADWAL[$k][0].'" tidak ditemukan di baris judul. Gunakan berkas hasil Unduh Excel.');
-            }
-        }
+        $p = $this->petakanJudul($data[0] ?? [], self::KOLOM_JADWAL, array_keys(self::KOLOM_JADWAL));
         $sel = fn (array $row, string $k) => trim(preg_replace('/\s+/u', ' ', (string) ($row[$p[$k]] ?? '')));
+        // Kolom tanggal: sel yang diformat tanggal oleh Excel terbaca sebagai serial angka (toArray formatData=false),
+        // jadi serial dikonversi ke Y-m-d dulu; selain itu diperlakukan sebagai teks biasa seperti kolom lain.
+        $selTanggal = function (array $row, string $k) use ($p, $sel): string {
+            $raw = $row[$p[$k]] ?? '';
+            if (is_numeric($raw) && (float) $raw > 0) {
+                try {
+                    return Date::excelToDateTimeObject((float) $raw)->format('Y-m-d');
+                } catch (\Throwable) {
+                    // bukan serial yang sah — jatuh ke pembacaan teks biasa di bawah
+                }
+            }
+
+            return $sel($row, $k);
+        };
         $tanggalValid = fn (string $v) => \DateTime::createFromFormat('Y-m-d', $v) !== false && \DateTime::createFromFormat('Y-m-d', $v)->format('Y-m-d') === $v;
 
         $rows = [];
@@ -233,8 +231,8 @@ final class DrmStatusRelevansiExcel
             $site = $sel($row, 'site');
             $perusahaan = $sel($row, 'perusahaan');
             $aktivitas = $sel($row, 'aktivitas');
-            $mulai = $sel($row, 'tanggal_mulai');
-            $selesai = $sel($row, 'tanggal_selesai');
+            $mulai = $selTanggal($row, 'tanggal_mulai');
+            $selesai = $selTanggal($row, 'tanggal_selesai');
             $statusTeks = $sel($row, 'status');
             $status = match ($statusTeks) {
                 'Aktif' => 'relevan',
@@ -264,6 +262,34 @@ final class DrmStatusRelevansiExcel
         }
 
         return $rows;
+    }
+
+    /**
+     * Petakan kunci kolom → indeks kolom dengan mencocokkan JUDUL (huruf kecil, dipangkas) baris pertama dengan peta
+     * berbentuk KOLOM. Kolom di $wajib yang tidak ditemukan → RuntimeException.
+     *
+     * @param  array<int, mixed>  $barisJudul
+     * @param  array<string, array{0: string, 1: int, 2: bool}>  $kolom
+     * @param  list<string>  $wajib
+     * @return array<string, int>
+     */
+    private function petakanJudul(array $barisJudul, array $kolom, array $wajib): array
+    {
+        $judul = array_map(fn ($v) => mb_strtolower(trim((string) $v)), $barisJudul);
+        $p = [];
+        foreach ($kolom as $k => [$teks]) {
+            $idx = array_search(mb_strtolower($teks), $judul, true);
+            if ($idx !== false) {
+                $p[$k] = $idx;
+            }
+        }
+        foreach ($wajib as $k) {
+            if (! isset($p[$k])) {
+                throw new RuntimeException('Kolom "'.$kolom[$k][0].'" tidak ditemukan di baris judul. Gunakan berkas hasil Unduh Excel.');
+            }
+        }
+
+        return $p;
     }
 
     /** Sidik dua nilai status (dipakai deteksi konflik: baris sudah diubah orang lain sejak diunduh). */

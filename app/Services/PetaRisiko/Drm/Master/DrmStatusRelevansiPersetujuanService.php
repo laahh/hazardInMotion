@@ -164,6 +164,30 @@ class DrmStatusRelevansiPersetujuanService
         return $row !== null ? (string) $row->status : 'relevan';
     }
 
+    /**
+     * Status jadwal untuk SEMUA (site, perusahaan, aktivitas) pada satu tanggal, dalam satu query (hindari N+1
+     * saat ekspor() dipanggil untuk ribuan baris). Sama aturan resolusi dengan statusJadwalPadaTanggal(): bila
+     * beberapa baris cocok untuk kunci yang sama, yang tanggal_mulai TERBARU menang (seri: id terbesar).
+     *
+     * @return array<int, string> kunci => status ('relevan'/'tidak_relevan')
+     */
+    public function statusJadwalMassal(string $tanggal): array
+    {
+        $hasil = [];
+        $rows = DB::table('drm_status_relevansi_jadwal')
+            ->where('tanggal_mulai', '<=', $tanggal)
+            ->where(fn ($q) => $q->whereNull('tanggal_selesai')->orWhere('tanggal_selesai', '>=', $tanggal))
+            ->orderBy('kunci')
+            ->orderByDesc('tanggal_mulai')
+            ->orderByDesc('id')
+            ->get(['kunci', 'status']);
+        foreach ($rows as $r) {
+            $hasil[(int) $r->kunci] ??= (string) $r->status;
+        }
+
+        return $hasil;
+    }
+
     /** Kunci pencocokan bentrok untuk satu entri perubahan_relevansi (field + lokasi + aktivitas-atau-ri). */
     private function kunciPerubahan(string $field, array $item): string
     {
@@ -219,7 +243,9 @@ class DrmStatusRelevansiPersetujuanService
             'perusahaan' => $j['perusahaan'],
             'aktivitas' => mb_substr($j['aktivitas'], 0, 500),
             'tanggal_mulai' => $j['tanggal_mulai'],
-            'tanggal_selesai' => $j['tanggal_selesai'] ?? null,
+            // '' (sel Excel kosong) harus jadi NULL: MySQL strict menolak '' di kolom DATE, dan di SQLite '' membuat
+            // statusJadwalPadaTanggal() mengabaikan baris ini ('' >= tanggal selalu salah).
+            'tanggal_selesai' => (($j['tanggal_selesai'] ?? '') !== '') ? $j['tanggal_selesai'] : null,
             'status' => $j['status'],
             'pengajuan_id' => $pengajuanId,
             'diubah_oleh' => $user,

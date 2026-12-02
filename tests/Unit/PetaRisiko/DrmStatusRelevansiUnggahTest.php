@@ -98,4 +98,94 @@ class DrmStatusRelevansiUnggahTest extends TestCase
         $this->assertCount(1, $p['jadwal']);
         $this->assertCount(1, $p['galat']);
     }
+
+    public function test_pratinjau_tanggal_selesai_kosong_jadi_null_sampai_ke_tabel_jadwal(): void
+    {
+        $u = app(DrmStatusRelevansiUnggah::class);
+        $persetujuan = app(DrmStatusRelevansiPersetujuanService::class);
+        $mulai = now()->subDays(3)->toDateString();
+
+        $p = $u->pratinjau([], [$this->barisJadwal(2, ['tanggal_mulai' => $mulai, 'tanggal_selesai' => ''])]);
+
+        $this->assertNull($p['jadwal'][0]['tanggal_selesai']);
+        $pengajuan = $persetujuan->ajukan('excel', 'berkas.xlsx', $p['ubah'], $p['jadwal'], 7, 'Budi Editor');
+        $this->assertNull($pengajuan->fresh()->jadwal_baru[0]['tanggal_selesai']);
+        $persetujuan->setujui($pengajuan, 1, 'Admin');
+
+        $this->assertNull(DB::table('drm_status_relevansi_jadwal')->value('tanggal_selesai'));
+        $this->assertSame('tidak_relevan', $u->ekspor(['site' => 'BMO 1'])[0]['status_harian']);
+    }
+
+    public function test_pratinjau_jadwal_aktivitas_tidak_dikenal_masuk_galat(): void
+    {
+        $u = app(DrmStatusRelevansiUnggah::class);
+
+        $p = $u->pratinjau([], [
+            $this->barisJadwal(2),
+            $this->barisJadwal(3, ['aktivitas' => 'Aktifitas Kantorr']), // salah ketik
+            $this->barisJadwal(4, ['site' => 'LMO']),
+            $this->barisJadwal(5, ['perusahaan' => 'PT Tidak Ada']),
+        ]);
+
+        $this->assertCount(1, $p['jadwal']);
+        $this->assertSame('Aktifitas Kantor', $p['jadwal'][0]['aktivitas']);
+        $this->assertSame([3, 4, 5], array_column($p['galat'], 'baris'));
+        $this->assertStringContainsString('tidak ditemukan di data master', $p['galat'][0]['pesan']);
+    }
+
+    public function test_pratinjau_jadwal_cocok_walau_beda_huruf_besar_kecil_dan_spasi(): void
+    {
+        $u = app(DrmStatusRelevansiUnggah::class);
+
+        $p = $u->pratinjau([], [$this->barisJadwal(2, ['aktivitas' => ' aktifitas  KANTOR '])]);
+
+        $this->assertCount(1, $p['jadwal']);
+        $this->assertSame([], $p['galat']);
+    }
+
+    public function test_pratinjau_jadwal_duplikat_dalam_satu_berkas_baris_kedua_masuk_galat(): void
+    {
+        $u = app(DrmStatusRelevansiUnggah::class);
+
+        $p = $u->pratinjau([], [
+            $this->barisJadwal(2, ['tanggal_mulai' => '2026-12-01', 'status' => 'tidak_relevan']),
+            $this->barisJadwal(3, ['aktivitas' => 'aktifitas kantor', 'tanggal_mulai' => '2026-12-10', 'status' => 'relevan']),
+        ]);
+
+        $this->assertCount(1, $p['jadwal']);
+        $this->assertSame('2026-12-01', $p['jadwal'][0]['tanggal_mulai']);
+        $this->assertCount(1, $p['galat']);
+        $this->assertSame(3, $p['galat'][0]['baris']);
+        $this->assertStringContainsString('lebih dari sekali', $p['galat'][0]['pesan']);
+    }
+
+    public function test_ekspor_tidak_query_jadwal_per_baris(): void
+    {
+        // Tambah 4 baris HIRA lagi di aktivitas yang sama → 5 baris ekspor; jumlah query ke tabel jadwal harus 1.
+        foreach ([2, 3, 4, 5] as $ri) {
+            DB::table('drm_master_baris')->insert(['ri' => $ri, 'aid' => 1, 'aktivitas' => 'Aktifitas Kantor', 'sub' => '', 'bahaya' => 'Bahaya '.$ri, 'kb' => 'Low']);
+            DB::table('drm_master_grup_baris')->insert(['gid' => 1, 'ri' => $ri]);
+        }
+        $u = app(DrmStatusRelevansiUnggah::class);
+        $queryJadwal = 0;
+        DB::listen(function ($q) use (&$queryJadwal) {
+            if (str_contains($q->sql, 'drm_status_relevansi_jadwal')) {
+                $queryJadwal++;
+            }
+        });
+
+        $rows = $u->ekspor(['site' => 'BMO 1']);
+
+        $this->assertCount(5, $rows);
+        $this->assertSame(1, $queryJadwal);
+    }
+
+    /** @return array<string, mixed> satu baris hasil DrmStatusRelevansiExcel::bacaJadwal() yang valid untuk fixture */
+    private function barisJadwal(int $baris, array $override = []): array
+    {
+        return array_merge([
+            'baris' => $baris, 'site' => 'BMO 1', 'perusahaan' => 'CV Hulu Putra Banua', 'aktivitas' => 'Aktifitas Kantor',
+            'tanggal_mulai' => '2026-12-01', 'tanggal_selesai' => '', 'status' => 'tidak_relevan', 'galat' => null,
+        ], $override);
+    }
 }
