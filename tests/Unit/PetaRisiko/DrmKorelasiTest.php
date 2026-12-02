@@ -38,6 +38,10 @@ class DrmKorelasiTest extends TestCase
         // Kolom detail dipakai dariSitePerusahaan() & picUntukDetlok() sejak PIC pindah ke PIC_Detail_Lokasi
         // resmi (ClickHouse), bukan personil, 27 Nov 2026.
         (require base_path('database/migrations/2026_11_27_100000_add_detail_to_drm_master_lokasi_pic_table.php'))->up();
+        // drm_status_relevansi_aktivitas/_bahaya/_jadwal dipakai dariSitePerusahaan() sejak fitur pengecualian
+        // baseline per perusahaan 2 Des 2026 (lihat DrmStatusRelevansiPersetujuanService::pengecualianRincian()).
+        (require base_path('database/migrations/2026_12_01_120000_create_drm_status_relevansi_tables.php'))->up();
+        (require base_path('database/migrations/2026_12_02_100000_create_drm_status_relevansi_pengajuan_dan_jadwal_tables.php'))->up();
         $this->isi();
         Storage::fake('local');
         Storage::disk('local')->put('peta-risiko-drm/meta.json', '{"dibuat":"x","sampai":"2026-11-17"}');
@@ -142,6 +146,44 @@ class DrmKorelasiTest extends TestCase
         // Irisan site BMO 1 × perusahaan yang cuma ada di LMO: kosong.
         $this->expectException(InvalidArgumentException::class);
         $svc->alur('site_perusahaan', 'BMO 1||PT Berau Coal');
+    }
+
+    /**
+     * Baris yang perusahaan ITU SENDIRI sudah tandai tidak relevan di /peta-risiko-pja/master/relevansi harus
+     * hilang dari alurnya (keputusan user 2 Des 2026) — tapi HANYA untuk perusahaan itu; alur umum (tanpa
+     * filter perusahaan) tetap menampilkan semuanya, sama seperti Overview.
+     */
+    public function test_alur_site_perusahaan_membuang_baris_yang_ditandai_tidak_relevan(): void
+    {
+        $relevansi = app(\App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiPersetujuanService::class);
+        // status_bahaya: ri 1 (Servis roller) tidak relevan khusus BMO 1 × PT Bukit Makmur Mandiri Utama.
+        $itemBahaya = ['baris' => 1, 'ri' => 1, 'site' => 'BMO 1', 'perusahaan' => 'PT Bukit Makmur Mandiri Utama',
+            'aktivitas' => 'Perawatan unit', 'sub' => 'Servis roller', 'bahaya' => 'Terjepit roller',
+            'ubah' => ['status_bahaya' => ['label' => 'x', 'dari' => 'relevan', 'ke' => 'tidak_relevan']], 'versiDb' => 'x'];
+        $relevansi->setujui($relevansi->ajukan('manual', null, [$itemBahaya], [], 7, 'Budi'), 1, 'Admin');
+
+        $svc = app(DrmKorelasi::class);
+        $sitePerusahaan = $svc->alur('site_perusahaan', 'BMO 1||PT Bukit Makmur Mandiri Utama');
+        $node = collect($sitePerusahaan['node']);
+        // ri 1 (b:1) hilang; ri 2 (b:2), aktivitas yang sama, tetap ada (cuma bahaya itu yang ditandai, bukan
+        // seluruh aktivitas).
+        $this->assertFalse($node->contains('key', 'b:1'));
+        $this->assertTrue($node->contains('key', 'b:2'));
+
+        // Alur umum tanpa filter perusahaan (fokus langsung ke aktivitas) TIDAK ikut tersaring — exclusion ini
+        // milik satu perusahaan saja, bukan global.
+        $umum = collect($svc->alur('aktivitas', '1')['node']);
+        $this->assertTrue($umum->contains('key', 'b:1'));
+
+        // status_aktivitas: seluruh aktivitas "Perawatan unit" tidak relevan untuk perusahaan yang sama —
+        // ri 1 & ri 2 dua-duanya hilang, tidak ada bahaya tersisa untuk pusat alur ini.
+        $itemAktivitas = ['baris' => 2, 'ri' => 2, 'site' => 'BMO 1', 'perusahaan' => 'PT Bukit Makmur Mandiri Utama',
+            'aktivitas' => 'Perawatan unit', 'sub' => 'Ganti ban', 'bahaya' => 'Terjepit pintu',
+            'ubah' => ['status_aktivitas' => ['label' => 'x', 'dari' => 'relevan', 'ke' => 'tidak_relevan']], 'versiDb' => 'x'];
+        $relevansi->setujui($relevansi->ajukan('manual', null, [$itemAktivitas], [], 7, 'Budi'), 1, 'Admin');
+
+        $this->expectException(InvalidArgumentException::class);
+        $svc->alur('site_perusahaan', 'BMO 1||PT Bukit Makmur Mandiri Utama');
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\PetaRisiko\Drm;
 
 use App\Services\PetaRisiko\Drm\Master\DrmMasterDb;
+use App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiPersetujuanService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -73,7 +74,7 @@ final class DrmKorelasi
      */
     private ?string $filterPerusahaanAnak = null;
 
-    public function __construct(private readonly DrmRepository $repo)
+    public function __construct(private readonly DrmRepository $repo, private readonly DrmStatusRelevansiPersetujuanService $relevansi)
     {
     }
 
@@ -585,6 +586,24 @@ final class DrmKorelasi
         $risTerpilih = array_values(array_unique($this->ambilAdilLintasGrup('bahaya', $riPerGid, self::MAKS)));
         $baris = DB::table('drm_master_baris')->whereIn('ri', $risTerpilih)->get();
         $akt = DB::table('drm_master_aktivitas')->whereIn('aid', $baris->pluck('aid')->unique())->get()->keyBy('aid');
+        // Buang baris yang perusahaan INI SENDIRI sudah tandai tidak relevan di /peta-risiko-pja/master/relevansi
+        // (keputusan user 2 Des 2026) — hanya bisa dilakukan di sini (site & perusahaan sama-sama pasti, beda
+        // dengan alur umum yang bisa lintas site) — lihat DrmStatusRelevansiPersetujuanService::pengecualianRincian().
+        if ($perusahaan !== '') {
+            $pengecualian = $this->relevansi->pengecualianRincian();
+            if ($pengecualian['aktivitas'] !== [] || $pengecualian['bahaya'] !== []) {
+                $siteNorm = DrmMaster::norm($site);
+                $perNorm = DrmMaster::norm($perusahaan);
+                $baris = $baris->filter(function ($b) use ($akt, $pengecualian, $siteNorm, $perNorm) {
+                    if (isset($pengecualian['bahaya'][$b->ri.'|'.$siteNorm.'|'.$perNorm])) {
+                        return false;
+                    }
+                    $aktivitasTeks = (string) (($akt[$b->aid]->aktivitas ?? null) ?? $b->aktivitas ?? '');
+
+                    return ! isset($pengecualian['aktivitas'][$siteNorm.'|'.$perNorm.'|'.DrmMaster::norm($aktivitasTeks)]);
+                })->values();
+            }
+        }
         $pusat = null;
         foreach ($baris as $b) {
             $a = $akt[$b->aid] ?? null;
