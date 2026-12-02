@@ -54,6 +54,9 @@
 @if (session('pesan'))
   <div class="sr-banner ok"><span class="material-symbols-outlined">check_circle</span><div>{{ session('pesan') }}</div></div>
 @endif
+@if (request('diajukan'))
+  <div class="sr-banner ok"><span class="material-symbols-outlined">check_circle</span><div>Pengajuan berhasil dikirim, menunggu persetujuan.</div></div>
+@endif
 @if ($errors->any())
   <div class="sr-banner err"><span class="material-symbols-outlined">error</span><div>{!! implode('<br>', array_map('e', $errors->all())) !!}</div></div>
 @endif
@@ -192,6 +195,8 @@
   // dan sebuah badge "Menunggu persetujuan" ditampilkan di sampingnya.
   const URL_UBAH = @json(route('peta-risiko-pja.master.relevansi.ubah'));
   const CSRF = @json(csrf_token());
+  @php $pesanMenunggu = trim('Menunggu persetujuan '.implode(', ', (array) config('peta_risiko_drm.master.approver', []))); @endphp
+  const PESAN_MENUNGGU = @json($pesanMenunggu);
   document.getElementById('sr-tabel').addEventListener('change', (e) => {
     const sel = e.target;
     if (!sel.classList.contains('sr-sel')) return;
@@ -212,7 +217,7 @@
       .then(() => {
         sel.value = nilaiLama; // belum ada yang berubah di tabel efektif — kembalikan tampilan dropdown
         if (badge && badge.classList.contains('sr-menunggu')) {
-          badge.textContent = 'Menunggu persetujuan admin@gmail.com';
+          badge.textContent = PESAN_MENUNGGU;
           badge.style.display = 'inline-block';
         }
       })

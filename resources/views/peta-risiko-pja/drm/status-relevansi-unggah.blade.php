@@ -32,7 +32,12 @@
   .mu-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 999px; border: 0; background: #3952bc; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; }
   .mu-btn.sek { background: #fff; color: #2c2f31; border: 1px solid rgba(171, 173, 175, .45); }
   .mu-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .mu-banner-err { display: flex; gap: 12px; align-items: flex-start; padding: 14px 18px; border-radius: 14px; margin-bottom: 16px; font-size: 13.5px; line-height: 1.5; background: #fdecef; color: #b42318; border: 1px solid rgba(180, 35, 24, .25); }
 </style>
+
+@if ($errors->any())
+  <div class="mu-banner-err"><span class="material-symbols-outlined">error</span><div>{!! implode('<br>', array_map('e', $errors->all())) !!}</div></div>
+@endif
 
 <div class="mu-ringkas">
   <div style="--c:#3952bc"><small>Baris di berkas</small><b>{{ number_format($p['total'], 0, ',', '.') }}</b></div>

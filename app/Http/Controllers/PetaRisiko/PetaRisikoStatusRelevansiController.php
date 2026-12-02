@@ -170,6 +170,8 @@ final class PetaRisikoStatusRelevansiController extends Controller
     /** Halaman form "Jadwal Aktivitas" (status harian) satu baris — hanya menampilkan form, submit lewat AJAX ke ajukan(). */
     public function jadwalForm(Request $request): View
     {
+        abort_unless($this->bolehUbah($request), 403, 'Anda tidak termasuk editor master mapping.');
+
         return view('peta-risiko-pja.drm.relevansi-jadwal-form', [
             'site' => (string) $request->query('site', ''),
             'perusahaan' => (string) $request->query('perusahaan', ''),
@@ -244,6 +246,7 @@ final class PetaRisikoStatusRelevansiController extends Controller
     /** Detail satu pengajuan: isi perubahan_relevansi/jadwal_baru lengkap, untuk ditinjau sebelum disetujui/ditolak. */
     public function pengajuanShow(Request $request, int $id): View
     {
+        abort_unless($this->bolehUbah($request), 403, 'Anda tidak termasuk editor master mapping.');
         $pengajuan = DrmStatusRelevansiPengajuan::findOrFail($id);
 
         return view('peta-risiko-pja.drm.relevansi-pengajuan-show', [
@@ -277,12 +280,17 @@ final class PetaRisikoStatusRelevansiController extends Controller
         return redirect()->route('peta-risiko-pja.master.relevansi.pengajuan.show', $id)->with('pesan', 'Pengajuan ditolak.');
     }
 
+    /**
+     * Beda dengan bolehUbah(): daftar approver KOSONG berarti TIDAK ADA yang boleh menyetujui (fail closed) —
+     * persetujuan adalah tindakan yang benar-benar menulis ke tabel efektif, jadi mengosongkan
+     * PETA_RISIKO_MASTER_APPROVER tidak boleh diam-diam membuka akses ke semua pengguna.
+     */
     private function bolehApprove(Request $request): bool
     {
         $approver = (array) config('peta_risiko_drm.master.approver', []);
         $user = $request->user();
 
-        return $user !== null && ($approver === [] || in_array((string) $user->getAuthIdentifier(), $approver, true)
+        return $user !== null && $approver !== [] && (in_array((string) $user->getAuthIdentifier(), $approver, true)
             || in_array((string) ($user->email ?? ''), $approver, true));
     }
 }
