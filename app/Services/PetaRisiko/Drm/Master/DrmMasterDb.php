@@ -118,6 +118,13 @@ final class DrmMasterDb
         $riNonaktifSebelumnya = Schema::hasTable('drm_master_baris')
             ? array_flip(DB::table('drm_master_baris')->where('aktif', false)->pluck('ri')->map(fn ($v) => (int) $v)->all())
             : [];
+        // Kelompok aktivitas yang sudah dikoreksi manual (via Master Grup Lokasi & Aktivitas, ubahKelompok()):
+        // dipertahankan, supaya --isi tidak menimpanya balik ke hasil regex otomatis. Pengecualian baseline
+        // Overview (drm_baseline_pengecualian) disimpan per (kelompok, hid) — kalau kelompok sebuah aktivitas
+        // berubah di sini, pengecualian lama jadi tidak cocok lagi dan baris itu muncul lagi di Open Risk.
+        $kelompokAktivitasSebelumnya = Schema::hasTable('drm_master_aktivitas')
+            ? DB::table('drm_master_aktivitas')->pluck('kelompok', 'aid')->mapWithKeys(fn ($v, $k) => [(int) $k => (string) $v])->all()
+            : [];
         // nama PJA (dinormalisasi) => daftar nama perusahaan unik personilnya (PJA itu + mitra anaknya digabung).
         $perusahaanPerNamaPja = self::perusahaanPerNamaPja($pjaList, $perusahaanPerPja);
         // nama PJA (dinormalisasi) => daftar nama PJA anak (Mitra) SATU level, untuk kolom "PJA Child" di Alur Baseline.
@@ -131,8 +138,9 @@ final class DrmMasterDb
             ]), $d['baris']),
             'drm_master_kelompok' => array_map(fn ($kode, $k) => $cap(['kode' => $kode, 'nama' => $k[0], 'regex' => $k[2], 'urutan' => $kode === 'K0' ? 999 : (int) substr($kode, 1)]),
                 array_keys($cfg['proses_bisnis']), $cfg['proses_bisnis']),
-            'drm_master_aktivitas' => array_values(array_reduce($d['baris'], function (array $c, array $b) use ($kelBaris, $cap) {
-                $c[$b['aid']] ??= $cap(['aid' => $b['aid'], 'aktivitas' => mb_substr($b['aktivitas'], 0, 500), 'kelompok' => $kelBaris[$b['ri']] ?? 'K0']);
+            'drm_master_aktivitas' => array_values(array_reduce($d['baris'], function (array $c, array $b) use ($kelBaris, $cap, $kelompokAktivitasSebelumnya) {
+                $c[$b['aid']] ??= $cap(['aid' => $b['aid'], 'aktivitas' => mb_substr($b['aktivitas'], 0, 500),
+                    'kelompok' => $kelompokAktivitasSebelumnya[(int) $b['aid']] ?? ($kelBaris[$b['ri']] ?? 'K0')]);
 
                 return $c;
             }, [])),

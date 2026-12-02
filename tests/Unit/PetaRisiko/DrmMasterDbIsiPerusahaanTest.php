@@ -147,6 +147,37 @@ class DrmMasterDbIsiPerusahaanTest extends TestCase
         $this->assertTrue((bool) $baris[2]->aktif, 'Baris baru yang belum pernah ada harus tetap aktif secara default.');
     }
 
+    /**
+     * Bug ditemukan 2026-12-02 (sama pola dengan bug 'aktif' di atas): isi() membangun ulang drm_master_aktivitas
+     * SEPENUHNYA dari hasil regex kelompokBaris() setiap kali --isi dijalankan, menimpa koreksi manual
+     * ubahKelompok() (halaman Master Grup Lokasi & Aktivitas). Karena pengecualian baseline Overview
+     * (drm_baseline_pengecualian) disimpan per (kelompok, hid), kelompok yang berubah membuat baris yang tadinya
+     * sudah dikecualikan dari "Tidak Teridentifikasi (Open Risk)" muncul lagi — ikut jadi penyebab lonjakan.
+     */
+    public function test_isi_mempertahankan_kelompok_aktivitas_yang_sudah_dikoreksi_manual(): void
+    {
+        DB::table('drm_master_aktivitas')->insert([
+            'aid' => 1, 'aktivitas' => 'Jalan Tambang', 'kelompok' => 'K9', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $cfg = ['proses_bisnis' => ['K1' => ['Grup Tambang', 'inti', 'tambang']], 'tema_checklist' => []];
+
+        $master = DrmMaster::dariArray([
+            'baris' => [
+                ['ri' => 1, 'aid' => 1, 'aktivitas' => 'Jalan Tambang', 'sub' => '', 'bahaya' => 'Jalan licin', 'kb' => 'High', 'kelompokM01' => '', 'umum' => false, 'idh' => []],
+                ['ri' => 2, 'aid' => 2, 'aktivitas' => 'Pengelasan', 'sub' => '', 'bahaya' => 'Percikan api', 'kb' => 'High', 'kelompokM01' => '', 'umum' => false, 'idh' => []],
+            ],
+            'grup' => [1 => 'Loading Point'], 'grupBaris' => [1 => [1, 2]],
+            'dl' => [['id' => 1, 'site' => 'LMO', 'lokasi' => 'Pit A', 'detail' => 'Front', 'gid' => 1]],
+            'label' => [], 'obs' => [], 'oak' => [],
+        ]);
+
+        (new DrmMasterDb())->isi($master, $cfg, []);
+
+        $aktivitas = DB::table('drm_master_aktivitas')->orderBy('aid')->get()->keyBy('aid');
+        $this->assertSame('K9', $aktivitas[1]->kelompok, 'Kelompok aktivitas yang sudah dikoreksi manual harus tetap, bukan tertimpa hasil regex (K1).');
+        $this->assertSame('K0', $aktivitas[2]->kelompok, 'Aktivitas baru yang tidak cocok regex manapun tetap default K0.');
+    }
+
     public function test_perusahaan_per_nama_pja_murni_tanpa_db(): void
     {
         $pjaList = [
