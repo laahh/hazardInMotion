@@ -24,6 +24,11 @@
   .mm-tab small { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #3952bc; }
   .mm-tab b { font-size: 13.5px; font-weight: 700; }
   .mm-tab span { font-size: 12px; color: #595c5e; }
+  .mm-sumber-tabs { display: flex; gap: 4px; padding: 10px 24px 0; }
+  .mm-sumber-tab { padding: 9px 16px; border-radius: 10px 10px 0 0; font-size: 13px; font-weight: 700; color: #595c5e; text-decoration: none; border: 1px solid transparent; border-bottom: 0; }
+  .mm-sumber-tab span { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #f1f5f9; color: #64748b; font-size: 11px; }
+  .mm-sumber-tab.on { color: #3952bc; background: #fff; border-color: rgba(171, 173, 175, .25); border-bottom-color: #fff; margin-bottom: -1px; }
+  .mm-sumber-tab.on span { background: #eef1fd; color: #3952bc; }
   .mm-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-start; padding: 14px 24px; border-bottom: 1px solid rgba(171, 173, 175, .2); }
   .mm-cari { display: flex; gap: 8px; align-items: center; flex: 1 1 320px; max-width: 460px; }
   .mm-filter { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border-radius: 999px; background: #f8fafc; border: 1px solid rgba(171, 173, 175, .4);
@@ -108,9 +113,15 @@
 
   <div class="pr-card">
     <div class="pr-card-head"><div><b>{{ $skema['sheet'] }} · {{ $skema['judul'] }}</b><small>{{ $skema['catatan'] }}</small></div></div>
+    @if ($sumberAda ?? false)
+      <div class="mm-sumber-tabs">
+        <a class="mm-sumber-tab{{ $sumberTab === 'hira' ? ' on' : '' }}" href="{{ route('peta-risiko-pja.master.index', ['t' => 'baris', 'q' => $q, 'sumber' => 'hira']) }}">Dari Master HIRA <span>{{ number_format($jumlahSumber['hira'], 0, ',', '.') }}</span></a>
+        <a class="mm-sumber-tab{{ $sumberTab === 'manual' ? ' on' : '' }}" href="{{ route('peta-risiko-pja.master.index', ['t' => 'baris', 'q' => $q, 'sumber' => 'manual']) }}">Input Manual <span>{{ number_format($jumlahSumber['manual'], 0, ',', '.') }}</span></a>
+      </div>
+    @endif
     @php
       // URL daftar dengan pencarian + filter saat ini (dipakai tombol Tambah/Ubah/tutup modal/hapus).
-      $dasar = array_filter(['t' => $kode, 'q' => $q, 'f' => $filter ?: null, 'page' => request('page')], fn ($v) => $v !== null && $v !== '');
+      $dasar = array_filter(['t' => $kode, 'q' => $q, 'f' => $filter ?: null, 'sumber' => $sumberTab ?? null, 'page' => request('page')], fn ($v) => $v !== null && $v !== '');
       $urlDaftar = fn (array $tambahan = []) => route('peta-risiko-pja.master.index', array_merge($dasar, $tambahan));
     @endphp
     <form class="mm-bar" method="get" action="{{ route('peta-risiko-pja.master.index') }}" id="mm-cari-form">
@@ -138,7 +149,11 @@
       @endif
       <noscript><button class="mm-btn sek" type="submit">Cari</button></noscript>
       @if ($bolehUbah)
-        <a class="mm-btn" style="margin-left:auto" href="{{ $urlDaftar(['tambah' => 1, 'page' => null]) }}"><span class="material-symbols-outlined" style="font-size:18px">add</span> Tambah</a>
+        @if (($sumberAda ?? false) && $sumberTab === 'manual')
+          <a class="mm-btn" style="margin-left:auto" href="{{ $urlDaftar(['tambahManual' => 1, 'page' => null]) }}"><span class="material-symbols-outlined" style="font-size:18px">add</span> Tambah Manual</a>
+        @else
+          <a class="mm-btn" style="margin-left:auto" href="{{ $urlDaftar(['tambah' => 1, 'page' => null]) }}"><span class="material-symbols-outlined" style="font-size:18px">add</span> Tambah</a>
+        @endif
       @endif
     </form>
     <script>
@@ -251,6 +266,67 @@
             const f = d.querySelector('input[name="aid"]');
             if (f && aid[inp.value] !== undefined) f.value = aid[inp.value];
           }));
+        })();
+      </script>
+    @endif
+
+    @if (($sumberAda ?? false) && $bolehUbah && ($tambahManual ?? false))
+      @php $adaLabelManual = isset($skema['kolom']['item_sumber_observasi']); @endphp
+      <dialog class="mm-modal" id="mm-modal-manual" data-tutup="{{ $urlDaftar() }}" aria-labelledby="mm-modal-manual-judul">
+        <form method="post" action="{{ route('peta-risiko-pja.master.baris.manual') }}">
+          @csrf
+          <header class="mm-modal-head">
+            <div>
+              <small>M01 · Input Manual</small>
+              <h2 id="mm-modal-manual-judul">Tambah aktivitas manual</h2>
+            </div>
+            <a class="mm-x" href="{{ $urlDaftar() }}" aria-label="Tutup"><span class="material-symbols-outlined">close</span></a>
+          </header>
+          <div class="mm-form">
+            <div class="mm-banner info lebar" style="grid-column:1/-1;margin:0 0 4px">
+              <span class="material-symbols-outlined">info</span>
+              <div>Untuk aktivitas/bahaya-risiko yang belum tercakup dokumen HIRA — tidak ada ID baris/ID aktivitas untuk diisi, ketik bebas. Kalau nama Aktivitas persis sama dengan yang sudah ada, baris ini otomatis disambungkan ke situ (bukan dibuat duplikat).</div>
+            </div>
+            <label class="lebar-2">Aktivitas<input type="text" name="aktivitas" value="{{ old('aktivitas') }}" required maxlength="500"></label>
+            <label class="lebar-2">Sub aktivitas<input type="text" name="sub" value="{{ old('sub') }}" maxlength="500"></label>
+            <label class="lebar">Bahaya-risiko<textarea name="bahaya" rows="3" required maxlength="1000">{{ old('bahaya') }}</textarea></label>
+            <label>Kategori bahaya
+              <select name="kb">
+                <option value="">— pilih —</option>
+                @foreach (['Significant', 'High', 'Medium', 'Low'] as $lv)
+                  <option value="{{ $lv }}" @selected(old('kb') === $lv)>{{ $lv }}</option>
+                @endforeach
+              </select>
+            </label>
+            <label class="cek"><input type="checkbox" name="umum" value="1" @checked(old('umum'))> Bahaya umum</label>
+            <label class="cek"><input type="checkbox" name="aktif" value="1" @checked(old('aktif', true))> Aktif (masuk baseline)</label>
+            <label class="lebar-2">Catatan<input type="text" name="catatan" value="{{ old('catatan') }}" maxlength="500"></label>
+            @if ($adaLabelManual)
+              <label class="lebar">Item Sumber Observasi (label master) <small style="text-transform:none;font-weight:500;letter-spacing:0">satu label per baris</small>
+                <textarea name="item_sumber_observasi" rows="4">{{ old('item_sumber_observasi') }}</textarea></label>
+              <label class="lebar">Item Sumber OAK (label master) <small style="text-transform:none;font-weight:500;letter-spacing:0">satu label per baris</small>
+                <textarea name="item_sumber_oak" rows="4">{{ old('item_sumber_oak') }}</textarea></label>
+              <label class="lebar">Item Sumber Ketidaksesuaian (label master) <small style="text-transform:none;font-weight:500;letter-spacing:0">satu label per baris</small>
+                <textarea name="item_sumber_ketidaksesuaian" rows="4">{{ old('item_sumber_ketidaksesuaian') }}</textarea></label>
+            @endif
+          </div>
+          <footer class="mm-modal-foot">
+            <span class="dr-mute" style="font-size:12px">Berlaku setelah <code>peta-risiko:sync</code> berikutnya · tercatat di riwayat</span>
+            <span style="display:flex;gap:10px">
+              <a class="mm-btn sek" href="{{ $urlDaftar() }}">Batal</a>
+              <button class="mm-btn" type="submit"><span class="material-symbols-outlined" style="font-size:18px">save</span> Tambah</button>
+            </span>
+          </footer>
+        </form>
+      </dialog>
+      <script>
+        (() => {
+          const d = document.getElementById('mm-modal-manual');
+          if (!d) return;
+          const tutup = () => { location.href = d.dataset.tutup; };
+          d.addEventListener('cancel', (e) => { e.preventDefault(); tutup(); });
+          d.addEventListener('click', (e) => { if (e.target === d) tutup(); });
+          d.showModal();
         })();
       </script>
     @endif

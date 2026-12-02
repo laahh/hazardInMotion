@@ -4,12 +4,14 @@ namespace App\Http\Controllers\PetaRisiko;
 
 use App\Http\Controllers\Controller;
 use App\Services\PetaRisiko\Drm\DrmRepository;
+use App\Services\PetaRisiko\Drm\Master\DrmMasterBarisManual;
 use App\Services\PetaRisiko\Drm\Master\DrmMasterDb;
 use App\Services\PetaRisiko\Drm\Master\DrmMasterSkema;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -21,7 +23,7 @@ class PetaRisikoMasterController extends Controller
 {
     private const PER_HALAMAN = 50;
 
-    public function __construct(private readonly DrmMasterDb $db, private readonly DrmRepository $repo)
+    public function __construct(private readonly DrmMasterDb $db, private readonly DrmRepository $repo, private readonly DrmMasterBarisManual $barisManual)
     {
     }
 
@@ -61,6 +63,18 @@ class PetaRisikoMasterController extends Controller
         }
         $data['filter'] = $filter;
         $data['kolomFilter'] = $this->kolomFilter($skema);
+        // Tab "Dari Master HIRA" / "Input Manual" (keputusan user 2 Des 2026, khusus M01 — baris yang perusahaan
+        // input sendiri karena belum tercakup dokumen HIRA, lihat DrmMasterBarisManual). Kolom 'sumber' sengaja
+        // TIDAK masuk $skema['kolom'] (bukan field yang diedit lewat form biasa), jadi disaring terpisah di sini.
+        $data['sumberAda'] = $kode === 'baris' && Schema::hasColumn('drm_master_baris', 'sumber');
+        if ($data['sumberAda']) {
+            $data['sumberTab'] = $request->query('sumber', 'hira') === 'manual' ? 'manual' : 'hira';
+            $query->where('sumber', $data['sumberTab']);
+            $data['jumlahSumber'] = [
+                'hira' => DB::table('drm_master_baris')->where('sumber', 'hira')->count(),
+                'manual' => DB::table('drm_master_baris')->where('sumber', 'manual')->count(),
+            ];
+        }
         $baris = $query->orderBy($skema['urut'])->orderBy($skema['kunci'])->paginate(self::PER_HALAMAN)->withQueryString();
 
         $ubah = null;
@@ -77,6 +91,7 @@ class PetaRisikoMasterController extends Controller
             'baris' => $baris,
             'ubah' => $ubah,
             'tambah' => $request->boolean('tambah'),
+            'tambahManual' => $request->boolean('tambahManual'),
             'jumlah' => collect(DrmMasterSkema::semua())->map(fn ($s) => DB::table($s['tabel'])->count())->all(),
             'teksRi' => $riTampil ? DB::table('drm_master_baris')->whereIn('ri', $riTampil)->get()->keyBy('ri') : collect(),
             'pilihan' => $this->pilihan(),
@@ -159,6 +174,56 @@ class PetaRisikoMasterController extends Controller
 
         return redirect()->route('peta-risiko-pja.master.index', ['t' => $kode, 'q' => $request->input('_q')])
             ->with('pesan', 'Tersimpan ('.$skema['judul'].' · '.$kunci.'). Berlaku setelah peta-risiko:sync berikutnya.');
+    }
+
+    /**
+     * Tambah baris HIRA (M01) tab "Input Manual" (keputusan user 2 Des 2026): aktivitas perusahaan yang belum
+     * tercakup dokumen HIRA, diinput bebas tanpa ID baris/ID aktivitas/ID HIRA asli (lihat DrmMasterBarisManual
+     * untuk alokasi ri/aid otomatis). Dipisah dari simpan() generik karena aturan & field-nya beda total, bukan
+     * sekadar variasi kecil dari form M01 biasa.
+     */
+    public function simpanBarisManual(Request $request): RedirectResponse
+    {
+        abort_unless(DrmMasterDb::siap(), 404);
+        abort_unless($this->bolehUbah($request), 403, 'Anda tidak termasuk editor master mapping.');
+        abort_unless(Schema::hasColumn('drm_master_baris', 'sumber'), 404, 'Migrasi kolom "sumber" belum dijalankan.');
+
+        $adaLabel = Schema::hasColumn('drm_master_baris', 'item_sumber_observasi');
+        $nilai = $request->validate([
+            'aktivitas' => ['required', 'string', 'max:500'],
+            'sub' => ['nullable', 'string', 'max:500'],
+            'bahaya' => ['required', 'string', 'max:1000'],
+            'kb' => ['nullable', 'in:Significant,High,Medium,Low'],
+            'umum' => ['nullable', 'boolean'],
+            'aktif' => ['nullable', 'boolean'],
+            'catatan' => ['nullable', 'string', 'max:500'],
+        ] + ($adaLabel ? [
+            'item_sumber_observasi' => ['nullable', 'string', 'max:30000'],
+            'item_sumber_oak' => ['nullable', 'string', 'max:60000'],
+            'item_sumber_ketidaksesuaian' => ['nullable', 'string', 'max:60000'],
+        ] : []), [
+            'required' => ':attribute wajib diisi.',
+            'in' => 'Pilihan :attribute tidak valid.',
+            'max' => ':attribute terlalu panjang.',
+        ], [
+            'aktivitas' => 'Aktivitas', 'sub' => 'Sub aktivitas', 'bahaya' => 'Bahaya-risiko', 'kb' => 'Kategori bahaya',
+            'item_sumber_observasi' => 'Item Sumber Observasi', 'item_sumber_oak' => 'Item Sumber OAK', 'item_sumber_ketidaksesuaian' => 'Item Sumber Ketidaksesuaian',
+        ]);
+        $nilai['umum'] = $request->boolean('umum');
+        $nilai['aktif'] = $request->boolean('aktif', true);
+        foreach (['sub', 'kb', 'catatan'] as $k) {
+            $nilai[$k] = $nilai[$k] ?? '';
+        }
+        if ($adaLabel) {
+            foreach (['item_sumber_observasi', 'item_sumber_oak', 'item_sumber_ketidaksesuaian'] as $k) {
+                $nilai[$k] = $nilai[$k] ?? '';
+            }
+        }
+
+        $ri = $this->barisManual->tambah($nilai, $request->user()?->getAuthIdentifier());
+
+        return redirect()->route('peta-risiko-pja.master.index', ['t' => 'baris', 'sumber' => 'manual'])
+            ->with('pesan', 'Tersimpan (baris HIRA manual · '.$ri.'). Berlaku setelah peta-risiko:sync berikutnya.');
     }
 
     public function hapus(Request $request, string $kode, string $id): RedirectResponse

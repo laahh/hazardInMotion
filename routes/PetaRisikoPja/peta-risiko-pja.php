@@ -82,6 +82,7 @@ Route::prefix('peta-risiko-pja')
         Route::prefix('master')->name('master.')->controller(PetaRisikoMasterController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/log', 'log')->name('log');
+            Route::post('/baris/manual', 'simpanBarisManual')->middleware('throttle:60,1')->name('baris.manual');
             Route::post('/{tabel}', 'simpan')->where('tabel', '[a-z_]+')->middleware('throttle:60,1')->name('simpan');
             Route::post('/{tabel}/{id}/hapus', 'hapus')->where(['tabel' => '[a-z_]+', 'id' => '[A-Za-z0-9]+'])->middleware('throttle:60,1')->name('hapus');
         });
