@@ -102,6 +102,10 @@
           <option value="{{ $p }}" @selected(($filter['pja'] ?? '') === $p)>{{ $p }}</option>
         @endforeach
       </select>
+      <select id="sr-filter-status" aria-label="Filter status" title="Saring tabel di bawah (tanpa reload) berdasarkan status yang sedang tersimpan">
+        <option value="semua">Semua status</option>
+        <option value="tidak_relevan">Hanya Tidak Relevan</option>
+      </select>
       <button class="sr-btn sek" type="submit">Terapkan filter</button>
       @if (array_filter($filter))
         <a class="sr-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.index') }}">Reset</a>
@@ -232,7 +236,17 @@
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/datatables.net@2.1.8/js/dataTables.min.js"></script>
 <script>
-  new DataTable('#sr-tabel', { pageLength: 50, order: [], lengthMenu: [25, 50, 100, 250, 500] });
+  const tabel = new DataTable('#sr-tabel', { pageLength: 50, order: [], lengthMenu: [25, 50, 100, 250, 500] });
+
+  // Filter status (tanpa reload): saring ke baris yang punya status_aktivitas, status_harian, atau salah satu
+  // status_bahaya di dalamnya = Tidak Relevan — dicek langsung dari kelas .tidak_relevan di <tr>, bukan query baru.
+  DataTable.ext.search.push((settings, data, dataIndex, rowData, counter) => {
+    if (settings.nTable !== tabel.table().node() || document.getElementById('sr-filter-status').value !== 'tidak_relevan') return true;
+    const tr = tabel.row(dataIndex).node();
+
+    return !!(tr && tr.querySelector('.tidak_relevan'));
+  });
+  document.getElementById('sr-filter-status').addEventListener('change', () => tabel.draw());
   // #sr-cari sudah ikut form GET server-side (reload halaman) — bukan pencarian DataTables bawaan, supaya
   // konsisten dengan filter Site/Perusahaan/Risiko lain yang juga reload (data baris bisa sangat banyak).
 
