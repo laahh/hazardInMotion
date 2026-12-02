@@ -5,7 +5,7 @@
 @section('hero')
   <p class="pr-kicker"><span>Dashboard</span><span class="material-symbols-outlined tp-crumb-sep">chevron_right</span><span>Peta Risiko PJA</span><span class="material-symbols-outlined tp-crumb-sep">chevron_right</span><span class="tp-kini">Status Relevansi</span></p>
   <h1 class="pr-title">Status relevansi Aktivitas &amp; Bahaya-risiko</h1>
-  <p class="pr-sub">Site · Perusahaan · Aktivitas · Subaktivitas · Bahaya-risiko, dengan tiga status: relevansi Aktivitas, relevansi Bahaya-risiko per Aktivitas, dan status Aktivitas harian. Ubah langsung lewat dropdown di tiap baris (tersimpan seketika), atau borongan lewat Excel (Unduh → edit → Unggah → Terapkan) untuk banyak baris sekaligus.</p>
+  <p class="pr-sub">Site · Perusahaan · Aktivitas · Subaktivitas · Bahaya-risiko, dengan tiga status: relevansi Aktivitas, relevansi Bahaya-risiko per Aktivitas, dan status Aktivitas harian (kini jadwal rentang tanggal). Ubah lewat dropdown di tiap baris, atau borongan lewat Excel (Unduh → edit → Unggah → Ajukan) — perubahan TIDAK langsung tersimpan, melainkan menunggu disetujui admin.</p>
 @endsection
 
 @section('content')
@@ -32,6 +32,9 @@
   .sr-sel:disabled { opacity: .55; cursor: wait; }
   .sr-sel.sr-saved { box-shadow: 0 0 0 2px #1a7f37; transition: box-shadow .2s ease; }
   .sr-sel.sr-gagal { box-shadow: 0 0 0 2px #b42318; transition: box-shadow .2s ease; }
+  .sr-menunggu { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #fff7e6; color: #8a5300; white-space: nowrap; }
+  .sr-jadwal-link { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; color: #3952bc; text-decoration: none; white-space: nowrap; }
+  .sr-jadwal-link:hover { text-decoration: underline; }
   .sr-scroll { overflow-x: auto; }
   .sr-prompt { padding: 48px 24px; text-align: center; color: #595c5e; }
   .sr-prompt .material-symbols-outlined { font-size: 34px; color: #9ca3af; }
@@ -51,6 +54,9 @@
 @if (session('pesan'))
   <div class="sr-banner ok"><span class="material-symbols-outlined">check_circle</span><div>{{ session('pesan') }}</div></div>
 @endif
+@if (request('diajukan'))
+  <div class="sr-banner ok"><span class="material-symbols-outlined">check_circle</span><div>Pengajuan berhasil dikirim, menunggu persetujuan.</div></div>
+@endif
 @if ($errors->any())
   <div class="sr-banner err"><span class="material-symbols-outlined">error</span><div>{!! implode('<br>', array_map('e', $errors->all())) !!}</div></div>
 @endif
@@ -58,7 +64,7 @@
 @if (! $siap)
   <div class="sr-banner warn"><span class="material-symbols-outlined">database</span><div>Master database belum siap. Isi dulu tabel master (<code>php artisan peta-risiko:master-db --isi</code>) sebelum memakai halaman ini.</div></div>
 @else
-  <div class="sr-banner info"><span class="material-symbols-outlined">history</span><div>Riwayat siapa &amp; kapan mengubah status bisa dilihat di <a href="{{ route('peta-risiko-pja.master.log') }}">Riwayat Perubahan Master</a> (filter kolom Tabel: <code>drm_status_relevansi_aktivitas</code>, <code>drm_status_relevansi_bahaya</code>, atau <code>drm_status_aktivitas_harian</code>).</div></div>
+  <div class="sr-banner info"><span class="material-symbols-outlined">history</span><div>Perubahan tidak langsung tersimpan — setiap pengajuan menunggu persetujuan admin. Lihat status pengajuan (menunggu/disetujui/ditolak) di <a href="{{ route('peta-risiko-pja.master.relevansi.pengajuan.index') }}">Daftar Pengajuan</a>. Riwayat perubahan yang sudah disetujui tetap bisa dilihat di <a href="{{ route('peta-risiko-pja.master.log') }}">Riwayat Perubahan Master</a> (filter kolom Tabel: <code>drm_status_relevansi_aktivitas</code>, <code>drm_status_relevansi_bahaya</code>).</div></div>
 
   @if ($terlaluBanyak)
     <div class="sr-banner warn"><span class="material-symbols-outlined">warning</span><div>Hasil filter ini {{ number_format($jumlahBaris, 0, ',', '.') }} baris bahaya-risiko, melebihi batas unduhan Excel ({{ number_format(\App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel::MAKS_BARIS, 0, ',', '.') }}). Tabel di bawah tetap tampil terkelompok, tapi persempit filter dulu sebelum mengunduh Excel.</div></div>
@@ -133,8 +139,16 @@
                 <td>{{ $g['site'] }}</td>
                 <td>{{ $g['perusahaan'] }}</td>
                 <td>{{ $g['aktivitas'] }}</td>
-                <td>{!! $selStatus('status_aktivitas', $g['status_aktivitas'], ['ri' => $riWakil, 'site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) !!}</td>
-                <td>{!! $selStatus('status_harian', $g['status_harian'], ['ri' => $riWakil, 'site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) !!}</td>
+                <td>
+                  {!! $selStatus('status_aktivitas', $g['status_aktivitas'], ['ri' => $riWakil, 'site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) !!}
+                  <span class="sr-menunggu" style="display:none"></span>
+                </td>
+                <td>
+                  <span class="sr-sel {{ $g['status_harian'] }}" style="display:inline-block">{{ $g['status_harian'] === 'relevan' ? 'Aktif' : 'Non Aktif' }}</span>
+                  @if ($bolehUbah)
+                    <a class="sr-jadwal-link" href="{{ route('peta-risiko-pja.master.relevansi.jadwal', ['site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) }}">+ Jadwal</a>
+                  @endif
+                </td>
                 <td>
                   <details class="sr-expand">
                     <summary>{{ count($g['bahaya']) }} bahaya-risiko</summary>
@@ -142,7 +156,10 @@
                       @foreach ($g['bahaya'] as $b)
                         <div class="sr-bahaya-item">
                           <div class="sr-bahaya-teks">{{ $b['bahaya'] ?: '(tanpa teks bahaya)' }}@if ($b['sub'])<small>{{ $b['sub'] }}</small>@endif</div>
-                          {!! $selStatus('status_bahaya', $b['status_bahaya'], ['ri' => $b['ri'], 'site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) !!}
+                          <span>
+                            {!! $selStatus('status_bahaya', $b['status_bahaya'], ['ri' => $b['ri'], 'site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) !!}
+                            <span class="sr-menunggu" style="display:none"></span>
+                          </span>
                         </div>
                       @endforeach
                     </div>
@@ -175,15 +192,19 @@
   // #sr-cari sudah ikut form GET server-side (reload halaman) — bukan pencarian DataTables bawaan, supaya
   // konsisten dengan filter Site/Perusahaan/Risiko lain yang juga reload (data baris bisa sangat banyak).
 
-  // Edit langsung per baris (koreksi 1 Des 2026, keputusan user): tiap dropdown status menyimpan seketika lewat
-  // AJAX, tanpa perlu lewat alur Excel unduh/unggah/pratinjau untuk satu-dua baris saja.
+  // Ajukan perubahan per baris (Task 5/6): dropdown status mengirim AJAX, tapi TIDAK langsung tersimpan —
+  // server cuma membuat pengajuan PENDING menunggu persetujuan admin. Dropdown dikembalikan ke nilai semula
+  // dan sebuah badge "Menunggu persetujuan" ditampilkan di sampingnya.
   const URL_UBAH = @json(route('peta-risiko-pja.master.relevansi.ubah'));
   const CSRF = @json(csrf_token());
+  @php $pesanMenunggu = trim('Menunggu persetujuan '.implode(', ', (array) config('peta_risiko_drm.master.approver', []))); @endphp
+  const PESAN_MENUNGGU = @json($pesanMenunggu);
   document.getElementById('sr-tabel').addEventListener('change', (e) => {
     const sel = e.target;
     if (!sel.classList.contains('sr-sel')) return;
     const nilaiLama = sel.dataset.nilai || (sel.classList.contains('tidak_relevan') ? 'tidak_relevan' : 'relevan');
     const nilaiBaru = sel.value;
+    const badge = sel.nextElementSibling;
     sel.disabled = true;
     sel.classList.remove('sr-saved', 'sr-gagal');
     fetch(URL_UBAH, {
@@ -196,16 +217,17 @@
     })
       .then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(j))))
       .then(() => {
-        sel.dataset.nilai = nilaiBaru;
-        sel.classList.remove('relevan', 'tidak_relevan');
-        sel.classList.add(nilaiBaru, 'sr-saved');
-        setTimeout(() => sel.classList.remove('sr-saved'), 1200);
+        sel.value = nilaiLama; // belum ada yang berubah di tabel efektif — kembalikan tampilan dropdown
+        if (badge && badge.classList.contains('sr-menunggu')) {
+          badge.textContent = PESAN_MENUNGGU;
+          badge.style.display = 'inline-block';
+        }
       })
       .catch((j) => {
-        sel.value = nilaiLama; // kembalikan ke nilai semula, gagal disimpan
+        sel.value = nilaiLama; // kembalikan ke nilai semula, gagal diajukan
         sel.classList.add('sr-gagal');
         setTimeout(() => sel.classList.remove('sr-gagal'), 1500);
-        alert((j && j.message) || 'Gagal menyimpan, coba lagi.');
+        alert((j && (j.message || j.pesan)) || 'Gagal mengajukan, coba lagi.');
       })
       .finally(() => { sel.disabled = false; });
   });

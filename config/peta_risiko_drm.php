@@ -378,6 +378,7 @@ return [
         | Semua perubahan tetap dicatat di drm_master_log.
         */
         'editor' => array_values(array_filter(array_map('trim', explode(',', (string) env('PETA_RISIKO_MASTER_EDITOR', ''))))),
+        'approver' => array_values(array_filter(array_map('trim', explode(',', (string) env('PETA_RISIKO_MASTER_APPROVER', 'admin@gmail.com'))))),
     ],
 
     /*

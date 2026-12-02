@@ -8,47 +8,50 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use RuntimeException;
 
 /**
- * Berkas Excel halaman /peta-risiko-pja/master/relevansi, SATU sheet: satu baris = satu kombinasi Site ·
- * Perusahaan · Aktivitas · Subaktivitas · Bahaya-risiko (ID baris HIRA + Site + Perusahaan), dengan tiga kolom
- * status yang bisa diedit (dropdown Relevan / Tidak Relevan untuk dua kolom relevansi, Aktif / Non Aktif untuk
- * "Status aktivitas (daily)" — lihat STATUS/STATUS_BALIK). Kode internal sama ('relevan'/'tidak_relevan') untuk
- * semua field, cuma label Excel-nya beda. Kolom dikenali dari JUDULNYA (bukan posisi), sama pola dengan
- * DrmMasterBarisExcel. Versi = sidik tiga nilai status saat diunduh (deteksi konflik).
+ * Berkas Excel halaman /peta-risiko-pja/master/relevansi, DUA sheet:
+ * - "Status Relevansi": satu baris = satu kombinasi Site · Perusahaan · Aktivitas · Subaktivitas · Bahaya-risiko
+ *   (ID baris HIRA + Site + Perusahaan), dengan dua kolom status yang bisa diedit (dropdown Relevan / Tidak
+ *   Relevan — lihat STATUS/STATUS_BALIK). Kode internal sama ('relevan'/'tidak_relevan') untuk semua field, cuma
+ *   label Excel-nya beda. Kolom dikenali dari JUDULNYA (bukan posisi), sama pola dengan DrmMasterBarisExcel.
+ *   Versi = sidik dua nilai status saat diunduh (deteksi konflik).
+ * - "Jadwal Aktivitas" (SHEET_JADWAL): baris jadwal rentang tanggal baru (site, perusahaan, aktivitas, tanggal
+ *   mulai, tanggal selesai opsional, status Aktif/Non Aktif), dibaca lewat bacaJadwal() dan divalidasi di sana.
+ *   Sheet ini menggantikan semantik "Status aktivitas (daily)" lama yang satu-hari-per-unggahan (dihapus dari
+ *   sheet pertama).
  *
- * "Status relevansi Aktivitas" dan "Status aktivitas (daily)" berlaku per (site, perusahaan, aktivitas), jadi
- * nilainya berulang di semua baris Aktivitas yang sama — cukup ubah di salah satu baris; kalau baris-baris itu
- * diisi beda nilai, yang dipakai adalah baris TERAKHIR di berkas (lihat DrmStatusRelevansiUnggah::pratinjau()).
- * "Status aktivitas (daily)" dicatat untuk TANGGAL SAAT BERKAS INI DIUNGGAH, bukan tanggal saat diunduh.
+ * "Status relevansi Aktivitas" berlaku per (site, perusahaan, aktivitas), jadi nilainya berulang di semua baris
+ * Aktivitas yang sama — cukup ubah di salah satu baris; kalau baris-baris itu diisi beda nilai, yang dipakai
+ * adalah baris TERAKHIR di berkas (lihat DrmStatusRelevansiUnggah::pratinjau()).
  */
 final class DrmStatusRelevansiExcel
 {
     public const SHEET = 'Status Relevansi';
 
+    public const SHEET_JADWAL = 'Jadwal Aktivitas';
+
     public const MAKS_BARIS = 20000;
 
-    /**
-     * field => [label Excel => kode status]. Kode internal sama untuk semua field ('relevan' / 'tidak_relevan'),
-     * tapi label yang ditampilkan beda untuk "Status aktivitas (daily)" (Aktif / Non Aktif, keputusan user 1 Des
-     * 2026) dibanding dua kolom relevansi lain (Relevan / Tidak Relevan).
-     */
+    public const MAKS_BARIS_JADWAL = 200;
+
+    /** field => [label Excel => kode status]. Kode internal sama untuk kedua field ('relevan' / 'tidak_relevan'). */
     public const STATUS = [
         'status_aktivitas' => ['Relevan' => 'relevan', 'Tidak Relevan' => 'tidak_relevan'],
         'status_bahaya' => ['Relevan' => 'relevan', 'Tidak Relevan' => 'tidak_relevan'],
-        'status_harian' => ['Aktif' => 'relevan', 'Non Aktif' => 'tidak_relevan'],
     ];
 
     /** field => [kode status => label Excel]. */
     public const STATUS_BALIK = [
         'status_aktivitas' => ['relevan' => 'Relevan', 'tidak_relevan' => 'Tidak Relevan'],
         'status_bahaya' => ['relevan' => 'Relevan', 'tidak_relevan' => 'Tidak Relevan'],
-        'status_harian' => ['relevan' => 'Aktif', 'tidak_relevan' => 'Non Aktif'],
     ];
 
     /** kunci => [judul kolom, lebar, bisa diedit]. */
@@ -61,20 +64,27 @@ final class DrmStatusRelevansiExcel
         'bahaya' => ['Bahaya - risiko', 36, false],
         'status_aktivitas' => ['Status relevansi Aktivitas', 26, true],
         'status_bahaya' => ['Status relevansi Bahaya Resiko per Aktivitas', 32, true],
-        'status_harian' => ['Status aktivitas (daily)', 22, true],
         'versi' => ['Versi (jangan diubah)', 14, false],
+    ];
+
+    /** kunci => [judul kolom, lebar, bisa diedit] untuk sheet "Jadwal Aktivitas" (semua kolom bisa diedit). */
+    public const KOLOM_JADWAL = [
+        'site' => ['Site', 16, true],
+        'perusahaan' => ['Perusahaan', 26, true],
+        'aktivitas' => ['Aktivitas', 30, true],
+        'tanggal_mulai' => ['Tanggal Mulai (YYYY-MM-DD)', 20, true],
+        'tanggal_selesai' => ['Tanggal Selesai (kosongkan jika masih berlaku)', 30, true],
+        'status' => ['Status (Aktif/Non Aktif)', 20, true],
     ];
 
     private const PESAN = [
         'status_aktivitas' => 'Pilih Relevan atau Tidak Relevan. Berlaku untuk SEMUA baris Site+Perusahaan+Aktivitas yang sama; cukup ubah di salah satu baris.',
         'status_bahaya' => 'Pilih Relevan atau Tidak Relevan, khusus kombinasi Site+Perusahaan+Bahaya-risiko baris ini.',
-        'status_harian' => 'Pilih Aktif atau Non Aktif. Dicatat untuk TANGGAL SAAT BERKAS INI DIUNGGAH (bukan tanggal saat diunduh).',
     ];
 
     private const PESAN_GALAT = [
         'status_aktivitas' => 'Pilih Relevan atau Tidak Relevan.',
         'status_bahaya' => 'Pilih Relevan atau Tidak Relevan.',
-        'status_harian' => 'Pilih Aktif atau Non Aktif.',
     ];
 
     /**
@@ -86,15 +96,7 @@ final class DrmStatusRelevansiExcel
         $x = new Spreadsheet();
         $s = $x->getActiveSheet()->setTitle(self::SHEET);
         $kunci = array_keys(self::KOLOM);
-        $i = 0;
-        foreach (self::KOLOM as [$judul, $lebar, $edit]) {
-            $kol = Coordinate::stringFromColumnIndex(++$i);
-            $s->setCellValue($kol.'1', $judul);
-            $s->getColumnDimension($kol)->setWidth($lebar);
-            $s->getStyle($kol.'1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($edit ? 'DCE6FF' : 'E5E7EB');
-        }
-        $s->getStyle('A1:'.$this->kol('versi').'1')->getFont()->setBold(true);
-        $s->freezePane('A2');
+        $this->tulisJudul($s, self::KOLOM);
 
         $n = 2;
         foreach ($baris as $b) {
@@ -113,10 +115,41 @@ final class DrmStatusRelevansiExcel
         $s->setAutoFilter('A1:'.$this->kol('versi').$akhir);
         $this->dropdown($s, $akhir);
 
+        $jadwal = $x->createSheet()->setTitle(self::SHEET_JADWAL);
+        $this->tulisJudul($jadwal, self::KOLOM_JADWAL);
+        $akhirJadwal = 1 + self::MAKS_BARIS_JADWAL;
+        $kolStatus = Coordinate::stringFromColumnIndex(array_search('status', array_keys(self::KOLOM_JADWAL), true) + 1);
+        $jadwal->setDataValidation($kolStatus.'2:'.$kolStatus.$akhirJadwal, (new DataValidation())->setType(DataValidation::TYPE_LIST)
+            ->setErrorStyle(DataValidation::STYLE_STOP)->setAllowBlank(true)->setShowDropDown(true)
+            ->setShowErrorMessage(true)->setErrorTitle('Pilihan tidak dikenal')->setError('Pilih Aktif atau Non Aktif.')
+            ->setShowInputMessage(true)->setPromptTitle('Status (Aktif/Non Aktif)')
+            ->setPrompt('Pilih Aktif atau Non Aktif.')->setFormula1('"Aktif,Non Aktif"'));
+        // Kolom tanggal diformat TEXT supaya tanggal yang diketik tidak diubah Excel jadi nilai tanggal (serial).
+        // Berkas lama/yang formatnya diubah tetap aman: bacaJadwal() juga mengonversi serial tanggal Excel.
+        foreach (['tanggal_mulai', 'tanggal_selesai'] as $k) {
+            $kolTanggal = Coordinate::stringFromColumnIndex(array_search($k, array_keys(self::KOLOM_JADWAL), true) + 1);
+            $jadwal->getStyle($kolTanggal.'2:'.$kolTanggal.$akhirJadwal)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
+        }
+
         $path = tempnam(sys_get_temp_dir(), 'dsrx').'.xlsx';
         (new Xlsx($x))->save($path);
 
         return $path;
+    }
+
+    /** Tulis baris judul (bold, warna isi sesuai bisa-diedit, lebar kolom, freeze pane) dari peta berbentuk KOLOM. */
+    private function tulisJudul(Worksheet $s, array $peta): void
+    {
+        $i = 0;
+        foreach ($peta as [$judul, $lebar, $edit]) {
+            $kol = Coordinate::stringFromColumnIndex(++$i);
+            $s->setCellValue($kol.'1', $judul);
+            $s->getColumnDimension($kol)->setWidth($lebar);
+            $s->getStyle($kol.'1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($edit ? 'DCE6FF' : 'E5E7EB');
+        }
+        $akhir = Coordinate::stringFromColumnIndex($i);
+        $s->getStyle('A1:'.$akhir.'1')->getFont()->setBold(true);
+        $s->freezePane('A2');
     }
 
     /**
@@ -130,19 +163,7 @@ final class DrmStatusRelevansiExcel
         $x = IOFactory::createReader('Xlsx')->setReadDataOnly(true)->load($path);
         $s = $x->getSheetByName(self::SHEET) ?? throw new RuntimeException('Sheet "'.self::SHEET.'" tidak ditemukan. Gunakan berkas hasil Unduh Excel.');
         $data = $s->toArray(null, false, false, false);
-        $judul = array_map(fn ($v) => mb_strtolower(trim((string) $v)), $data[0] ?? []);
-        $p = [];
-        foreach (self::KOLOM as $k => [$teks]) {
-            $idx = array_search(mb_strtolower($teks), $judul, true);
-            if ($idx !== false) {
-                $p[$k] = $idx;
-            }
-        }
-        foreach (['ri', 'site', 'perusahaan'] as $k) {
-            if (! isset($p[$k])) {
-                throw new RuntimeException('Kolom "'.self::KOLOM[$k][0].'" tidak ditemukan di baris judul. Gunakan berkas hasil Unduh Excel.');
-            }
-        }
+        $p = $this->petakanJudul($data[0] ?? [], self::KOLOM, ['ri', 'site', 'perusahaan']);
         $sel = fn (array $row, string $k) => isset($p[$k]) ? trim(preg_replace('/\s+/u', ' ', (string) ($row[$p[$k]] ?? ''))) : '';
 
         $rows = [];
@@ -162,7 +183,7 @@ final class DrmStatusRelevansiExcel
                 'perusahaan' => $sel($row, 'perusahaan'),
                 'versi' => $sel($row, 'versi'),
             ];
-            foreach (['status_aktivitas', 'status_bahaya', 'status_harian'] as $k) {
+            foreach (['status_aktivitas', 'status_bahaya'] as $k) {
                 $teks = $sel($row, $k);
                 $r[$k.'_raw'] = $teks;
                 $r[$k] = self::STATUS[$k][$teks] ?? ($teks === '' ? 'relevan' : '__invalid__');
@@ -173,10 +194,110 @@ final class DrmStatusRelevansiExcel
         return $rows;
     }
 
-    /** Sidik tiga nilai status (dipakai deteksi konflik: baris sudah diubah orang lain sejak diunduh). */
+    /**
+     * Baca sheet "Jadwal Aktivitas": satu entri per baris Excel berisi (site, perusahaan, aktivitas, tanggal mulai,
+     * tanggal selesai, status), divalidasi di sini (galat null kalau baris layak dipakai).
+     *
+     * @return list<array{baris:int, site:string, perusahaan:string, aktivitas:string, tanggal_mulai:string, tanggal_selesai:string, status:string, galat:?string}>
+     */
+    public function bacaJadwal(string $path): array
+    {
+        $x = IOFactory::createReader('Xlsx')->setReadDataOnly(true)->load($path);
+        $s = $x->getSheetByName(self::SHEET_JADWAL) ?? throw new RuntimeException('Sheet "'.self::SHEET_JADWAL.'" tidak ditemukan. Gunakan berkas hasil Unduh Excel.');
+        $data = $s->toArray(null, false, false, false);
+        $p = $this->petakanJudul($data[0] ?? [], self::KOLOM_JADWAL, array_keys(self::KOLOM_JADWAL));
+        $sel = fn (array $row, string $k) => trim(preg_replace('/\s+/u', ' ', (string) ($row[$p[$k]] ?? '')));
+        // Kolom tanggal: sel yang diformat tanggal oleh Excel terbaca sebagai serial angka (toArray formatData=false),
+        // jadi serial dikonversi ke Y-m-d dulu; selain itu diperlakukan sebagai teks biasa seperti kolom lain.
+        $selTanggal = function (array $row, string $k) use ($p, $sel): string {
+            $raw = $row[$p[$k]] ?? '';
+            // 2958465 = serial Excel untuk 9999-12-31 (tanggal maksimum yang sah) — angka biasa yang lebih besar
+            // dari itu (mis. "20261205" hasil ketik tanpa pemisah) tidak dianggap tanggal, jatuh ke teks biasa.
+            if (is_numeric($raw) && (float) $raw > 0 && (float) $raw <= 2958465) {
+                try {
+                    return Date::excelToDateTimeObject((float) $raw)->format('Y-m-d');
+                } catch (\Throwable) {
+                    // bukan serial yang sah — jatuh ke pembacaan teks biasa di bawah
+                }
+            }
+
+            return $sel($row, $k);
+        };
+        $tanggalValid = fn (string $v) => \DateTime::createFromFormat('Y-m-d', $v) !== false && \DateTime::createFromFormat('Y-m-d', $v)->format('Y-m-d') === $v;
+
+        $rows = [];
+        foreach (array_slice($data, 1, null, true) as $n => $row) {
+            if (trim(implode('', array_map('strval', $row))) === '') {
+                continue;
+            }
+            $site = $sel($row, 'site');
+            $perusahaan = $sel($row, 'perusahaan');
+            $aktivitas = $sel($row, 'aktivitas');
+            $mulai = $selTanggal($row, 'tanggal_mulai');
+            $selesai = $selTanggal($row, 'tanggal_selesai');
+            $statusTeks = $sel($row, 'status');
+            $status = match ($statusTeks) {
+                'Aktif' => 'relevan',
+                'Non Aktif' => 'tidak_relevan',
+                default => $statusTeks,
+            };
+
+            $galat = match (true) {
+                $site === '' || $perusahaan === '' || $aktivitas === '' || $mulai === '' => 'Site, Perusahaan, Aktivitas, dan Tanggal Mulai wajib diisi.',
+                ! $tanggalValid($mulai) => 'Format Tanggal Mulai harus YYYY-MM-DD.',
+                $selesai !== '' && ! $tanggalValid($selesai) => 'Format Tanggal Selesai harus YYYY-MM-DD.',
+                $selesai !== '' && $selesai < $mulai => 'Tanggal Selesai tidak boleh sebelum Tanggal Mulai.',
+                ! in_array($statusTeks, ['Aktif', 'Non Aktif'], true) => 'Status wajib dipilih (Aktif atau Non Aktif).',
+                default => null,
+            };
+
+            $rows[] = [
+                'baris' => $n + 1,
+                'site' => $site,
+                'perusahaan' => $perusahaan,
+                'aktivitas' => $aktivitas,
+                'tanggal_mulai' => $mulai,
+                'tanggal_selesai' => $selesai,
+                'status' => $status,
+                'galat' => $galat,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Petakan kunci kolom → indeks kolom dengan mencocokkan JUDUL (huruf kecil, dipangkas) baris pertama dengan peta
+     * berbentuk KOLOM. Kolom di $wajib yang tidak ditemukan → RuntimeException.
+     *
+     * @param  array<int, mixed>  $barisJudul
+     * @param  array<string, array{0: string, 1: int, 2: bool}>  $kolom
+     * @param  list<string>  $wajib
+     * @return array<string, int>
+     */
+    private function petakanJudul(array $barisJudul, array $kolom, array $wajib): array
+    {
+        $judul = array_map(fn ($v) => mb_strtolower(trim((string) $v)), $barisJudul);
+        $p = [];
+        foreach ($kolom as $k => [$teks]) {
+            $idx = array_search(mb_strtolower($teks), $judul, true);
+            if ($idx !== false) {
+                $p[$k] = $idx;
+            }
+        }
+        foreach ($wajib as $k) {
+            if (! isset($p[$k])) {
+                throw new RuntimeException('Kolom "'.$kolom[$k][0].'" tidak ditemukan di baris judul. Gunakan berkas hasil Unduh Excel.');
+            }
+        }
+
+        return $p;
+    }
+
+    /** Sidik dua nilai status (dipakai deteksi konflik: baris sudah diubah orang lain sejak diunduh). */
     public static function versi(array $r): string
     {
-        return substr(md5(($r['status_aktivitas'] ?? '').'|'.($r['status_bahaya'] ?? '').'|'.($r['status_harian'] ?? '')), 0, 12);
+        return substr(md5(($r['status_aktivitas'] ?? '').'|'.($r['status_bahaya'] ?? '')), 0, 12);
     }
 
     /** Huruf kolom untuk kunci KOLOM. */
@@ -185,10 +306,10 @@ final class DrmStatusRelevansiExcel
         return Coordinate::stringFromColumnIndex(array_search($kunci, array_keys(self::KOLOM), true) + 1);
     }
 
-    /** Dropdown (Relevan/Tidak Relevan, atau Aktif/Non Aktif untuk harian) + petunjuk sel untuk ketiga kolom status. */
+    /** Dropdown (Relevan/Tidak Relevan) + petunjuk sel untuk kedua kolom status. */
     private function dropdown(Worksheet $s, int $batas): void
     {
-        foreach (['status_aktivitas', 'status_bahaya', 'status_harian'] as $k) {
+        foreach (['status_aktivitas', 'status_bahaya'] as $k) {
             $kol = $this->kol($k);
             $s->setDataValidation($kol.'2:'.$kol.$batas, (new DataValidation())->setType(DataValidation::TYPE_LIST)
                 ->setErrorStyle(DataValidation::STYLE_STOP)->setAllowBlank(true)->setShowDropDown(true)

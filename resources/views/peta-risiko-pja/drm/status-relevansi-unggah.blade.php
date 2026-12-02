@@ -9,7 +9,7 @@
 @section('hero')
   <p class="pr-kicker"><span>Peta Risiko PJA</span><span class="material-symbols-outlined tp-crumb-sep">chevron_right</span><span>Status Relevansi</span><span class="material-symbols-outlined tp-crumb-sep">chevron_right</span><span class="tp-kini">Pratinjau unggah</span></p>
   <h1 class="pr-title">Pratinjau perubahan</h1>
-  <p class="pr-sub">Berkas <b>{{ $berkas }}</b>. Belum ada yang disimpan: periksa perubahan di bawah, lalu tekan <b>Terapkan</b>. "Status aktivitas (daily)" akan dicatat untuk <b>hari ini</b> ({{ now()->translatedFormat('d M Y') }}), bukan hari saat berkas diunduh. Pratinjau berlaku 30 menit.</p>
+  <p class="pr-sub">Berkas <b>{{ $berkas }}</b>. Belum ada yang disimpan: periksa perubahan di bawah, lalu tekan <b>Ajukan untuk Disetujui</b>. Perubahan ini TIDAK langsung berlaku — semuanya dikumpulkan jadi satu pengajuan yang menunggu disetujui admin. Pratinjau berlaku 30 menit.</p>
 @endsection
 
 @section('content')
@@ -32,7 +32,12 @@
   .mu-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 999px; border: 0; background: #3952bc; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; }
   .mu-btn.sek { background: #fff; color: #2c2f31; border: 1px solid rgba(171, 173, 175, .45); }
   .mu-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .mu-banner-err { display: flex; gap: 12px; align-items: flex-start; padding: 14px 18px; border-radius: 14px; margin-bottom: 16px; font-size: 13.5px; line-height: 1.5; background: #fdecef; color: #b42318; border: 1px solid rgba(180, 35, 24, .25); }
 </style>
+
+@if ($errors->any())
+  <div class="mu-banner-err"><span class="material-symbols-outlined">error</span><div>{!! implode('<br>', array_map('e', $errors->all())) !!}</div></div>
+@endif
 
 <div class="mu-ringkas">
   <div style="--c:#3952bc"><small>Baris di berkas</small><b>{{ number_format($p['total'], 0, ',', '.') }}</b></div>
@@ -70,12 +75,35 @@
   </div>
   <div class="mu-aksi">
     @if ($bolehUbah)
-      <form method="post" action="{{ route('peta-risiko-pja.master.relevansi.terapkan', $token) }}" onsubmit="return confirm('Terapkan {{ count($p['ubah']) }} perubahan ke master?')">
+      <form method="post" action="{{ route('peta-risiko-pja.master.relevansi.ajukan', $token) }}" onsubmit="return confirm('Ajukan {{ count($p['ubah']) + count($p['jadwal']) }} perubahan untuk disetujui admin? Perubahan belum akan berlaku sampai disetujui.')">
         @csrf
-        <button class="mu-btn" type="submit" @disabled(! $p['ubah'])><span class="material-symbols-outlined" style="font-size:18px">check</span> Terapkan {{ count($p['ubah']) }} perubahan</button>
+        <button class="mu-btn" type="submit" @disabled(! $p['ubah'] && ! $p['jadwal'])><span class="material-symbols-outlined" style="font-size:18px">send</span> Ajukan {{ count($p['ubah']) + count($p['jadwal']) }} perubahan untuk Disetujui</button>
       </form>
     @endif
     <a class="mu-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.index') }}">Batal</a>
+  </div>
+</div>
+
+<div class="pr-card" style="margin-top:16px">
+  <div class="pr-card-head"><div><b>Jadwal Aktivitas baru</b><small>Rentang tanggal baru untuk status Aktivitas harian, dari sheet "Jadwal Aktivitas" di berkas.</small></div></div>
+  <div class="dr-scroll">
+    <table class="mu-tbl">
+      <thead><tr><th>Site</th><th>Perusahaan</th><th>Aktivitas</th><th>Mulai</th><th>Selesai</th><th>Status</th></tr></thead>
+      <tbody>
+        @forelse ($p['jadwal'] as $j)
+          <tr>
+            <td>{{ $j['site'] }}</td>
+            <td>{{ $j['perusahaan'] }}</td>
+            <td>{{ $j['aktivitas'] }}</td>
+            <td>{{ $j['tanggal_mulai'] }}</td>
+            <td>{{ $j['tanggal_selesai'] ?: '–' }}</td>
+            <td><span class="mu-ke">{{ $j['status'] === 'relevan' ? 'Aktif' : 'Non Aktif' }}</span></td>
+          </tr>
+        @empty
+          <tr><td colspan="6" class="pr-empty">Tidak ada jadwal baru di berkas ini.</td></tr>
+        @endforelse
+      </tbody>
+    </table>
   </div>
 </div>
 

@@ -5,20 +5,25 @@ declare(strict_types=1);
 namespace App\Services\PetaRisiko\Drm\Master;
 
 use App\Services\PetaRisiko\Drm\DrmMaster;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Logika halaman /peta-risiko-pja/master/relevansi: satu baris tampilan = satu kombinasi (ri, site, perusahaan)
- * dari DrmMasterGrup::eksporBarisLazy(), digabung dengan tiga status tersimpan (drm_status_relevansi_aktivitas,
- * drm_status_relevansi_bahaya, drm_status_aktivitas_harian — lihat migration pembuatnya untuk granularitas
- * masing-masing). Alur unduh → edit → unggah → pratinjau → terapkan sama pola dengan DrmMasterBarisUnggah,
- * termasuk deteksi konflik via DrmStatusRelevansiExcel::versi().
+ * dari DrmMasterGrup::eksporBarisLazy(), digabung dengan tiga status tersimpan: drm_status_relevansi_aktivitas,
+ * drm_status_relevansi_bahaya (dibaca langsung di sini), dan status harian yang sekarang berasal dari
+ * drm_status_relevansi_jadwal lewat DrmStatusRelevansiPersetujuanService::statusJadwalMassal() (satu query untuk
+ * semua baris, aturan resolusi sama dengan statusJadwalPadaTanggal()) — bukan lagi
+ * drm_status_aktivitas_harian (lihat docs/superpowers/plans/2026-12-02-status-relevansi-pengajuan.md). Kelas ini
+ * hanya MEMBACA status efektif (ekspor/pratinjau); menerapkan perubahan (unggah/edit) kini SELALU lewat alur
+ * ajukan → setujui di DrmStatusRelevansiPersetujuanService, bukan lewat metode di kelas ini.
  */
 final class DrmStatusRelevansiUnggah
 {
-    public function __construct(private readonly DrmMasterGrup $grup, private readonly DrmMasterDb $db)
-    {
+    public function __construct(
+        private readonly DrmMasterGrup $grup,
+        private readonly DrmMasterDb $db,
+        private readonly DrmStatusRelevansiPersetujuanService $persetujuan,
+    ) {
     }
 
     /** Kunci pencocokan (site, perusahaan, aktivitas) — sama pola dengan DrmMaster::crcLokasi(). */
@@ -53,7 +58,7 @@ final class DrmStatusRelevansiUnggah
             $bahayaStatus[$b->ri.'|'.$b->site.'|'.$b->perusahaan] = (string) $b->status;
         }
         $hariIni = now()->toDateString();
-        $harianStatus = DB::table('drm_status_aktivitas_harian')->where('tanggal', $hariIni)->pluck('status', 'kunci');
+        $jadwalMassal = $this->persetujuan->statusJadwalMassal($hariIni);
 
         $rows = [];
         $dilihat = [];
@@ -80,7 +85,7 @@ final class DrmStatusRelevansiUnggah
                 'aktivitas' => $b['aktivitas'], 'sub' => $b['sub'], 'bahaya' => $b['bahaya'],
                 'status_aktivitas' => (string) ($aktStatus[$ka] ?? 'relevan'),
                 'status_bahaya' => (string) ($bahayaStatus[$kunciRow] ?? 'relevan'),
-                'status_harian' => (string) ($harianStatus[$ka] ?? 'relevan'),
+                'status_harian' => $jadwalMassal[$ka] ?? 'relevan',
             ];
         }
         usort($rows, fn ($x, $y) => strcmp($x['site'], $y['site']) ?: strcmp($x['perusahaan'], $y['perusahaan'])
@@ -94,7 +99,7 @@ final class DrmStatusRelevansiUnggah
      * = (site, perusahaan, aktivitas), dengan status_aktivitas & status_harian SEKALI per kelompok — bukan
      * diulang di tiap baris bahaya-risiko, yang sebelumnya bikin tabel membengkak untuk aktivitas dengan banyak
      * bahaya-risiko (status_aktivitas/status_harian memang berlaku per aktivitas, bukan per bahaya, jadi
-     * mengulangnya di tiap baris cuma duplikasi tampilan). Excel & pratinjau/terapkan tetap pakai ekspor() flat —
+     * mengulangnya di tiap baris cuma duplikasi tampilan). Excel & pratinjau tetap pakai ekspor() flat —
      * ini murni untuk HTML di index().
      *
      * @param  list<array<string, mixed>>  $rows  hasil ekspor()
@@ -119,21 +124,23 @@ final class DrmStatusRelevansiUnggah
     private const LABEL = [
         'status_aktivitas' => 'Status relevansi Aktivitas',
         'status_bahaya' => 'Status relevansi Bahaya Resiko per Aktivitas',
-        'status_harian' => 'Status aktivitas (daily)',
     ];
 
     /**
      * @param  list<array<string, mixed>>  $berkasRows  hasil DrmStatusRelevansiExcel::baca()
-     * @return array{ubah: list<array<string, mixed>>, galat: list<array<string, mixed>>, konflik: list<array<string, mixed>>, tetap: int, total: int}
+     * @param  list<array<string, mixed>>  $jadwalRows  hasil DrmStatusRelevansiExcel::bacaJadwal()
+     * @return array{ubah: list<array<string, mixed>>, galat: list<array<string, mixed>>, konflik: list<array<string, mixed>>, tetap: int, total: int, jadwal: list<array<string, mixed>>}
      */
-    public function pratinjau(array $berkasRows): array
+    public function pratinjau(array $berkasRows, array $jadwalRows = []): array
     {
         $current = [];
+        $aktivitasValid = [];
         foreach ($this->ekspor() as $c) {
             $current[$c['ri'].'|'.$c['site'].'|'.$c['perusahaan']] = $c;
+            $aktivitasValid[$this->kunciAktivitas($c['site'], $c['perusahaan'], $c['aktivitas'])] = true;
         }
 
-        $hasil = ['ubah' => [], 'galat' => [], 'konflik' => [], 'tetap' => 0, 'total' => count($berkasRows)];
+        $hasil = ['ubah' => [], 'galat' => [], 'konflik' => [], 'tetap' => 0, 'total' => count($berkasRows), 'jadwal' => []];
         $sudah = [];
         foreach ($berkasRows as $r) {
             $label = ['baris' => $r['baris'], 'ri' => $r['ri'], 'site' => $r['site'], 'perusahaan' => $r['perusahaan']];
@@ -158,7 +165,7 @@ final class DrmStatusRelevansiUnggah
             $lama = $current[$kunciRow];
 
             $tidakDikenal = [];
-            foreach (['status_aktivitas', 'status_bahaya', 'status_harian'] as $k) {
+            foreach (['status_aktivitas', 'status_bahaya'] as $k) {
                 if ($r[$k] === '__invalid__') {
                     $tidakDikenal[] = self::LABEL[$k].' ("'.$r[$k.'_raw'].'")';
                 }
@@ -190,105 +197,51 @@ final class DrmStatusRelevansiUnggah
                 'ubah' => $ubah, 'versiDb' => DrmStatusRelevansiExcel::versi($lama)];
         }
 
+        $saringJadwal = $this->pratinjauJadwal($jadwalRows, $aktivitasValid);
+        $hasil['jadwal'] = $saringJadwal['jadwal'];
+        $hasil['galat'] = [...$hasil['galat'], ...$saringJadwal['galat']];
+
         return $hasil;
     }
 
     /**
-     * Terapkan hasil pratinjau dalam satu transaksi. Baris yang berubah di database sejak pratinjau (versi beda)
-     * dilewati. Tiap kolom yang berubah dicatat terpisah ke drm_master_log (tabelnya beda per kolom).
+     * Saring baris mentah sheet "Jadwal Aktivitas": galat dari bacaJadwal(), kombinasi Site/Perusahaan/Aktivitas
+     * yang tidak ada di data master (salah ketik → setelah disetujui tak berefek di mana pun), dan kombinasi yang
+     * muncul lebih dari sekali di berkas yang sama (dicocokkan via DrmMaster::norm(), sama seperti deteksi bentrok
+     * pengajuan). Beberapa rentang untuk satu aktivitas tetap boleh — lewat pengajuan TERPISAH, bukan satu berkas.
      *
-     * @return array{diubah: int, dilewati: list<string>}
+     * @param  list<array<string, mixed>>  $jadwalRows
+     * @param  array<int, true>  $aktivitasValid  kunciAktivitas() => true untuk semua aktivitas di ekspor()
+     * @return array{jadwal: list<array<string, mixed>>, galat: list<array<string, mixed>>}
      */
-    public function terapkan(array $pratinjau, string $namaBerkas): array
+    private function pratinjauJadwal(array $jadwalRows, array $aktivitasValid): array
     {
-        if ($pratinjau['ubah'] === []) {
-            return ['diubah' => 0, 'dilewati' => []];
-        }
-        $user = Auth::id();
-        $hariIni = now()->toDateString();
-
-        return DB::transaction(function () use ($pratinjau, $namaBerkas, $user, $hariIni) {
-            $current = [];
-            foreach ($this->ekspor() as $c) {
-                $current[$c['ri'].'|'.$c['site'].'|'.$c['perusahaan']] = $c;
+        $jadwal = [];
+        $galat = [];
+        $jadwalTerlihat = [];
+        foreach ($jadwalRows as $row) {
+            $pesan = $row['galat'];
+            if ($pesan === null && ! isset($aktivitasValid[$this->kunciAktivitas($row['site'], $row['perusahaan'], $row['aktivitas'])])) {
+                $pesan = 'Kombinasi Site/Perusahaan/Aktivitas tidak ditemukan di data master (periksa penulisannya, atau ambil dari baris yang ada di Unduh Excel).';
             }
-            $diubah = 0;
-            $dilewati = [];
-            foreach ($pratinjau['ubah'] as $u) {
-                $kunciRow = $u['ri'].'|'.$u['site'].'|'.$u['perusahaan'];
-                $lama = $current[$kunciRow] ?? null;
-                if ($lama === null || DrmStatusRelevansiExcel::versi($lama) !== $u['versiDb']) {
-                    $dilewati[] = $u['ri'].'/'.$u['site'].'/'.$u['perusahaan'];
-
-                    continue;
-                }
-                foreach ($u['ubah'] as $k => $perubahan) {
-                    $this->simpanSatu($k, $u, $perubahan, $user, $hariIni, $namaBerkas);
-                }
-                $diubah++;
+            $kunciDup = DrmMaster::norm($row['site']).'|'.DrmMaster::norm($row['perusahaan']).'|'.DrmMaster::norm($row['aktivitas']);
+            if ($pesan === null && isset($jadwalTerlihat[$kunciDup])) {
+                $pesan = 'Site/Perusahaan/Aktivitas ini muncul lebih dari sekali di sheet Jadwal Aktivitas pada berkas ini.';
             }
+            if ($pesan !== null) {
+                $galat[] = ['baris' => $row['baris'], 'ri' => 0, 'site' => $row['site'], 'perusahaan' => $row['perusahaan'], 'pesan' => $pesan];
 
-            return ['diubah' => $diubah, 'dilewati' => $dilewati];
-        });
-    }
-
-    /**
-     * Ubah satu kolom status langsung dari halaman (chip edit per baris, tanpa lewat Excel). Tidak melakukan apa
-     * pun bila nilainya sudah sama (idempotent, aman diklik ulang). Mengembalikan nilai sebelumnya.
-     */
-    public function ubahSatu(string $field, int $ri, string $site, string $perusahaan, string $aktivitas, string $statusBaru, ?int $user): string
-    {
-        $lama = $this->nilaiSekarang($field, $ri, $site, $perusahaan, $aktivitas);
-        if ($lama === $statusBaru) {
-            return $lama;
-        }
-        $this->simpanSatu($field, ['ri' => $ri, 'site' => $site, 'perusahaan' => $perusahaan, 'aktivitas' => $aktivitas],
-            ['dari' => $lama, 'ke' => $statusBaru], $user, now()->toDateString(), 'edit langsung di halaman');
-
-        return $lama;
-    }
-
-    /** Nilai status saat ini untuk satu kolom + kombinasi, bawaan 'relevan' bila belum pernah diisi. */
-    private function nilaiSekarang(string $field, int $ri, string $site, string $perusahaan, string $aktivitas): string
-    {
-        if ($field === 'status_bahaya') {
-            return (string) (DB::table('drm_status_relevansi_bahaya')->where(['ri' => $ri, 'site' => $site, 'perusahaan' => $perusahaan])->value('status') ?? 'relevan');
-        }
-        $kunci = $this->kunciAktivitas($site, $perusahaan, $aktivitas);
-        if ($field === 'status_aktivitas') {
-            return (string) (DB::table('drm_status_relevansi_aktivitas')->where('kunci', $kunci)->value('status') ?? 'relevan');
+                continue;
+            }
+            $jadwalTerlihat[$kunciDup] = true;
+            $jadwal[] = [
+                'site' => $row['site'], 'perusahaan' => $row['perusahaan'], 'aktivitas' => $row['aktivitas'],
+                'tanggal_mulai' => $row['tanggal_mulai'],
+                'tanggal_selesai' => ($row['tanggal_selesai'] ?? '') !== '' ? $row['tanggal_selesai'] : null,
+                'status' => $row['status'],
+            ];
         }
 
-        return (string) (DB::table('drm_status_aktivitas_harian')->where(['kunci' => $kunci, 'tanggal' => now()->toDateString()])->value('status') ?? 'relevan');
-    }
-
-    /** Simpan satu kolom status yang berubah ke tabelnya masing-masing + catat di drm_master_log. */
-    private function simpanSatu(string $k, array $u, array $perubahan, ?int $user, string $hariIni, string $namaBerkas): void
-    {
-        $sekarang = now();
-        if ($k === 'status_bahaya') {
-            $tabel = 'drm_status_relevansi_bahaya';
-            $cocok = ['ri' => $u['ri'], 'site' => $u['site'], 'perusahaan' => $u['perusahaan']];
-            $tambahan = [];
-            $kunciLog = $u['ri'].'|'.$u['site'].'|'.$u['perusahaan'];
-        } elseif ($k === 'status_aktivitas') {
-            $tabel = 'drm_status_relevansi_aktivitas';
-            $cocok = ['kunci' => $this->kunciAktivitas($u['site'], $u['perusahaan'], $u['aktivitas'])];
-            $tambahan = ['site' => $u['site'], 'perusahaan' => $u['perusahaan'], 'aktivitas' => mb_substr($u['aktivitas'], 0, 500)];
-            $kunciLog = $u['site'].'|'.$u['perusahaan'].'|'.$u['aktivitas'];
-        } else { // status_harian
-            $tabel = 'drm_status_aktivitas_harian';
-            $cocok = ['kunci' => $this->kunciAktivitas($u['site'], $u['perusahaan'], $u['aktivitas']), 'tanggal' => $hariIni];
-            $tambahan = ['site' => $u['site'], 'perusahaan' => $u['perusahaan'], 'aktivitas' => mb_substr($u['aktivitas'], 0, 500)];
-            $kunciLog = $u['site'].'|'.$u['perusahaan'].'|'.$u['aktivitas'].'|'.$hariIni;
-        }
-
-        $ada = DB::table($tabel)->where($cocok)->first();
-        if ($ada !== null) {
-            DB::table($tabel)->where($cocok)->update(['status' => $perubahan['ke'], 'diubah_oleh' => $user, 'updated_at' => $sekarang]);
-        } else {
-            DB::table($tabel)->insert($cocok + $tambahan + ['status' => $perubahan['ke'], 'diubah_oleh' => $user, 'created_at' => $sekarang, 'updated_at' => $sekarang]);
-        }
-        $this->db->catat($tabel, mb_substr($kunciLog, 0, 100), 'unggah', ['status' => $perubahan['dari']], ['status' => $perubahan['ke'], 'berkas' => $namaBerkas]);
+        return ['jadwal' => $jadwal, 'galat' => $galat];
     }
 }
