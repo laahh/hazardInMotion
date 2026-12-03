@@ -253,6 +253,33 @@ final class IscBoundaryGeometryMapperTest extends TestCase
         $this->assertEqualsWithDelta(2.283, $ring[0][1], 0.01);
     }
 
+    /**
+     * decodeGooglePolyline() punya pengecekan looksLikeJson() sendiri yang
+     * menolak string hanya karena diawali "{"/"[" — padahal byte awal itu
+     * umum juga di encoded polyline asli (bukan cuma penanda JSON), jadi
+     * polyline sah ikut tertolak. Boundary "Crest C2HU Blok 8", "LW F Blok
+     * 5", dll (Besigma) semuanya kebetulan diawali "{".
+     */
+    public function test_encoded_polyline_diawali_kurawal_tetap_terdecode(): void
+    {
+        $row = (object) [
+            'id' => 'crest-c2hu-8',
+            'name' => 'Crest C2HU Blok 8',
+            'polylines' => '{dcMipnkUXCd@KnCGdBGAY{DF}@Be@JYLDR',
+        ];
+
+        $feature = (new IscBoundaryGeometryMapper())->featureFromRow($row, [
+            'id' => 'char(36)',
+            'name' => 'varchar',
+            'polylines' => 'longtext',
+        ]);
+
+        $this->assertIsArray($feature);
+        $this->assertSame('Polygon', $feature['geometry']['type']);
+        $ring = $feature['geometry']['coordinates'][0];
+        $this->assertGreaterThan(2, count($ring));
+    }
+
     public function test_row_without_geometry_returns_null(): void
     {
         $row = (object) ['id' => 1, 'name' => 'No geom'];

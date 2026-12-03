@@ -561,7 +561,7 @@ final class IscBoundaryGeometryMapper
     private function decodeGooglePolyline(string $encoded): ?array
     {
         $encoded = trim($encoded);
-        if ($encoded === '' || strlen($encoded) < 12 || $this->looksLikeJson($encoded) || str_contains($encoded, ' ')) {
+        if ($encoded === '' || strlen($encoded) < 12 || str_contains($encoded, ' ')) {
             return null;
         }
         // Alfabet resmi Encoded Polyline Algorithm Format: byte ASCII 63 ('?')
@@ -571,7 +571,11 @@ final class IscBoundaryGeometryMapper
         // sah yang kebetulan memuat salah satu simbol itu (mis. boundary
         // "Jalan Garuda") langsung ditolak di sini dan geometrinya jadi null —
         // boundary tetap terdeteksi pelanggarannya (dari data mentah Besigma)
-        // tapi tidak pernah tergambar di peta.
+        // tapi tidak pernah tergambar di peta. Rentang byte ini sendiri sudah
+        // menolak semua sintaks JSON ("\" : , spasi semuanya di bawah 63), jadi
+        // pengecekan looksLikeJson() terpisah tidak dibutuhkan lagi di sini —
+        // sebelumnya ia salah menolak polyline sah yang KEBETULAN diawali "{"
+        // atau "[" (byte awal yang umum di encoded polyline, bukan cuma di JSON).
         if (! preg_match('/^[\x3F-\x7E]+$/', $encoded)) {
             return null;
         }
