@@ -224,6 +224,35 @@ final class IscBoundaryGeometryMapperTest extends TestCase
         $this->assertSame('Polygon', $feature['geometry']['type']);
     }
 
+    /**
+     * Polyline asli boundary "Jalan Garuda" (Besigma) berisi simbol di luar
+     * daftar karakter yang tadinya di-allow-list regex ("{", "}", "|"), jadi
+     * geometrinya sempat selalu null walau boundary-nya aktif dan punya
+     * pelanggaran aktif — zona-nya tidak pernah tergambar di peta.
+     */
+    public function test_encoded_polyline_dengan_kurawal_tetap_terdecode(): void
+    {
+        $row = (object) [
+            'id' => '5a153768-c2bd-4ff1-b799-4c9de01d7609',
+            'name' => 'Jalan Garuda',
+            'polylines' => '}e|LitmkUq@`@kAHm@GoFIkHQg@QuBWcFk@kFq@}E{@Hu@tEx@bFj@lJbAd@Pz@HfBPjJH~A?~@m@J|@',
+        ];
+
+        $feature = (new IscBoundaryGeometryMapper())->featureFromRow($row, [
+            'id' => 'char(36)',
+            'name' => 'varchar',
+            'polylines' => 'longtext',
+        ]);
+
+        $this->assertIsArray($feature);
+        $this->assertSame('Polygon', $feature['geometry']['type']);
+        $ring = $feature['geometry']['coordinates'][0];
+        $this->assertGreaterThan(2, count($ring));
+        // Titik dekat pusat boundary sesungguhnya (2.2834, 117.3850).
+        $this->assertEqualsWithDelta(117.385, $ring[0][0], 0.01);
+        $this->assertEqualsWithDelta(2.283, $ring[0][1], 0.01);
+    }
+
     public function test_row_without_geometry_returns_null(): void
     {
         $row = (object) ['id' => 1, 'name' => 'No geom'];

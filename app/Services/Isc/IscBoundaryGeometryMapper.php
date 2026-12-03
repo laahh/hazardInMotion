@@ -564,7 +564,15 @@ final class IscBoundaryGeometryMapper
         if ($encoded === '' || strlen($encoded) < 12 || $this->looksLikeJson($encoded) || str_contains($encoded, ' ')) {
             return null;
         }
-        if (! preg_match('/^[A-Za-z0-9_\~\.\?\@\`\'\-\+\/\\\\]+$/', $encoded)) {
+        // Alfabet resmi Encoded Polyline Algorithm Format: byte ASCII 63 ('?')
+        // s/d 126 ('~') saja (tanpa digit 0-9, yang berada di bawah 63). Regex
+        // allow-list sebelumnya cuma mendaftar sebagian simbol di rentang itu
+        // (tidak ada "{ } | [ ] ( ) < > = ! \" # $ % & * , : ;"), jadi polyline
+        // sah yang kebetulan memuat salah satu simbol itu (mis. boundary
+        // "Jalan Garuda") langsung ditolak di sini dan geometrinya jadi null —
+        // boundary tetap terdeteksi pelanggarannya (dari data mentah Besigma)
+        // tapi tidak pernah tergambar di peta.
+        if (! preg_match('/^[\x3F-\x7E]+$/', $encoded)) {
             return null;
         }
 
