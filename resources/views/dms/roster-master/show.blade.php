@@ -86,11 +86,11 @@
   </div>
   <div class="card-body p-24">
     @if ($upload->isPending() && ! $bolehReview)
-      {{-- Assign Role: approve berlaku untuk seluruh isi file, jadi semua perusahaannya harus di-assign. --}}
+      {{-- Tidak ada perusahaan di file ini yang masuk cakupan Assign Role akun ini. --}}
       <div class="alert alert-warning bg-warning-100 text-warning-600 border-warning-100 px-16 py-12 mb-0 radius-8 text-sm">
         Roster ini memuat perusahaan yang tidak di-assign ke akun Anda
         ({{ implode(', ', $ptUpload) }}), jadi Anda hanya bisa melihatnya.
-        Approval dilakukan oleh user yang di-assign ke seluruh perusahaan tersebut.
+        Approval dilakukan oleh user yang di-assign ke perusahaan tersebut.
       </div>
     @elseif ($upload->isPending())
       @if ($lingkupDepartemen !== null)
@@ -99,6 +99,16 @@
           dari {{ number_format($lingkupDepartemen['total'], 0, ',', '.') }} karyawan di roster ini.
           @if ($lingkupDepartemen['karyawan'] < $lingkupDepartemen['total'])
             Tabel di atas hanya menampilkan karyawan departemen Anda. Karyawan lainnya tetap menunggu approval.
+          @endif
+        </div>
+      @endif
+      @if ($lingkupPerusahaan !== null)
+        <div class="alert alert-info bg-info-50 text-info-600 border-info-100 px-12 py-8 mb-16 radius-8 text-sm">
+          Roster ini campuran beberapa perusahaan. Keputusan Anda hanya berlaku untuk
+          <b>{{ number_format($lingkupPerusahaan['karyawan'], 0, ',', '.') }} karyawan {{ $lingkupPerusahaan['nama'] }}</b>
+          dari {{ number_format($lingkupPerusahaan['total'], 0, ',', '.') }} karyawan di roster ini.
+          @if ($lingkupPerusahaan['karyawan'] < $lingkupPerusahaan['total'])
+            Tabel di atas hanya menampilkan karyawan perusahaan Anda. Perusahaan lainnya tetap menunggu approval PIC masing-masing.
           @endif
         </div>
       @endif

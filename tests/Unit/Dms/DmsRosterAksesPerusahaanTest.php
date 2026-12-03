@@ -112,4 +112,32 @@ class DmsRosterAksesPerusahaanTest extends TestCase
             Akses::rapikan(['PT Pamapersada Nusantara', ' ', 'pt pamapersada nusantara', ' PT Bukit Makmur Mandiri Utama ']),
         );
     }
+
+    /**
+     * Roster campuran yang tidak boleh direview SELURUHNYA (mencakup = false)
+     * tetap boleh direview SEBAGIAN: cuma perusahaan yang masuk cakupan user.
+     */
+    public function test_ejaan_tercakup_hanya_mengembalikan_perusahaan_upload_yang_di_assign(): void
+    {
+        $cakupan = ['PT Berau Coal'];
+        $upload = ['PT Agung Buana Rezeki', 'PT Berau Coal', 'PT Tectona Mitra Utama'];
+
+        $this->assertFalse(Akses::mencakup($cakupan, $upload));
+        $this->assertSame(['PT Berau Coal'], Akses::ejaanTercakup($cakupan, $upload));
+    }
+
+    public function test_ejaan_tercakup_kosong_bila_tidak_ada_yang_cocok(): void
+    {
+        $this->assertSame([], Akses::ejaanTercakup(['PT Berau Coal'], ['PT Lain Sama Sekali']));
+    }
+
+    public function test_ejaan_tercakup_tanpa_cakupan_kosong(): void
+    {
+        $this->assertSame([], Akses::ejaanTercakup([], ['PT Berau Coal']));
+    }
+
+    public function test_ejaan_tercakup_cocok_lewat_singkatan(): void
+    {
+        $this->assertSame(['PT PMJ'], Akses::ejaanTercakup(['PT Puncak Makmur Jaya'], ['PT PMJ', 'PT Lain']));
+    }
 }

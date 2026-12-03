@@ -457,11 +457,18 @@ final class RosterMasterController extends Controller
         );
         $halaman = max(1, (int) $request->query('hal', 1));
         $cari = mb_substr(trim((string) $request->query('q', '')), 0, 50);
-        // Manager departemen hanya memutuskan karyawan departemennya, jadi hanya itu yang ditampilkan.
-        $sidDepartemen = $upload->isPending() && $this->hanyaDepartemen($upload->id, $cakupan, $ptUpload)
-            ? $this->approverDepartemen->sidUntuk($user)
-            : null;
-        $grid = $this->service->grid($upload, $halaman, 25, $cari, null, $sidDepartemen);
+        // Manager departemen, atau Assign Role ke sebagian perusahaan roster
+        // campuran, hanya memutuskan baris miliknya — jadi hanya itu yang ditampilkan.
+        $hanyaDepartemen = $upload->isPending() && $this->hanyaDepartemen($upload->id, $cakupan, $ptUpload);
+        $ejaanSebagian = $upload->isPending() && ! $hanyaDepartemen
+            ? $this->perusahaanSebagian($cakupan, $ptUpload)
+            : [];
+        $sidLingkup = match (true) {
+            $hanyaDepartemen => $this->approverDepartemen->sidUntuk($user),
+            $ejaanSebagian !== [] => $this->akses->sidPerusahaan($upload->id, $ejaanSebagian),
+            default => null,
+        };
+        $grid = $this->service->grid($upload, $halaman, 25, $cari, null, $sidLingkup);
 
         $tanggal = [];
         for ($t = CarbonImmutable::parse($upload->periode_mulai); $t->lte($upload->periode_selesai); $t = $t->addDay()) {
@@ -475,14 +482,19 @@ final class RosterMasterController extends Controller
             'halaman' => $halaman,
             'totalHalaman' => max(1, (int) ceil($grid['total'] / 25)),
             'cari' => $cari,
-            'tumpang' => $upload->isPending() ? $this->service->jumlahTumpang($upload, $sidDepartemen) : 0,
+            'tumpang' => $upload->isPending() ? $this->service->jumlahTumpang($upload, $sidLingkup) : 0,
             'ptUpload' => $ptUpload,
             'bolehReview' => $this->bolehReview($upload->id, $cakupan, $ptUpload),
-            'lingkupDepartemen' => $sidDepartemen === null ? null : [
+            'lingkupDepartemen' => $hanyaDepartemen ? [
                 'nama' => $this->approverDepartemen->departemenUser($user),
-                'karyawan' => $this->reviewDepartemen->jumlahKaryawan($upload, $sidDepartemen),
+                'karyawan' => $this->reviewDepartemen->jumlahKaryawan($upload, $sidLingkup),
                 'total' => $this->reviewDepartemen->jumlahKaryawan($upload),
-            ],
+            ] : null,
+            'lingkupPerusahaan' => $ejaanSebagian !== [] ? [
+                'nama' => implode(' & ', $ejaanSebagian),
+                'karyawan' => $this->reviewDepartemen->jumlahKaryawan($upload, $sidLingkup),
+                'total' => $this->reviewDepartemen->jumlahKaryawan($upload),
+            ] : null,
         ]);
     }
 
@@ -615,17 +627,34 @@ final class RosterMasterController extends Controller
         $ptUpload = $this->akses->perusahaanUpload($upload->id);
         if (! $this->bolehReview($upload->id, $cakupan, $ptUpload)) {
             return back()->with('error', 'Anda hanya boleh '.($setuju ? 'menyetujui' : 'menolak')
-                .' roster yang seluruh perusahaannya di-assign ke akun Anda (menu Assign Role), atau karyawan departemen Anda di roster PT Berau Coal.');
+                .' roster untuk perusahaan yang di-assign ke akun Anda (menu Assign Role), atau karyawan departemen Anda di roster PT Berau Coal.');
         }
 
+        $ejaanSebagian = $this->perusahaanSebagian($cakupan, $ptUpload);
         $simpanTtd = fn (DmsRosterMasterUpload $u): ?array => $setuju ? $this->simpanTtd($request, $data, $u) : null;
+        $labelPesan = null;
         try {
             if ($this->hanyaDepartemen($upload->id, $cakupan, $ptUpload)) {
                 $user = $this->userLogin();
+                $departemen = (string) $this->approverDepartemen->departemenUser($user);
+                $labelPesan = 'departemen '.$departemen;
                 $hasil = $this->reviewDepartemen->review(
                     $upload,
                     $this->approverDepartemen->sidUntuk($user),
-                    (string) $this->approverDepartemen->departemenUser($user),
+                    $departemen,
+                    $setuju,
+                    $data['catatan_review'] ?? null,
+                    $this->pengguna(),
+                    $simpanTtd,
+                );
+            } elseif ($ejaanSebagian !== []) {
+                // Roster campuran: baris perusahaan Anda dipecah & direview,
+                // sisanya (perusahaan lain) tetap menunggu PIC masing-masing.
+                $labelPesan = implode(' & ', $ejaanSebagian);
+                $hasil = $this->reviewDepartemen->review(
+                    $upload,
+                    $this->akses->sidPerusahaan($upload->id, $ejaanSebagian),
+                    $labelPesan,
                     $setuju,
                     $data['catatan_review'] ?? null,
                     $this->pengguna(),
@@ -642,7 +671,7 @@ final class RosterMasterController extends Controller
         $keputusan = $setuju ? 'disetujui' : 'ditolak';
         $pesan = $hasil->id === $upload->id
             ? 'Roster "'.$hasil->judul.'" '.$keputusan.'.'
-            : number_format((int) $hasil->jumlah_karyawan, 0, ',', '.').' karyawan departemen Anda '.$keputusan.' sebagai "'.$hasil->judul.'". '
+            : number_format((int) $hasil->jumlah_karyawan, 0, ',', '.').' karyawan '.$labelPesan.' '.$keputusan.' sebagai "'.$hasil->judul.'". '
                 .number_format((int) $upload->refresh()->jumlah_karyawan, 0, ',', '.').' karyawan lain tetap menunggu approval.';
 
         return redirect()->route('dms.master-roster.show', $hasil->id)->with('success', $pesan);
@@ -711,7 +740,8 @@ final class RosterMasterController extends Controller
     }
 
     /**
-     * Assign Role, atau manager departemen PT Berau Coal yang ada di roster ini.
+     * Assign Role (seluruh atau sebagian perusahaan roster ini), atau manager
+     * departemen PT Berau Coal yang ada di roster ini.
      *
      * @param  list<string>|null  $cakupan
      * @param  list<string>  $ptUpload
@@ -719,7 +749,8 @@ final class RosterMasterController extends Controller
     private function bolehReview(int $uploadId, ?array $cakupan, array $ptUpload): bool
     {
         return DmsRosterAksesPerusahaan::mencakup($cakupan, $ptUpload)
-            || $this->approverDepartemen->bolehReview($this->userLogin(), $uploadId, $ptUpload);
+            || $this->approverDepartemen->bolehReview($this->userLogin(), $uploadId, $ptUpload)
+            || $this->perusahaanSebagian($cakupan, $ptUpload) !== [];
     }
 
     /**
@@ -732,6 +763,25 @@ final class RosterMasterController extends Controller
     {
         return ! DmsRosterAksesPerusahaan::mencakup($cakupan, $ptUpload)
             && $this->approverDepartemen->bolehReview($this->userLogin(), $uploadId, $ptUpload);
+    }
+
+    /**
+     * Roster campuran: perusahaan di $ptUpload yang masuk Assign Role user ini,
+     * tapi bukan semuanya (kalau semuanya, bolehReview sudah true lewat
+     * mencakup()). Perusahaan lain di file yang sama tetap menunggu PIC-nya
+     * sendiri (user yang di-assign ke perusahaan itu).
+     *
+     * @param  list<string>|null  $cakupan
+     * @param  list<string>  $ptUpload
+     * @return list<string>
+     */
+    private function perusahaanSebagian(?array $cakupan, array $ptUpload): array
+    {
+        if ($cakupan === null || $cakupan === [] || DmsRosterAksesPerusahaan::mencakup($cakupan, $ptUpload)) {
+            return [];
+        }
+
+        return DmsRosterAksesPerusahaan::ejaanTercakup($cakupan, $ptUpload);
     }
 
     private function userLogin(): ?User

@@ -24,9 +24,13 @@ use Throwable;
  * seperti sebelum fitur ini ada.
  *
  * Satu upload bisa memuat beberapa perusahaan (perusahaan disimpan per baris
- * jadwal). Upload TERLIHAT bila salah satu perusahaannya masuk cakupan, tapi
- * hanya boleh DI-REVIEW bila semua perusahaannya masuk cakupan — approve
- * berlaku untuk seluruh isi file.
+ * jadwal). Upload TERLIHAT bila salah satu perusahaannya masuk cakupan. Bila
+ * SEMUA perusahaannya masuk cakupan, approve berlaku untuk seluruh isi file.
+ * Bila cuma SEBAGIAN (roster campuran lintas PT), user tetap boleh approve —
+ * tapi hanya baris perusahaan yang masuk cakupannya (ejaanTercakup +
+ * sidPerusahaan di bawah, dieksekusi lewat DmsRosterReviewDepartemen di
+ * controller); baris perusahaan lain tetap menunggu PIC masing-masing yang
+ * di-assign ke perusahaan itu.
  *
  * Nama perusahaan di file upload tidak selalu sama dengan nama yang di-assign:
  * ada yang menulis singkatan ("PT PMJ") untuk "PT Puncak Makmur Jaya". Karena
@@ -156,6 +160,50 @@ final class DmsRosterAksesPerusahaan
         }
 
         return false;
+    }
+
+    /**
+     * Perusahaan di $ptUpload yang masuk cakupan user — dipakai untuk approve
+     * SEBAGIAN roster campuran: baris perusahaan ini dipecah ke upload baru dan
+     * direview, sisanya (perusahaan lain) tetap menunggu PIC masing-masing yang
+     * di-assign ke perusahaan itu (lihat DmsRosterReviewDepartemen, dipakai juga
+     * untuk pemecahan per perusahaan karena mekanismenya sama: pecah baris SID
+     * tertentu ke upload baru, bukan cuma per departemen).
+     *
+     * @param  list<string>  $cakupan
+     * @param  list<string>  $ptUpload
+     * @return list<string>
+     */
+    public static function ejaanTercakup(array $cakupan, array $ptUpload): array
+    {
+        if ($cakupan === []) {
+            return [];
+        }
+        $indeks = self::indeks($cakupan);
+
+        return array_values(array_filter($ptUpload, static fn (string $pt): bool => self::masuk($pt, $indeks)));
+    }
+
+    /**
+     * SID pada upload ini yang perusahaannya (kolom jadwal, bukan cakupan)
+     * termasuk salah satu ejaan di $ejaan — hasil ejaanTercakup().
+     *
+     * @param  list<string>  $ejaan
+     * @return list<string>
+     */
+    public function sidPerusahaan(int $uploadId, array $ejaan): array
+    {
+        if ($ejaan === []) {
+            return [];
+        }
+
+        return DB::table('dms_roster_master_jadwal')
+            ->where('upload_id', $uploadId)
+            ->whereRaw('TRIM(COALESCE(perusahaan, \'\')) IN ('.implode(', ', array_fill(0, count($ejaan), '?')).')', $ejaan)
+            ->distinct()
+            ->pluck('kode_sid')
+            ->map(static fn ($s): string => (string) $s)
+            ->all();
     }
 
     /**
