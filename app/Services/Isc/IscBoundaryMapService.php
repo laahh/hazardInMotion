@@ -24,6 +24,14 @@ final class IscBoundaryMapService
     public const OVERLAY_LIMIT = 40;
 
     /**
+     * Boundary "Jalan ..." (Jalan Garuda, Jalan Kolibri, dst) bukan area kritis — itu penanda jalur jalan, bukan
+     * zona bahaya yang mau ditampilkan di peta (keputusan user 4 Des 2026, setelah peta terasa penuh karena fix
+     * decodeGooglePolyline membuat SEMUA boundary aktif akhirnya tergambar). Disaring di SQL biar tidak ikut
+     * dihitung di manapun (features maupun records), bukan cuma disembunyikan di tampilan.
+     */
+    private const AWALAN_NAMA_DIKECUALIKAN = ['jalan '];
+
+    /**
      * @var list<string>
      */
     public const TABLES = [
@@ -271,6 +279,10 @@ final class IscBoundaryMapService
         $isActive = BesigmaSchema::flagIsTrue('b.is_active');
         $compNotDeleted = BesigmaSchema::flagIsFalse('bc.is_deleted');
         $statusNotDeleted = BesigmaSchema::flagIsFalse('bs.is_deleted');
+        $bukanJalan = implode(' AND ', array_map(
+            fn (string $awalan): string => "LOWER(TRIM(b.name)) NOT LIKE '".str_replace("'", "''", $awalan)."%'",
+            self::AWALAN_NAMA_DIKECUALIKAN
+        ));
 
         return "
             SELECT
@@ -309,6 +321,7 @@ final class IscBoundaryMapService
             LEFT JOIN {$pits} p ON p.id = b.pit_id
             WHERE {$notDeleted}
               AND {$isActive}
+              AND {$bukanJalan}
         ";
     }
 
