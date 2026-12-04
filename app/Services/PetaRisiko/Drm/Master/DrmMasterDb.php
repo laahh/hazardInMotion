@@ -287,6 +287,11 @@ final class DrmMasterDb
                 'ri' => (int) $b->ri, 'aid' => (int) $b->aid, 'aktivitas' => (string) $b->aktivitas, 'sub' => (string) $b->sub, 'bahaya' => (string) $b->bahaya,
                 'kb' => (string) $b->kb, 'kelompokM01' => '', 'umum' => (bool) $b->umum,
                 'idh' => array_values(array_map('intval', array_filter(preg_split('/[^0-9]+/', (string) $b->idh) ?: [], 'strlen'))),
+                // Teks mentah label master (lihat migrasi 2026_11_18_120000) untuk kolom "Item Sumber ... (label
+                // master)" di modal kartu status (DrmSnapshotBuilder::ringkasUnik → teks[hid][16..18]).
+                'item_sumber_observasi' => (string) ($b->item_sumber_observasi ?? ''),
+                'item_sumber_oak' => (string) ($b->item_sumber_oak ?? ''),
+                'item_sumber_ketidaksesuaian' => (string) ($b->item_sumber_ketidaksesuaian ?? ''),
             ])->all(),
             'grup' => array_map('strval', $grupAktif),
             'grupBaris' => array_intersect_key($kelompokkan(DB::table('drm_master_grup_baris')->get(), 'gid', 'ri'), $grupAktif),

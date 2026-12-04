@@ -729,8 +729,12 @@
     const adaVol = baris.some((b) => b.gap !== undefined);
     // t.length > 11 = snapshot baru (k1/c1/k2/c2/kt ditambahkan setelah index 0-10 lama). Snapshot lama: tampilkan strip.
     const adaDetail = baris.some((b) => b.t.length > 11);
+    // t.length > 15 = snapshot dengan item_sumber_observasi/oak/ketidaksesuaian (index 16-18, ditambahkan 3 Des 2026).
+    const adaItemSumber = baris.some((b) => b.t.length > 15);
     const stripDetail = '<span class="dr-mute" title="Jalankan ulang php artisan peta-risiko:sync untuk mengisi ini">–</span>';
-    const NK = BOLEH_PENGECUALIAN ? 8 : 7;
+    const itemSumber = (teks) => !adaItemSumber ? stripDetail
+      : (String(teks || '').split(/\r\n|\r|\n/).map((x) => x.trim()).filter(Boolean).map((x) => '• ' + DR.esc(x)).join('<br>') || '<span class="dr-mute">–</span>');
+    const NK = (BOLEH_PENGECUALIAN ? 8 : 7) + 3;
     const jumlahKel = baris.reduce((a, b) => { a[b.kel] = (a[b.kel] || 0) + 1; return a; }, {});
     let kel = '', html = '';
     baris.forEach((b, i) => {
@@ -760,13 +764,18 @@
         <td>${residual}</td>
         <td><span class="dr-st ${kode}">${STATUS_SAP[kode]}</span>${alasan ? `<div>${alasan}</div>` : ''}</td>
         <td>${kontrol}</td>
+        <td>${itemSumber(b.t[16])}</td>
+        <td>${itemSumber(b.t[17])}</td>
+        <td>${itemSumber(b.t[18])}</td>
         <td>${sap}${kode === 'T' ? '' : `<div><button type="button" class="dr-sap-btn" data-i="${i}" aria-expanded="false"><span class="material-symbols-outlined">description</span> Lihat SAP</button></div>`}</td>
         ${BOLEH_PENGECUALIAN ? `<td><button type="button" class="dr-nonaktif-btn" data-i="${i}" title="Keluarkan baris ini dari hitungan Open Risk dkk (langsung, tanpa tunggu sync)">Nonaktifkan</button></td>` : ''}</tr>
         <tr class="dr-modal-sap" data-i="${i}" hidden><td colspan="${NK}"></td></tr>`;
     });
     const isi = d.querySelector('#dr-modal-isi');
     isi.innerHTML = `<table class="pr-tbl dr-tbl dr-modal-tbl dr-st-tbl"><thead><tr><th>Aktivitas HIRA</th><th>Bahaya - Risiko</th><th>Risiko Awal</th><th>Risiko Residual</th>
-      <th>Status SAP ${wKode(state.w)}</th><th>Pengendalian yang ada</th><th>SAP ${wKode(state.w)}</th>${BOLEH_PENGECUALIAN ? '<th></th>' : ''}</tr></thead><tbody>${html}</tbody></table>`;
+      <th>Status SAP ${wKode(state.w)}</th><th>Pengendalian yang ada</th>
+      <th>Item Sumber Observasi (label master)</th><th>Item Sumber OAK (label master)</th><th>Item Sumber Ketidaksesuaian (label master)</th>
+      <th>SAP ${wKode(state.w)}</th>${BOLEH_PENGECUALIAN ? '<th></th>' : ''}</tr></thead><tbody>${html}</tbody></table>`;
     isi.querySelectorAll('.dr-sap-btn').forEach((btn) => btn.addEventListener('click', () => bukaSapBahaya(baris[+btn.dataset.i], btn)));
     isi.querySelectorAll('.dr-nonaktif-btn').forEach((btn) => btn.addEventListener('click', () => nonaktifkanBaris(baris[+btn.dataset.i], btn)));
   }
@@ -816,7 +825,7 @@
     klon.querySelectorAll('button').forEach((btn) => btn.remove());
     if (BOLEH_PENGECUALIAN) klon.querySelectorAll('tr').forEach((tr) => { if (tr.children.length > 1) tr.lastElementChild.remove(); });
     const ws = XLSX.utils.table_to_sheet(klon, { raw: true });
-    ws['!cols'] = [{ wch: 28 }, { wch: 42 }, { wch: 16 }, { wch: 16 }, { wch: 24 }, { wch: 46 }, { wch: 24 }];
+    ws['!cols'] = [{ wch: 28 }, { wch: 42 }, { wch: 16 }, { wch: 16 }, { wch: 24 }, { wch: 46 }, { wch: 36 }, { wch: 36 }, { wch: 36 }, { wch: 24 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, KAT_MODAL[modalKat][0].slice(0, 31));
     const lokasi = state.site === 'ALL' ? 'BC' : state.site;

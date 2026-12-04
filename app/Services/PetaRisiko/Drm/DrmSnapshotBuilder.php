@@ -485,7 +485,10 @@ class DrmSnapshotBuilder
         //   tidak bergantung pada ada / tidaknya laporan (kolom Item Sumber di modal Baseline), sel matriks 5x5 risiko awal &
         //   residual (kekerapan × 5 + konsekuensi, -1 bila tidak dikenal) untuk daftar bahaya per sel matriks, ID aktivitas master,
         //   lalu (ditambahkan setelahnya, jangan sisipkan di tengah — index 0-10 sudah dipakai tetap di JS) kekerapan/konsekuensi
-        //   teks risiko awal & residual dan pengendalian yang ada (HIRA), untuk tabel detail bahaya-risiko di modal kartu KPI].
+        //   teks risiko awal & residual dan pengendalian yang ada (HIRA), untuk tabel detail bahaya-risiko di modal kartu KPI,
+        //   lalu (index 16-18, ditambahkan 3 Des 2026) teks mentah label master item_sumber_observasi/oak/ketidaksesuaian
+        //   (drm_master_baris) untuk kolom "Item Sumber ... (label master)" di modal yang sama — beda dari index 5-7 yang
+        //   cuma JUMLAH label, ini TEKS labelnya sendiri (bisa berisi banyak baris, dipisah newline)].
         $nLabel = $this->jumlahLabelPerBaris($master);
         $teks = [];
         foreach (array_keys($hidDipakai) as $hid) {
@@ -495,7 +498,8 @@ class DrmSnapshotBuilder
                 DrmBeranda::sel((string) ($h['k1'] ?? ''), (string) ($h['c1'] ?? '')) ?? -1, DrmBeranda::sel((string) ($h['k2'] ?? ''), (string) ($h['c2'] ?? '')) ?? -1,
                 // ID aktivitas master: pencocokan baris ke aktivitas di tabel Kelompok Aktivitas (teks aktivitas HIRA bisa beda antar dokumen).
                 (string) ($h['a'] ?? ''),
-                (string) ($h['k1'] ?? ''), (string) ($h['c1'] ?? ''), (string) ($h['k2'] ?? ''), (string) ($h['c2'] ?? ''), (string) ($h['kt'] ?? '')];
+                (string) ($h['k1'] ?? ''), (string) ($h['c1'] ?? ''), (string) ($h['k2'] ?? ''), (string) ($h['c2'] ?? ''), (string) ($h['kt'] ?? ''),
+                (string) ($h['iso'] ?? ''), (string) ($h['iok'] ?? ''), (string) ($h['iket'] ?? '')];
         }
 
         // Dikirim apa adanya ke rincian.json supaya JS modal kartu KPI (Overview/Per Group Lokasi/Per Kelompok
@@ -1036,7 +1040,8 @@ class DrmSnapshotBuilder
                 return $r;
             }
 
-            return [...$r, 'an' => $b['aktivitas'], 'sn' => $b['sub'], 'bn' => $b['bahaya'], 'n1' => $b['kb'] !== '' ? $b['kb'] : $r['n1']];
+            return [...$r, 'an' => $b['aktivitas'], 'sn' => $b['sub'], 'bn' => $b['bahaya'], 'n1' => $b['kb'] !== '' ? $b['kb'] : $r['n1'],
+                'iso' => $b['item_sumber_observasi'] ?? '', 'iok' => $b['item_sumber_oak'] ?? '', 'iket' => $b['item_sumber_ketidaksesuaian'] ?? ''];
         }, $rows);
     }
 
