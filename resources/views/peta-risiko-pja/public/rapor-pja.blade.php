@@ -514,30 +514,34 @@
          : '<span style="color:var(--muted)">–</span>';
    }
 
-   /** Open Risk: tabel rinci per bahaya-risiko (sama kolomnya dengan HIRA di Beranda PJA admin). */
+   /**
+    * Open Risk: tabel rinci per bahaya-risiko — KHUSUS tabel ini (keputusan user 4 Des 2026), baris TIDAK
+    * dikelompokkan per Aktivitas HIRA lagi (aktivitas/sub aktivitas tidak ditampilkan sama sekali): yang
+    * mau dilihat orang di sini adalah lewat mana bahaya ini bisa dilaporkan (Item Sumber Observasi/OAK/
+    * Ketidaksesuaian), bukan ada di aktivitas HIRA mana. data.aktivitas (dari DrmRaporPja::barisStatus,
+    * dikelompokkan per aktivitas untuk tabel lain yang masih pakai pengelompokan itu) diratakan di sini jadi
+    * satu daftar baris saja.
+    */
    function tabelBelumAkt(data, kosong) {
       if (!data.total) return '<div class="kosong">' + kosong + '</div>';
-      return data.aktivitas.map(function (a, i) {
-         return '<details class="akt"' + (i === 0 ? ' open' : '') + '><summary><span>' + esc(a.nama || 'Aktivitas tanpa nama') + '</span><em>' + a.baris.length + ' bahaya</em></summary>'
-            + '<div class="tbl-wrap" style="padding:.5rem .9rem .85rem"><table class="tbl-kartu"><thead><tr>'
-            + '<th style="min-width:200px">Bahaya-risiko</th><th>Sub aktivitas</th><th>Risiko awal</th><th>Risiko residual</th><th>Risiko menurut identifikasi SAP</th><th style="min-width:220px">Pengendalian yang ada</th>'
-            + '<th style="min-width:180px">Item Sumber Observasi <small>(label master)</small></th><th style="min-width:180px">Item Sumber OAK <small>(label master)</small></th><th style="min-width:180px">Item Sumber Ketidaksesuaian <small>(label master)</small></th>'
-            + '</tr></thead><tbody>' + a.baris.map(function (b) {
-               var lapor = b.lapor || { obs: [], oak: [], ket: [] };
-               return '<tr>'
-                  + '<td data-label="Bahaya-risiko"><b>' + esc(b.bahaya) + '</b>' + (b.potensi ? '<small>' + esc(b.potensi) + '</small>' : '')
-                  + (b.insiden ? '<br><span class="chip chip-bm" style="margin-top:.25rem">pernah insiden</span>' : '') + '</td>'
-                  + '<td data-label="Sub aktivitas" style="color:var(--muted)">' + esc(b.sub || '–') + '</td>'
-                  + '<td data-label="Risiko awal">' + lv(b.n1 || b.level) + '<small>' + esc(b.k1) + ' × ' + esc(b.c1) + '</small></td>'
-                  + '<td data-label="Risiko residual">' + (b.n2 ? lv(b.n2) + '<small>' + esc(b.k2) + ' × ' + esc(b.c2) + '</small>' : '<span style="color:var(--muted)">–</span>') + '</td>'
-                  + '<td data-label="Risiko menurut identifikasi SAP">' + lv(b.n1 || b.level) + ' <span class="chip chip-bm">Tidak teridentifikasi</span></td>'
-                  + '<td data-label="Pengendalian yang ada">' + (b.kontrol.length ? b.kontrol.map(function (x) { return '• ' + esc(x); }).join('<br>') : '<span style="color:var(--muted)">tidak tercatat di HIRA</span>') + '</td>'
-                  + '<td data-label="Item Sumber Observasi (label master)">' + itemSumber(lapor.obs) + '</td>'
-                  + '<td data-label="Item Sumber OAK (label master)">' + itemSumber(lapor.oak) + '</td>'
-                  + '<td data-label="Item Sumber Ketidaksesuaian (label master)">' + itemSumber(lapor.ket) + '</td>'
-                  + '</tr>';
-            }).join('') + '</tbody></table></div></details>';
-      }).join('');
+      var baris = [].concat.apply([], data.aktivitas.map(function (a) { return a.baris; }));
+      return '<div class="tbl-wrap" style="padding:.5rem .9rem .85rem"><table class="tbl-kartu"><thead><tr>'
+         + '<th style="min-width:200px">Bahaya-risiko</th><th>Risiko awal</th><th>Risiko residual</th><th>Risiko menurut identifikasi SAP</th><th style="min-width:220px">Pengendalian yang ada</th>'
+         + '<th style="min-width:180px">Item Sumber Observasi <small>(label master)</small></th><th style="min-width:180px">Item Sumber OAK <small>(label master)</small></th><th style="min-width:180px">Item Sumber Ketidaksesuaian <small>(label master)</small></th>'
+         + '</tr></thead><tbody>' + baris.map(function (b) {
+            var lapor = b.lapor || { obs: [], oak: [], ket: [] };
+            return '<tr>'
+               + '<td data-label="Bahaya-risiko"><b>' + esc(b.bahaya) + '</b>' + (b.potensi ? '<small>' + esc(b.potensi) + '</small>' : '')
+               + (b.insiden ? '<br><span class="chip chip-bm" style="margin-top:.25rem">pernah insiden</span>' : '') + '</td>'
+               + '<td data-label="Risiko awal">' + lv(b.n1 || b.level) + '<small>' + esc(b.k1) + ' × ' + esc(b.c1) + '</small></td>'
+               + '<td data-label="Risiko residual">' + (b.n2 ? lv(b.n2) + '<small>' + esc(b.k2) + ' × ' + esc(b.c2) + '</small>' : '<span style="color:var(--muted)">–</span>') + '</td>'
+               + '<td data-label="Risiko menurut identifikasi SAP">' + lv(b.n1 || b.level) + ' <span class="chip chip-bm">Tidak teridentifikasi</span></td>'
+               + '<td data-label="Pengendalian yang ada">' + (b.kontrol.length ? b.kontrol.map(function (x) { return '• ' + esc(x); }).join('<br>') : '<span style="color:var(--muted)">tidak tercatat di HIRA</span>') + '</td>'
+               + '<td data-label="Item Sumber Observasi (label master)">' + itemSumber(lapor.obs) + '</td>'
+               + '<td data-label="Item Sumber OAK (label master)">' + itemSumber(lapor.oak) + '</td>'
+               + '<td data-label="Item Sumber Ketidaksesuaian (label master)">' + itemSumber(lapor.ket) + '</td>'
+               + '</tr>';
+         }).join('') + '</tbody></table></div>';
    }
 
    /** Kartu gabungan Ada Gap (+ temuan SAP open) & Open Risk; rincian tampil saat kartunya diklik. */
