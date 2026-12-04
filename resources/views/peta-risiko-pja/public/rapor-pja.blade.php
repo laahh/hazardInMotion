@@ -507,41 +507,33 @@
       }).join('');
    }
 
-   /** Daftar label master (satu jenis: Observasi/OAK/Ketidaksesuaian) jadi isi satu sel kolom "Item Sumber ...". */
-   function itemSumber(daftar) {
-      return daftar && daftar.length
-         ? daftar.map(function (x) { return '• ' + esc(x); }).join('<br>')
-         : '<span style="color:var(--muted)">–</span>';
+   /** Satu kolom daftar distinct label master, dengan judul dan jumlah. */
+   function kolomLapor(judul, daftar) {
+      return '<div style="flex:1;min-width:220px">'
+         + '<div style="font-weight:700;font-size:.82rem;color:var(--muted);text-transform:uppercase;letter-spacing:.02em;margin-bottom:.4rem">'
+         + esc(judul) + ' <span class="chip chip-muted" style="margin-left:.3rem">' + daftar.length + '</span></div>'
+         + (daftar.length
+            ? '<ul style="margin:0;padding:0 0 0 1.1rem;display:grid;gap:.35rem;font-size:.86rem;line-height:1.4">' + daftar.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
+            : '<div style="color:var(--muted);font-size:.86rem">belum ada mapping label master</div>')
+         + '</div>';
    }
 
    /**
-    * Open Risk: tabel rinci per bahaya-risiko — KHUSUS tabel ini (keputusan user 4 Des 2026), baris TIDAK
-    * dikelompokkan per Aktivitas HIRA lagi (aktivitas/sub aktivitas tidak ditampilkan sama sekali): yang
-    * mau dilihat orang di sini adalah lewat mana bahaya ini bisa dilaporkan (Item Sumber Observasi/OAK/
-    * Ketidaksesuaian), bukan ada di aktivitas HIRA mana. data.aktivitas (dari DrmRaporPja::barisStatus,
-    * dikelompokkan per aktivitas untuk tabel lain yang masih pakai pengelompokan itu) diratakan di sini jadi
-    * satu daftar baris saja.
+    * Open Risk: KHUSUS panel ini (keputusan user 4 Des 2026), tidak lagi menampilkan daftar bahaya-risiko sama
+    * sekali (baik per aktivitas maupun per baris) — yang ditampilkan adalah daftar DISTINCT Item Sumber
+    * Observasi/OAK/Ketidaksesuaian (label master, dari data.lapor — dihitung di DrmRaporPja::barisStatus dari
+    * SELURUH baris Open Risk, bukan cuma yang terkirim ke client) dari seluruh bahaya yang masih Open Risk,
+    * supaya orang langsung tahu lewat jalur mana saja bisa melapor untuk menutup gap ini, tanpa harus menyusuri
+    * satu per satu bahaya-risikonya.
     */
    function tabelBelumAkt(data, kosong) {
       if (!data.total) return '<div class="kosong">' + kosong + '</div>';
-      var baris = [].concat.apply([], data.aktivitas.map(function (a) { return a.baris; }));
-      return '<div class="tbl-wrap" style="padding:.5rem .9rem .85rem"><table class="tbl-kartu"><thead><tr>'
-         + '<th style="min-width:200px">Bahaya-risiko</th><th>Risiko awal</th><th>Risiko residual</th><th>Risiko menurut identifikasi SAP</th><th style="min-width:220px">Pengendalian yang ada</th>'
-         + '<th style="min-width:180px">Item Sumber Observasi <small>(label master)</small></th><th style="min-width:180px">Item Sumber OAK <small>(label master)</small></th><th style="min-width:180px">Item Sumber Ketidaksesuaian <small>(label master)</small></th>'
-         + '</tr></thead><tbody>' + baris.map(function (b) {
-            var lapor = b.lapor || { obs: [], oak: [], ket: [] };
-            return '<tr>'
-               + '<td data-label="Bahaya-risiko"><b>' + esc(b.bahaya) + '</b>' + (b.potensi ? '<small>' + esc(b.potensi) + '</small>' : '')
-               + (b.insiden ? '<br><span class="chip chip-bm" style="margin-top:.25rem">pernah insiden</span>' : '') + '</td>'
-               + '<td data-label="Risiko awal">' + lv(b.n1 || b.level) + '<small>' + esc(b.k1) + ' × ' + esc(b.c1) + '</small></td>'
-               + '<td data-label="Risiko residual">' + (b.n2 ? lv(b.n2) + '<small>' + esc(b.k2) + ' × ' + esc(b.c2) + '</small>' : '<span style="color:var(--muted)">–</span>') + '</td>'
-               + '<td data-label="Risiko menurut identifikasi SAP">' + lv(b.n1 || b.level) + ' <span class="chip chip-bm">Tidak teridentifikasi</span></td>'
-               + '<td data-label="Pengendalian yang ada">' + (b.kontrol.length ? b.kontrol.map(function (x) { return '• ' + esc(x); }).join('<br>') : '<span style="color:var(--muted)">tidak tercatat di HIRA</span>') + '</td>'
-               + '<td data-label="Item Sumber Observasi (label master)">' + itemSumber(lapor.obs) + '</td>'
-               + '<td data-label="Item Sumber OAK (label master)">' + itemSumber(lapor.oak) + '</td>'
-               + '<td data-label="Item Sumber Ketidaksesuaian (label master)">' + itemSumber(lapor.ket) + '</td>'
-               + '</tr>';
-         }).join('') + '</tbody></table></div>';
+      var lapor = data.lapor || { obs: [], oak: [], ket: [] };
+      return '<div style="padding:.9rem;display:flex;flex-wrap:wrap;gap:1.25rem">'
+         + kolomLapor('Item Sumber Observasi (label master)', lapor.obs)
+         + kolomLapor('Item Sumber OAK (label master)', lapor.oak)
+         + kolomLapor('Item Sumber Ketidaksesuaian (label master)', lapor.ket)
+         + '</div>';
    }
 
    /** Kartu gabungan Ada Gap (+ temuan SAP open) & Open Risk; rincian tampil saat kartunya diklik. */
@@ -549,9 +541,10 @@
       var u = r.ringkas.utama, tutupIkon = '<i><span class="material-symbols-outlined" style="font-size:16px">expand_more</span> Lihat rincian</i>';
       $('st-gap').innerHTML = '<span>Teridentifikasi - Ada Gap</span><b>' + fmt(r.gap.total) + '</b><em>' + pct(r.gap.total, u.tot) + ' · belum closed / berulang / OAK Stop · ' + fmt(r.temuan.total) + ' temuan open</em>' + tutupIkon;
       $('st-open').innerHTML = '<span>Tidak Teridentifikasi (Open Risk)</span><b>' + fmt(r.belum.total) + '</b><em>' + pct(r.belum.total, u.tot) + ' · tanpa laporan SAP</em>' + tutupIkon;
-      var tampilBelum = r.belum.aktivitas.reduce(function (s, a) { return s + a.baris.length; }, 0);
       $('belum').innerHTML = tabelBelumAkt(r.belum, 'Semua bahaya-risiko Significant/High sudah teridentifikasi laporan SAP minggu ini.');
-      $('belum-more').textContent = r.belum.total > tampilBelum ? 'Menampilkan ' + tampilBelum + ' dari ' + fmt(r.belum.total) + ' baris (prioritas: Significant dan yang pernah insiden).' : '';
+      // Panel ini menampilkan daftar DISTINCT (data.lapor, dihitung dari seluruh baris) bukan baris per bahaya,
+      // jadi tidak ada lagi apa pun yang "terpotong" untuk diberi tahu di sini (beda dengan sebelumnya).
+      $('belum-more').textContent = r.belum.total ? fmt(r.belum.total) + ' bahaya-risiko Open Risk jadi sumber daftar di bawah ini.' : '';
       $('gap').innerHTML = daftarAkt(r.gap, 'Tidak ada bahaya-risiko Significant/High yang ada gap minggu ini.', true);
       pilihStatus(null);
    }

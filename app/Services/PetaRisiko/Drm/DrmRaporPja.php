@@ -258,7 +258,31 @@ final class DrmRaporPja
         return [
             'total' => count($pilih),
             'aktivitas' => array_map(fn ($nama, $baris) => ['nama' => (string) $nama, 'baris' => $baris], array_keys($perAkt), $perAkt),
+            // Distinct Item Sumber (label master) dari SELURUH $pilih (bukan cuma yang masuk potongan BELUM_MAKS
+            // di atas) — dipakai panel Open Risk publik yang menampilkan daftar jalur lapor, bukan baris per
+            // bahaya (keputusan user 4 Des 2026); kalau diambil dari 'aktivitas'/baris yang sudah dipotong, label
+            // yang cuma muncul di bahaya ke-151 dst bisa hilang diam-diam dari daftar.
+            'lapor' => [
+                'obs' => self::distinctLapor($pilih, 'obs'),
+                'oak' => self::distinctLapor($pilih, 'oak'),
+                'ket' => self::distinctLapor($pilih, 'ket'),
+            ],
         ];
+    }
+
+    /** @param  list<array{lapor: array{obs: list<string>, oak: list<string>, ket: list<string>}}>  $pilih */
+    private static function distinctLapor(array $pilih, string $jenis): array
+    {
+        $set = [];
+        foreach ($pilih as $p) {
+            foreach ($p['lapor'][$jenis] as $teks) {
+                $set[$teks] = true;
+            }
+        }
+        $hasil = array_keys($set);
+        sort($hasil, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return $hasil;
     }
 
     /** @return array<string, mixed> data SID di PJA ini (nama, perusahaan, SAP 14 hari, BeARC terakhir) */
