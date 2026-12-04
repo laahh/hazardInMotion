@@ -30,8 +30,12 @@ final class DrmRaporPja
 
     private const TREN_MINGGU = 8;
 
-    /** Indeks kolom berkas['bahaya']: [hid, a, an, sn, bn, p, n1, k1, c1, n2, k2, c2, kt, faktor, proses]. */
-    private const B_HID = 0, B_AN = 2, B_SN = 3, B_BN = 4, B_P = 5, B_N1 = 6, B_K1 = 7, B_C1 = 8, B_N2 = 9, B_K2 = 10, B_C2 = 11, B_KT = 12, B_PROSES = 14;
+    /**
+     * Indeks kolom berkas['bahaya']: [hid, a, an, sn, bn, p, n1, k1, c1, n2, k2, c2, kt, faktor, proses,
+     * item_sumber_observasi, item_sumber_oak, item_sumber_ketidaksesuaian (3 terakhir ditambahkan 4 Des 2026)].
+     */
+    private const B_HID = 0, B_AN = 2, B_SN = 3, B_BN = 4, B_P = 5, B_N1 = 6, B_K1 = 7, B_C1 = 8, B_N2 = 9, B_K2 = 10, B_C2 = 11, B_KT = 12, B_PROSES = 14,
+        B_ISO = 15, B_IOK = 16, B_IKET = 17;
 
     public function __construct(private readonly DrmRepository $repo)
     {
@@ -43,6 +47,12 @@ final class DrmRaporPja
         $s = strtoupper(trim($sid));
 
         return preg_match('/^[A-Z0-9]{3,20}$/', $s) ? $s : null;
+    }
+
+    /** Teks item_sumber_* (label master, bisa berisi beberapa baris dipisah newline) jadi daftar bersih. */
+    private static function pisahItemSumber(string $teks): array
+    {
+        return array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $teks) ?: [])));
     }
 
     /**
@@ -146,6 +156,7 @@ final class DrmRaporPja
                 'k1' => (string) ($x[self::B_K1] ?? ''), 'c1' => (string) ($x[self::B_C1] ?? ''),
                 'n2' => (string) ($x[self::B_N2] ?? ''), 'k2' => (string) ($x[self::B_K2] ?? ''), 'c2' => (string) ($x[self::B_C2] ?? ''),
                 'kt' => (string) ($x[self::B_KT] ?? ''), 'proses' => (string) ($x[self::B_PROSES] ?? 'X'),
+                'iso' => (string) ($x[self::B_ISO] ?? ''), 'iok' => (string) ($x[self::B_IOK] ?? ''), 'iket' => (string) ($x[self::B_IKET] ?? ''),
             ];
         }
 
@@ -223,6 +234,14 @@ final class DrmRaporPja
                 'n1' => $h['n1'] ?? '', 'k1' => $h['k1'] ?? '', 'c1' => $h['c1'] ?? '',
                 'n2' => $h['n2'] ?? '', 'k2' => $h['k2'] ?? '', 'c2' => $h['c2'] ?? '',
                 'kontrol' => $kontrol,
+                // Lewat mana bahaya ini BISA dilaporkan (keputusan user 4 Des 2026, untuk baris Open Risk yang
+                // belum ada laporan SAP sama sekali): item_sumber_* (label master) bisa berisi beberapa baris
+                // dipisah newline, ditampilkan sebagai daftar jenis label SAP yang relevan untuk baris ini.
+                'lapor' => [
+                    'obs' => self::pisahItemSumber((string) ($h['iso'] ?? '')),
+                    'oak' => self::pisahItemSumber((string) ($h['iok'] ?? '')),
+                    'ket' => self::pisahItemSumber((string) ($h['iket'] ?? '')),
+                ],
                 'masalah' => array_values(array_filter([
                     $bit & 1 ? 'belum closed' : null, $bit & 2 ? 'berulang' : null, $bit & 4 ? 'OAK Stop' : null, $bit & 8 ? 'butir OAK tidak sesuai' : null,
                 ])),

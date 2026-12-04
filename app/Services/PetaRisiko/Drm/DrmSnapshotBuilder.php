@@ -26,8 +26,9 @@ class DrmSnapshotBuilder
     /** Kolom baris aktivitas × detail lokasi di file PJA (array posisi, dipakai juga oleh JS). */
     public const KOLOM_AKT = ['dl', 'a', 'bahaya', 'k', 'g', 't', 'x', 'gOpen', 'gUlang', 'gStop', 'sig', 'high', 'terakhir', 'strip', 'viaBukti', 'proses'];
 
-    /** Kolom baris bahaya HIRA di file PJA. */
-    public const KOLOM_BAHAYA = ['hid', 'a', 'aktivitas', 'sub', 'bahaya', 'potensi', 'n1', 'k1', 'c1', 'n2', 'k2', 'c2', 'kontrol', 'faktor', 'proses'];
+    /** Kolom baris bahaya HIRA di file PJA. 3 terakhir (item sumber label master) ditambahkan 4 Des 2026. */
+    public const KOLOM_BAHAYA = ['hid', 'a', 'aktivitas', 'sub', 'bahaya', 'potensi', 'n1', 'k1', 'c1', 'n2', 'k2', 'c2', 'kontrol', 'faktor', 'proses',
+        'item_sumber_observasi', 'item_sumber_oak', 'item_sumber_ketidaksesuaian'];
 
     private const TEMUAN_MAKS_PER_PJA = 400;
 
@@ -848,7 +849,8 @@ class DrmSnapshotBuilder
         } else {
             $sumber = array_merge(...array_map(fn ($a) => $hiraPerA[$a] ?? [], array_unique(array_map(fn ($r) => $r['a'], $baris))));
         }
-        $bahaya = array_map(fn ($h) => [$h['hid'], $h['a'], $h['an'], $h['sn'], $h['bn'], $h['p'], $h['n1'], $h['k1'], $h['c1'], $h['n2'], $h['k2'], $h['c2'], $h['kt'], $h['faktor'], $h['proses'] ?? 'X'], $sumber);
+        $bahaya = array_map(fn ($h) => [$h['hid'], $h['a'], $h['an'], $h['sn'], $h['bn'], $h['p'], $h['n1'], $h['k1'], $h['c1'], $h['n2'], $h['k2'], $h['c2'], $h['kt'], $h['faktor'], $h['proses'] ?? 'X',
+            $h['iso'] ?? '', $h['iok'] ?? '', $h['iket'] ?? ''], $sumber);
 
         // Personil = penugasan m_pja_emp pada PJA BC ini + PJA Mitra anaknya (dicocokkan lewat ID, bukan nama).
         $idPja = array_flip([(string) $info['id'], ...array_map('strval', array_column($info['mitra'], 'id'))]);
