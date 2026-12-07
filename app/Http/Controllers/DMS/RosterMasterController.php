@@ -23,8 +23,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -289,8 +287,14 @@ final class RosterMasterController extends Controller
         ]);
     }
 
-    /** Download Excel tab People: semua baris yang cocok filter aktif (pt/site/dept/q), bukan hanya halaman yang tampil. */
-    public function overviewPeopleUnduh(Request $request, DmsRosterPeopleService $people): StreamedResponse
+    /**
+     * Download Excel tab People: karyawan yang cocok filter aktif (pt/site/dept/q), dengan jadwal
+     * roster harian satu bulan (format "ROSTER KERJA KARYAWAN", sama dengan Template Upload / Download
+     * Edit Roster) — bukan cuma status "Disetujui/Otomatis", tapi kode roster tiap tanggal (D1-D13,
+     * N1-N7, OFF, CT, dst). Identitas (nama/perusahaan/jabatan/site) dari karyawan aktif ClickHouse;
+     * jadwal dari roster gabungan lintas perusahaan per SID (DmsRosterMasterEditService::grid).
+     */
+    public function overviewPeopleUnduh(Request $request, DmsRosterPeopleService $people, DmsRosterMasterEditService $gabungan): StreamedResponse
     {
         $opsi = $people->opsi();
         abort_if($opsi === null, 503, 'Data karyawan aktif tidak bisa dibaca: ClickHouse OBDS tidak terjangkau dari server ini.');
@@ -304,45 +308,40 @@ final class RosterMasterController extends Controller
             .number_format($total, 0, ',', '.').' karyawan (maks '.number_format(DmsRosterPeopleService::MAKS_UNDUH, 0, ',', '.')
             .'). Pilih satu perusahaan/site atau persempit pencarian.');
 
+        $minta = (string) $request->query('bulan', '');
+        $bulan = preg_match('/^\d{4}-\d{2}$/', $minta) === 1
+            ? CarbonImmutable::createFromFormat('!Y-m', $minta) : CarbonImmutable::now()->startOfMonth();
+        $dari = $bulan->startOfMonth();
+        $sampai = $bulan->endOfMonth();
+
         $baris = $people->semua($opsi, $pt, $site, $cari, $dept);
-        $statusSid = DmsRosterPeopleService::statusRoster(array_column($baris, 'sid'));
-        $labelRoster = static function (?array $st): string {
-            if ($st === null) {
-                return 'Belum ada';
+        $jadwalPerSid = [];
+        foreach (array_chunk(array_column($baris, 'sid'), 1000) as $potongan) {
+            $grid = $gabungan->grid(null, $dari, $sampai, '', 1, count($potongan), '', $potongan);
+            foreach ($grid['karyawan'] as $k) {
+                $jadwalPerSid[$k['sid']] = $k['jadwal'];
             }
-
-            return $st['otomatis'] ? 'Otomatis' : ($st['disetujui'] ? 'Disetujui' : 'Menunggu approval');
-        };
-
-        $spreadsheet = new Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('People');
-        $headers = ['No', 'SID', 'Nama', 'Mulai Kerja', 'Perusahaan', 'Site', 'Departemen', 'Divisi',
-            'Jabatan Struktural', 'Jabatan Fungsional', 'Permit', 'Status Roster'];
-        foreach ($headers as $i => $judul) {
-            $cell = $sheet->getCell([$i + 1, 1]);
-            $cell->setValue($judul);
-            $sheet->getStyle($cell->getCoordinate())->applyFromArray([
-                'font' => ['bold' => true],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E8F0FE']],
-            ]);
-        }
-        foreach ($baris as $i => $k) {
-            $sheet->fromArray([
-                $i + 1, $k['sid'], $k['nama'], $k['mulai'] ?? '', $k['perusahaan'], $k['site'] !== '' ? $k['site'] : 'Tanpa site',
-                $k['departemen'], $k['divisi'], $k['jabatan'], $k['fungsional'], $k['permit'],
-                $labelRoster($statusSid[$k['sid']] ?? null),
-            ], null, 'A'.($i + 2));
-        }
-        foreach (range(1, count($headers)) as $col) {
-            $sheet->getColumnDimensionByColumn($col)->setAutoSize(true);
         }
 
+        $karyawan = array_map(static fn (array $k): array => [
+            'sid' => $k['sid'], 'nama' => $k['nama'], 'perusahaan' => $k['perusahaan'],
+            'jabatan' => $k['fungsional'] !== '' ? $k['fungsional'] : $k['jabatan'],
+            'site' => $k['site'] !== '' ? $k['site'] : 'Tanpa site',
+            'jadwal' => array_map(static fn (array $h): string => (string) $h['kode'], $jadwalPerSid[$k['sid']] ?? []),
+        ], $baris);
+
+        // Ribuan karyawan × puluhan hari: PhpSpreadsheet butuh memori & waktu lebih dari bawaan.
+        @set_time_limit(300);
+        $batas = (string) ini_get('memory_limit');
+        if ($batas !== '-1' && (function_exists('ini_parse_quantity') ? ini_parse_quantity($batas) : (int) $batas) < 1024 ** 3) {
+            ini_set('memory_limit', '1024M');
+        }
+        $writer = new Xlsx($this->service->template($dari, $sampai, $karyawan));
         $nama = 'people_'.Str::slug($pt !== '' ? $pt : 'semua_perusahaan', '_')
-            .($site !== '' ? '_'.Str::slug($site, '_') : '').'_'.now()->format('Y-m-d').'.xlsx';
+            .($site !== '' ? '_'.Str::slug($site, '_') : '').'_'.$bulan->format('Y-m').'.xlsx';
 
-        return response()->streamDownload(static function () use ($spreadsheet): void {
-            (new Xlsx($spreadsheet))->save('php://output');
+        return response()->streamDownload(static function () use ($writer): void {
+            $writer->save('php://output');
         }, $nama, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
