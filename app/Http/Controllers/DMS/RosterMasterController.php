@@ -22,6 +22,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -284,6 +287,63 @@ final class RosterMasterController extends Controller
             'baris' => $data['baris'], 'total' => $data['total'], 'halaman' => $halaman, 'perHalaman' => self::PER_HALAMAN_PEOPLE,
             'statusSid' => DmsRosterPeopleService::statusRoster(array_column($data['baris'], 'sid')),
         ]);
+    }
+
+    /** Download Excel tab People: semua baris yang cocok filter aktif (pt/site/dept/q), bukan hanya halaman yang tampil. */
+    public function overviewPeopleUnduh(Request $request, DmsRosterPeopleService $people): StreamedResponse
+    {
+        $opsi = $people->opsi();
+        abort_if($opsi === null, 503, 'Data karyawan aktif tidak bisa dibaca: ClickHouse OBDS tidak terjangkau dari server ini.');
+        [$pt, $site] = $this->filterPeople($request, $opsi);
+        [, $dept] = $this->filterDept($request, $people, $opsi, $pt, $site);
+        $cari = mb_substr(trim((string) $request->query('q', '')), 0, 60);
+
+        $total = $people->hitung($opsi, $pt, $site, $cari, $dept);
+        abort_if($total === 0, 404, 'Tidak ada karyawan yang cocok dengan filter ini.');
+        abort_if($total > DmsRosterPeopleService::MAKS_UNDUH, 422, 'Terlalu banyak untuk satu file: '
+            .number_format($total, 0, ',', '.').' karyawan (maks '.number_format(DmsRosterPeopleService::MAKS_UNDUH, 0, ',', '.')
+            .'). Pilih satu perusahaan/site atau persempit pencarian.');
+
+        $baris = $people->semua($opsi, $pt, $site, $cari, $dept);
+        $statusSid = DmsRosterPeopleService::statusRoster(array_column($baris, 'sid'));
+        $labelRoster = static function (?array $st): string {
+            if ($st === null) {
+                return 'Belum ada';
+            }
+
+            return $st['otomatis'] ? 'Otomatis' : ($st['disetujui'] ? 'Disetujui' : 'Menunggu approval');
+        };
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('People');
+        $headers = ['No', 'SID', 'Nama', 'Mulai Kerja', 'Perusahaan', 'Site', 'Departemen', 'Divisi',
+            'Jabatan Struktural', 'Jabatan Fungsional', 'Permit', 'Status Roster'];
+        foreach ($headers as $i => $judul) {
+            $cell = $sheet->getCell([$i + 1, 1]);
+            $cell->setValue($judul);
+            $sheet->getStyle($cell->getCoordinate())->applyFromArray([
+                'font' => ['bold' => true],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E8F0FE']],
+            ]);
+        }
+        foreach ($baris as $i => $k) {
+            $sheet->fromArray([
+                $i + 1, $k['sid'], $k['nama'], $k['mulai'] ?? '', $k['perusahaan'], $k['site'] !== '' ? $k['site'] : 'Tanpa site',
+                $k['departemen'], $k['divisi'], $k['jabatan'], $k['fungsional'], $k['permit'],
+                $labelRoster($statusSid[$k['sid']] ?? null),
+            ], null, 'A'.($i + 2));
+        }
+        foreach (range(1, count($headers)) as $col) {
+            $sheet->getColumnDimensionByColumn($col)->setAutoSize(true);
+        }
+
+        $nama = 'people_'.Str::slug($pt !== '' ? $pt : 'semua_perusahaan', '_')
+            .($site !== '' ? '_'.Str::slug($site, '_') : '').'_'.now()->format('Y-m-d').'.xlsx';
+
+        return response()->streamDownload(static function () use ($spreadsheet): void {
+            (new Xlsx($spreadsheet))->save('php://output');
+        }, $nama, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     /** Tab Org chart: perusahaan → site → departemen → tingkat jabatan (jumlah dihitung ClickHouse). */

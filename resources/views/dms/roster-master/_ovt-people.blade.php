@@ -14,6 +14,13 @@
       </div>
       <button type="submit" class="btn btn-sm btn-primary-600 px-16">Terapkan</button>
     </form>
+    @if ($tersedia)
+      <a href="{{ route('dms.master-roster.overview.people.unduh', array_filter(['pt' => $pt, 'site' => $site, 'dept' => $dept, 'q' => $cari])) }}"
+        class="btn btn-sm btn-outline-primary-600 radius-8 d-inline-flex align-items-center gap-1"
+        title="Download semua baris yang cocok filter ini ({{ number_format($total, 0, ',', '.') }} karyawan) sebagai Excel">
+        <iconify-icon icon="solar:file-download-bold" class="text-md"></iconify-icon> Excel
+      </a>
+    @endif
   </div>
 
   @if (! $tersedia)

@@ -35,6 +35,9 @@ final class DmsRosterPeopleService
 
     private const SID_BATCH = 1000;
 
+    /** Batas baris download Excel tab People (lebih banyak dari ini: minta pilih perusahaan/filter lebih sempit). */
+    public const MAKS_UNDUH = 50000;
+
     /** Urutan tingkat jabatan fungsional di Org chart (atas → bawah); lainnya di akhir. */
     public const URUTAN_JABATAN = [
         'Presiden Direktur', 'Direktur', 'General Manager', 'Manager', 'Superintendent',
@@ -101,6 +104,29 @@ final class DmsRosterPeopleService
             .' ORDER BY pt, nama LIMIT '.max(1, $perHalaman).' OFFSET '.max(0, ($halaman - 1) * $perHalaman));
 
         return ['baris' => array_map([self::class, 'rapikan'], $baris), 'total' => $total];
+    }
+
+    /**
+     * Semua baris tab People yang cocok filter (tanpa paging) — untuk download Excel.
+     * Dibatasi MAKS_UNDUH baris; panggil hitung() dulu untuk tahu batas itu terlampaui atau tidak.
+     *
+     * @param  array<string, array<string, int>>  $opsi
+     * @return list<array<string,mixed>>
+     */
+    public function semua(array $opsi, string $pt, string $site, string $cari, string $dept = ''): array
+    {
+        $where = self::saringan($opsi, $pt, $site, $cari, $dept);
+
+        return array_map([self::class, 'rapikan'], $this->clickhouse->select(
+            'SELECT '.self::KOLOM_ORANG.' FROM '.self::T.' FINAL WHERE '.$where.' ORDER BY pt, nama LIMIT '.self::MAKS_UNDUH
+        ));
+    }
+
+    /** Jumlah baris tab People yang cocok filter — dipakai download Excel untuk cek batas MAKS_UNDUH. */
+    public function hitung(array $opsi, string $pt, string $site, string $cari, string $dept = ''): int
+    {
+        return (int) ($this->clickhouse->select('SELECT count() AS n FROM '.self::T.' FINAL WHERE '
+            .self::saringan($opsi, $pt, $site, $cari, $dept))[0]['n'] ?? 0);
     }
 
     /**

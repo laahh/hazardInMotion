@@ -835,6 +835,7 @@ Route::middleware(['auth', 'evaluasi-well.mitra-only'])->group(function () {
             Route::get('/overview/jadwal', 'overviewJadwal')->name('overview.jadwal');
             Route::get('/overview/kurang', 'overviewKurang')->name('overview.kurang');
             Route::get('/overview/people', 'overviewPeople')->name('overview.people');
+            Route::get('/overview/people/unduh', 'overviewPeopleUnduh')->name('overview.people.unduh');
             Route::get('/overview/org', 'overviewOrg')->name('overview.org');
             Route::get('/overview/time-off', 'overviewTimeOff')->name('overview.time-off');
             // Edit Roster: hanya user yang di-assign, hanya perusahaannya.
