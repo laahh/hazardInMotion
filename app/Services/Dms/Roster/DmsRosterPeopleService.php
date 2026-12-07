@@ -172,6 +172,62 @@ final class DmsRosterPeopleService
     }
 
     /**
+     * Departemen (beserta jumlah karyawan) untuk SEKUMPULAN perusahaan sekaligus (nama resmi) —
+     * dipakai Edit Roster, yang cakupannya bisa lintas perusahaan ("Perusahaan saya", "Semua").
+     * [] = tidak ada perusahaan di cakupan (dept kosong, bukan "semua").
+     *
+     * @param  list<string>  $daftarPt
+     * @return array<string, int> departemen => jumlah ('-' = tanpa departemen)
+     */
+    public function departemenUntukPt(array $daftarPt): array
+    {
+        if ($daftarPt === []) {
+            return [];
+        }
+        $kunci = 'dms_roster:people:dept_pt:v1:'.md5(implode('|', $daftarPt));
+
+        return Cache::remember($kunci, self::TTL_OPSI, function () use ($daftarPt): array {
+            $out = [];
+            foreach ($this->clickhouse->select('SELECT '.self::KOLOM_DEPT.' AS d, count() AS n FROM '.self::T
+                .' FINAL WHERE '.self::dasar().' AND '.self::wherePtResmi($daftarPt).' GROUP BY d') as $r) {
+                $out[(string) $r['d'] === '' ? '-' : (string) $r['d']] = (int) $r['n'];
+            }
+            uksort($out, static fn ($a, $b): int => strnatcasecmp((string) $a, (string) $b));
+
+            return $out;
+        });
+    }
+
+    /**
+     * SID karyawan (huruf besar) satu departemen, dalam sekumpulan perusahaan (nama resmi) —
+     * pasangan departemenUntukPt(), dipakai menyaring tabel gabungan Edit Roster per SID.
+     *
+     * @param  list<string>  $daftarPt
+     * @return list<string>
+     */
+    public function sidUntukPtDept(array $daftarPt, string $dept): array
+    {
+        if ($daftarPt === [] || $dept === '') {
+            return [];
+        }
+        $q = [RfidClickHouseClient::class, 'quote'];
+        $where = self::dasar().' AND '.self::wherePtResmi($daftarPt).' AND '.self::KOLOM_DEPT.' = '.$q($dept === '-' ? '' : $dept);
+
+        return array_map(
+            static fn (array $r): string => mb_strtoupper(trim((string) $r['sid'])),
+            $this->clickhouse->select("SELECT upperUTF8(trimBoth(ifNull(kode_sid, ''))) AS sid FROM ".self::T.' FINAL WHERE '.$where),
+        );
+    }
+
+    /** WHERE perusahaan IN (daftar nama resmi) — bagian dari saringan() tapi untuk banyak perusahaan sekaligus. */
+    private static function wherePtResmi(array $daftarPt): string
+    {
+        $q = [RfidClickHouseClient::class, 'quote'];
+
+        return self::KOLOM_PT.' IN ('.implode(',', array_map($q, $daftarPt === [] ? [''] : $daftarPt)).')';
+    }
+
+    /**
      * Departemen (beserta jumlah karyawan) untuk perusahaan/site terpilih — pilihan filter.
      * Dihitung ClickHouse, di-cache 30 menit.
      *

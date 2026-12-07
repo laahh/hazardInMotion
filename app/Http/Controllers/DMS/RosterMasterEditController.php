@@ -11,6 +11,7 @@ use App\Services\Dms\Roster\DmsRosterApproverDepartemen;
 use App\Services\Dms\Roster\DmsRosterCakupanReader;
 use App\Services\Dms\Roster\DmsRosterMasterEditService;
 use App\Services\Dms\Roster\DmsRosterMasterService;
+use App\Services\Dms\Roster\DmsRosterPeopleService;
 use App\Services\Dms\Roster\DmsRosterSyncService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -54,6 +55,7 @@ class RosterMasterEditController extends Controller
         private readonly DmsRosterMasterService $master,
         private readonly DmsRosterCakupanReader $cakupan,
         private readonly DmsRosterApproverDepartemen $approverDepartemen,
+        private readonly DmsRosterPeopleService $people,
     ) {}
 
     public function index(Request $request): View
@@ -62,6 +64,7 @@ class RosterMasterEditController extends Controller
             'assignment' => $assignment, 'ejaanSaya' => $ejaanSaya, 'daftarPt' => $daftarPt, 'pt' => $pt,
             'ejaan' => $ejaan, 'rentang' => $rentang, 'bulan' => $bulan, 'cari' => $cari,
             'departemen' => $departemen, 'sidDepartemen' => $sidDepartemen, 'hanyaSid' => $hanyaSid,
+            'deptOpsi' => $deptOpsi, 'dept' => $dept,
         ] = $this->filter($request);
 
         $halaman = max(1, (int) $request->query('hal', 1));
@@ -98,6 +101,8 @@ class RosterMasterEditController extends Controller
             'perHalaman' => self::PER_HALAMAN,
             'totalHalaman' => max(1, (int) ceil($grid['total'] / self::PER_HALAMAN)),
             'cari' => $cari,
+            'deptOpsi' => $deptOpsi,
+            'dept' => $dept,
             'riwayat' => $this->edit->riwayat($ejaan),
             'adaLog' => DmsRosterMasterEditService::adaLog(),
         ]);
@@ -178,9 +183,9 @@ class RosterMasterEditController extends Controller
      */
     public function unduh(Request $request): StreamedResponse|RedirectResponse
     {
-        ['pt' => $pt, 'ejaan' => $ejaan, 'bulan' => $bulan, 'cari' => $cari, 'hanyaSid' => $hanyaSid] = $this->filter($request);
+        ['pt' => $pt, 'ejaan' => $ejaan, 'bulan' => $bulan, 'cari' => $cari, 'hanyaSid' => $hanyaSid, 'dept' => $dept] = $this->filter($request);
         $kembali = static fn (string $pesan): RedirectResponse => redirect()
-            ->route('dms.master-roster.edit.index', array_filter($request->only(['pt', 'bulan', 'q'])))
+            ->route('dms.master-roster.edit.index', array_filter($request->only(['pt', 'bulan', 'q', 'dept'])))
             ->with('error', $pesan);
         if ($bulan === null) {
             return $kembali('Belum ada roster untuk di-download.');
@@ -229,7 +234,8 @@ class RosterMasterEditController extends Controller
             '__saya' => 'perusahaan_saya',
             default => DmsRosterSyncService::kodePt($pt),
         };
-        $nama = 'roster_'.Str::slug($label, '_').'_'.$bulan->format('Y-m').($cari !== '' ? '_'.Str::slug($cari, '_') : '').'.xlsx';
+        $nama = 'roster_'.Str::slug($label, '_').($dept !== '' ? '_'.Str::slug($dept, '_') : '')
+            .'_'.$bulan->format('Y-m').($cari !== '' ? '_'.Str::slug($cari, '_') : '').'.xlsx';
 
         return response()->streamDownload(static function () use ($writer): void {
             $writer->save('php://output');
@@ -239,7 +245,7 @@ class RosterMasterEditController extends Controller
     /**
      * Filter halaman Edit Roster dari query string, dipakai index & download.
      *
-     * @return array{assignment:list<string>,ejaanSaya:list<string>,daftarPt:list<array{nama:string,ejaan:list<string>}>,pt:string,ejaan:?list<string>,rentang:?array{dari:CarbonImmutable,sampai:CarbonImmutable},bulan:?CarbonImmutable,cari:string}
+     * @return array{assignment:list<string>,ejaanSaya:list<string>,daftarPt:list<array{nama:string,ejaan:list<string>}>,pt:string,ejaan:?list<string>,rentang:?array{dari:CarbonImmutable,sampai:CarbonImmutable},bulan:?CarbonImmutable,cari:string,deptOpsi:array<string,int>,dept:string}
      */
     private function filter(Request $request): array
     {
@@ -263,6 +269,36 @@ class RosterMasterEditController extends Controller
             $pt = $assignment !== [] ? '__saya' : ($departemen !== null ? '__dept' : '__semua');
         }
         $hanyaSid = $pt === '__dept' ? $sidDepartemen : null;
+
+        // Filter Departemen: pilihannya tergantung cakupan perusahaan $pt (bisa lintas perusahaan untuk
+        // "Perusahaan saya" / "Semua"), departemen per SID dari karyawan aktif ClickHouse (sama dengan tab
+        // People Overview Roster) — roster sendiri tidak menyimpan departemen.
+        $ptResmi = match (true) {
+            $pt === '__semua' => array_column($daftarPt, 'nama'),
+            $pt === '__saya' => $assignment,
+            $pt === '__dept' => DmsRosterApproverDepartemen::daftarPerusahaan(),
+            default => [$pt],
+        };
+        try {
+            $deptOpsi = $this->people->departemenUntukPt($ptResmi);
+        } catch (Throwable $e) {
+            report($e);
+            $deptOpsi = [];
+        }
+        $dept = (string) $request->query('dept', '');
+        if (! isset($deptOpsi[$dept])) {
+            $dept = '';
+        }
+        if ($dept !== '') {
+            try {
+                $sidDept = $this->people->sidUntukPtDept($ptResmi, $dept);
+            } catch (Throwable $e) {
+                report($e);
+                $sidDept = [];
+            }
+            $hanyaSid = $hanyaSid === null ? $sidDept : array_values(array_intersect($hanyaSid, $sidDept));
+        }
+
         $ejaan = match ($pt) {
             '__semua' => null,
             '__saya' => $ejaanSaya,
@@ -296,6 +332,8 @@ class RosterMasterEditController extends Controller
             'departemen' => $departemen,
             'sidDepartemen' => $sidDepartemen,
             'hanyaSid' => $hanyaSid,
+            'deptOpsi' => $deptOpsi,
+            'dept' => $dept,
         ];
     }
 

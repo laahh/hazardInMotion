@@ -269,6 +269,14 @@ final class RosterMasterController extends Controller
         return array_map(static fn (array $s): array => array_map('strval', array_keys($s)), $opsi);
     }
 
+    /** Filter bulan (?bulan=YYYY-MM) tab People / Time off — tidak valid atau kosong = bulan berjalan. */
+    private static function filterBulan(Request $request): CarbonImmutable
+    {
+        $minta = (string) $request->query('bulan', '');
+
+        return preg_match('/^\d{4}-\d{2}$/', $minta) === 1 ? CarbonImmutable::createFromFormat('!Y-m', $minta) : CarbonImmutable::now()->startOfMonth();
+    }
+
     /** Tab People: direktori karyawan aktif + status roster per orang (query per halaman). */
     public function overviewPeople(Request $request, DmsRosterPeopleService $people): View
     {
@@ -284,6 +292,8 @@ final class RosterMasterController extends Controller
             'opsi' => self::opsiView($opsi ?? []), 'pt' => $pt, 'site' => $site, 'depts' => $depts, 'dept' => $dept, 'cari' => $cari,
             'baris' => $data['baris'], 'total' => $data['total'], 'halaman' => $halaman, 'perHalaman' => self::PER_HALAMAN_PEOPLE,
             'statusSid' => DmsRosterPeopleService::statusRoster(array_column($data['baris'], 'sid')),
+            // Bulan hanya dipakai download Excel (jadwal harian), bukan tabel di layar ini.
+            'bulan' => self::filterBulan($request),
         ]);
     }
 
@@ -308,9 +318,7 @@ final class RosterMasterController extends Controller
             .number_format($total, 0, ',', '.').' karyawan (maks '.number_format(DmsRosterPeopleService::MAKS_UNDUH, 0, ',', '.')
             .'). Pilih satu perusahaan/site atau persempit pencarian.');
 
-        $minta = (string) $request->query('bulan', '');
-        $bulan = preg_match('/^\d{4}-\d{2}$/', $minta) === 1
-            ? CarbonImmutable::createFromFormat('!Y-m', $minta) : CarbonImmutable::now()->startOfMonth();
+        $bulan = self::filterBulan($request);
         $dari = $bulan->startOfMonth();
         $sampai = $bulan->endOfMonth();
 
@@ -370,8 +378,7 @@ final class RosterMasterController extends Controller
         $opsi = $people->opsi();
         [$pt, $site] = $this->filterPeople($request, $opsi ?? []);
         [$depts, $dept] = $this->filterDept($request, $people, $opsi, $pt, $site);
-        $minta = (string) $request->query('bulan', '');
-        $bulan = preg_match('/^\d{4}-\d{2}$/', $minta) === 1 ? CarbonImmutable::createFromFormat('!Y-m', $minta) : CarbonImmutable::now()->startOfMonth();
+        $bulan = self::filterBulan($request);
 
         $tanggal = [];
         for ($t = $bulan->startOfMonth(); $t->lte($bulan->endOfMonth()); $t = $t->addDay()) {

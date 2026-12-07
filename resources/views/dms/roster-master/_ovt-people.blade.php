@@ -12,12 +12,16 @@
         <label class="form-label text-sm fw-medium mb-4">Cari</label>
         <input type="search" name="q" value="{{ $cari }}" class="form-control form-control-sm" placeholder="SID, nama, departemen…">
       </div>
+      <div>
+        <label class="form-label text-sm fw-medium mb-4">Bulan roster (download Excel)</label>
+        <input type="month" name="bulan" value="{{ $bulan->format('Y-m') }}" class="form-control form-control-sm">
+      </div>
       <button type="submit" class="btn btn-sm btn-primary-600 px-16">Terapkan</button>
     </form>
     @if ($tersedia)
-      <a href="{{ route('dms.master-roster.overview.people.unduh', array_filter(['pt' => $pt, 'site' => $site, 'dept' => $dept, 'q' => $cari])) }}"
+      <a href="{{ route('dms.master-roster.overview.people.unduh', array_filter(['pt' => $pt, 'site' => $site, 'dept' => $dept, 'q' => $cari, 'bulan' => $bulan->format('Y-m')])) }}"
         class="btn btn-sm btn-outline-primary-600 radius-8 d-inline-flex align-items-center gap-1"
-        title="Download semua baris yang cocok filter ini ({{ number_format($total, 0, ',', '.') }} karyawan) sebagai Excel">
+        title="Download semua baris yang cocok filter ini ({{ number_format($total, 0, ',', '.') }} karyawan) beserta jadwal roster {{ $bulan->locale('id')->translatedFormat('F Y') }} sebagai Excel">
         <iconify-icon icon="solar:file-download-bold" class="text-md"></iconify-icon> Excel
       </a>
     @endif
