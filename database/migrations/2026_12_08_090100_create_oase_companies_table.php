@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Master perusahaan/mitra kerja untuk modul OASe (Mini CA). Isolasi dari
+ * tabel `companies` modul lain supaya tidak terikat skema/kebutuhan modul
+ * tersebut (lihat catatan di dms_roster_master_akses untuk alasan serupa).
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('oase_companies', function (Blueprint $table) {
+            $table->id();
+            $table->string('name', 150)->unique();
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('oase_companies');
+    }
+};

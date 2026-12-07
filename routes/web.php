@@ -1023,6 +1023,9 @@ Route::middleware(['auth', 'evaluasi-well.mitra-only'])->group(function () {
     // Route modul Pembatasan LV
     require __DIR__ . '/PembatasanLV/pembatasan_lv.php';
 
+    // Route modul OASe (Mini CA)
+    require __DIR__ . '/OASe/oase.php';
+
     // Route modul Auto Banned
     require __DIR__ . '/AutoBanned/auto_banned.php';
 

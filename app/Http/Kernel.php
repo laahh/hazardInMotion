@@ -69,5 +69,6 @@ class Kernel extends HttpKernel
         'evaluasi-well.mitra-only' => \App\Http\Middleware\SportEvaluationMitraOnlyAccess::class,
         'er.role' => \App\Http\Middleware\EnsureEmergencyResponseRole::class,
         'isc.role' => \App\Http\Middleware\EnsureIscRole::class,
+        'oase.role' => \App\Http\Middleware\EnsureOaseRole::class,
     ];
 }
