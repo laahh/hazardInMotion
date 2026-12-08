@@ -81,7 +81,7 @@ class User extends Authenticatable
             })->exists();
         }
         
-        return $this->roles()->where('id', $role->id)->exists();
+        return $this->roles()->where('roles.id', $role->id)->exists();
     }
 
     /**

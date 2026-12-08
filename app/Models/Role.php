@@ -40,7 +40,7 @@ class Role extends Model
             return $this->permissions()->where('slug', $permission)->exists();
         }
         
-        return $this->permissions()->where('id', $permission->id)->exists();
+        return $this->permissions()->where('permissions.id', $permission->id)->exists();
     }
 
     /**
