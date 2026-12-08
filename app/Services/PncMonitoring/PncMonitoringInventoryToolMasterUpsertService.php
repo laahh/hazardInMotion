@@ -83,8 +83,8 @@ final class PncMonitoringInventoryToolMasterUpsertService
                 $values['rule_type'] = in_array($ruleType, ['dont', "don't"], true) ? 'dont' : 'do';
             }
             if (array_key_exists('level_resiko', $values)) {
-                $levelResiko = ucfirst(mb_strtolower(trim((string) ($values['level_resiko'] ?? ''))));
-                $values['level_resiko'] = in_array($levelResiko, ['Low', 'Medium', 'High'], true) ? $levelResiko : null;
+                $levelResiko = ucwords(mb_strtolower(trim((string) ($values['level_resiko'] ?? ''))));
+                $values['level_resiko'] = in_array($levelResiko, ['Kritis', 'Non Kritis'], true) ? $levelResiko : null;
             }
             foreach ($config['fields'] as $field) {
                 if (($values[$field] ?? '') === '' && $field !== $config['fields'][0]) {

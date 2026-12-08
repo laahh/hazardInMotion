@@ -46,7 +46,7 @@ final class PncMonitoringInventoryToolMasterRequest extends FormRequest
             'checklist_items' => ['nullable', 'array'],
             'checklist_items.*.komponen_diperiksa' => ['nullable', 'string', 'max:200'],
             'checklist_items.*.kriteria_pemeriksaan' => ['nullable', 'string'],
-            'checklist_items.*.level_resiko' => ['nullable', 'string', 'in:Low,Medium,High'],
+            'checklist_items.*.level_resiko' => ['nullable', 'string', 'in:Kritis,Non Kritis'],
 
             'usage_rules' => ['nullable', 'array'],
             'usage_rules.*.rule_type' => ['nullable', 'string', 'in:do,dont'],

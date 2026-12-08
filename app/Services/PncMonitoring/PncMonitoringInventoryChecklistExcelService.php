@@ -76,7 +76,7 @@ final class PncMonitoringInventoryChecklistExcelService
         for ($rowIndex = 2; $rowIndex <= $highestRow; $rowIndex++) {
             $komponen = trim((string) $sheet->getCell([2, $rowIndex])->getValue());
             $kriteria = trim((string) $sheet->getCell([3, $rowIndex])->getValue());
-            $levelResiko = trim((string) $sheet->getCell([4, $rowIndex])->getValue());
+            $levelResiko = ucwords(mb_strtolower(trim((string) $sheet->getCell([4, $rowIndex])->getValue())));
             if ($komponen === '') {
                 continue;
             }
@@ -85,7 +85,7 @@ final class PncMonitoringInventoryChecklistExcelService
                 'sequence' => count($items) + 1,
                 'komponen_diperiksa' => $komponen,
                 'kriteria_pemeriksaan' => $kriteria,
-                'level_resiko' => in_array($levelResiko, ['Low', 'Medium', 'High'], true) ? $levelResiko : null,
+                'level_resiko' => in_array($levelResiko, ['Kritis', 'Non Kritis'], true) ? $levelResiko : null,
             ];
         }
 

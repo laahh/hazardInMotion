@@ -261,8 +261,8 @@
                 </div>
                 <div class="col-3">
                   <select name="checklist_items[{{ $index }}][level_resiko]" class="form-select form-select-sm">
-                    <option value="">Level Resiko</option>
-                    @foreach (['Low', 'Medium', 'High'] as $opt)
+                    <option value="">Kritis / Non Kritis</option>
+                    @foreach (['Kritis', 'Non Kritis'] as $opt)
                       <option value="{{ $opt }}" @selected($item->level_resiko === $opt)>{{ $opt }}</option>
                     @endforeach
                   </select>
@@ -289,10 +289,9 @@
             </div>
             <div class="col-3">
               <select name="checklist_items[__IDX__][level_resiko]" class="form-select form-select-sm">
-                <option value="">Level Resiko</option>
-                <option value="Low">Low</option>
-                <option value="Medium">Medium</option>
-                <option value="High">High</option>
+                <option value="">Kritis / Non Kritis</option>
+                <option value="Kritis">Kritis</option>
+                <option value="Non Kritis">Non Kritis</option>
               </select>
             </div>
             <div class="col-auto">
