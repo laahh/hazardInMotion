@@ -25,10 +25,10 @@
 </div>
 @endif
 
-<div class="row">
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-primary b-r-4 card-body">
+<div class="row g-4">
+    <div class="col-sm-6 col-xl-4 col-xxl">
+        <div class="card o-hidden border-0 mb-0 h-100">
+            <div class="bg-primary b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="calendar"></i></div>
                     <div class="media-body"><span class="m-0">Total Plan</span>
@@ -38,21 +38,23 @@
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-success b-r-4 card-body">
+    <div class="col-sm-6 col-xl-4 col-xxl">
+        <div class="card o-hidden border-0 mb-0 h-100">
+            <div class="bg-success b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="check-square"></i></div>
-                    <div class="media-body"><span class="m-0">Realized ({{ $metrics['realized_pct'] }}% of plan)</span>
-                        <h4 class="mb-0 counter">{{ $metrics['realized'] }}</h4><i class="icon-bg" data-feather="check-square"></i>
+                    <div class="media-body"><span class="m-0">Realized</span>
+                        <h4 class="mb-0 counter">{{ $metrics['realized'] }}</h4>
+                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['realized_pct'] }}% dari plan</span>
+                        <i class="icon-bg" data-feather="check-square"></i>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-info b-r-4 card-body">
+    <div class="col-sm-6 col-xl-4 col-xxl">
+        <div class="card o-hidden border-0 mb-0 h-100">
+            <div class="bg-info b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="clock"></i></div>
                     <div class="media-body"><span class="m-0">On Time</span>
@@ -62,9 +64,9 @@
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-warning b-r-4 card-body">
+    <div class="col-sm-6 col-xl-4 col-xxl">
+        <div class="card o-hidden border-0 mb-0 h-100">
+            <div class="bg-warning b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="alert-triangle"></i></div>
                     <div class="media-body"><span class="m-0">Outside Schedule</span>
@@ -74,9 +76,9 @@
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-secondary b-r-4 card-body">
+    <div class="col-sm-6 col-xl-4 col-xxl">
+        <div class="card o-hidden border-0 mb-0 h-100">
+            <div class="bg-secondary b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="pause-circle"></i></div>
                     <div class="media-body"><span class="m-0">Not Executed</span>

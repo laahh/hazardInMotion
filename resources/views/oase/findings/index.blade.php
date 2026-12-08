@@ -18,10 +18,10 @@
     </div>
 </div>
 
-<div class="row">
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-primary b-r-4 card-body">
+<div class="row g-4">
+    <div class="col-sm-6 col-xl-4">
+        <div class="card o-hidden border-0 mb-0 h-100">
+            <div class="bg-primary b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="file-text"></i></div>
                     <div class="media-body"><span class="m-0">Total Findings</span>
@@ -31,33 +31,37 @@
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-warning b-r-4 card-body">
+    <div class="col-sm-6 col-xl-4">
+        <div class="card o-hidden border-0 mb-0 h-100">
+            <div class="bg-warning b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="folder"></i></div>
-                    <div class="media-body"><span class="m-0">Open ({{ $metrics['open_pct'] }}% of total)</span>
-                        <h4 class="mb-0 counter">{{ $metrics['open'] }}</h4><i class="icon-bg" data-feather="folder"></i>
+                    <div class="media-body"><span class="m-0">Open</span>
+                        <h4 class="mb-0 counter">{{ $metrics['open'] }}</h4>
+                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['open_pct'] }}% dari total</span>
+                        <i class="icon-bg" data-feather="folder"></i>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-success b-r-4 card-body">
+    <div class="col-sm-6 col-xl-4">
+        <div class="card o-hidden border-0 mb-0 h-100">
+            <div class="bg-success b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="check-circle"></i></div>
-                    <div class="media-body"><span class="m-0">Closed ({{ $metrics['closed_pct'] }}% closure)</span>
-                        <h4 class="mb-0 counter">{{ $metrics['closed'] }}</h4><i class="icon-bg" data-feather="check-circle"></i>
+                    <div class="media-body"><span class="m-0">Closed</span>
+                        <h4 class="mb-0 counter">{{ $metrics['closed'] }}</h4>
+                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['closed_pct'] }}% closure rate</span>
+                        <i class="icon-bg" data-feather="check-circle"></i>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-danger b-r-4 card-body">
+    <div class="col-sm-6 col-xl-4">
+        <div class="card o-hidden border-0 mb-0 h-100">
+            <div class="bg-danger b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="alert-octagon"></i></div>
                     <div class="media-body"><span class="m-0">Open Red Risk</span>
@@ -67,9 +71,9 @@
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-secondary b-r-4 card-body">
+    <div class="col-sm-6 col-xl-4">
+        <div class="card o-hidden border-0 mb-0 h-100">
+            <div class="bg-secondary b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="alarm-clock"></i></div>
                     <div class="media-body"><span class="m-0">Overdue CAPA</span>
@@ -79,13 +83,15 @@
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-info b-r-4 card-body">
+    <div class="col-sm-6 col-xl-4">
+        <div class="card o-hidden border-0 mb-0 h-100">
+            <div class="bg-info b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="send"></i></div>
-                    <div class="media-body"><span class="m-0">% BEATS ({{ $metrics['beats_reported'] }}/{{ $metrics['total'] }} dilaporkan)</span>
-                        <h4 class="mb-0 counter">{{ $metrics['beats_pct'] }}%</h4><i class="icon-bg" data-feather="send"></i>
+                    <div class="media-body"><span class="m-0">% BEATS</span>
+                        <h4 class="mb-0 counter">{{ $metrics['beats_pct'] }}%</h4>
+                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['beats_reported'] }}/{{ $metrics['total'] }} dilaporkan</span>
+                        <i class="icon-bg" data-feather="send"></i>
                     </div>
                 </div>
             </div>
