@@ -5,6 +5,7 @@
 <div class="page-header">
     <div class="row">
         <div class="col-sm-8">
+            <div class="text-muted small text-uppercase mb-1">Control Room &middot; {{ now()->format('Y') }}</div>
             <h3>Event Management Overview</h3>
             <p class="text-muted mb-0">End-to-end visibility: planning &rarr; execution &rarr; findings &rarr; corrective action</p>
             <ol class="breadcrumb">
@@ -39,7 +40,9 @@
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="calendar"></i></div>
                     <div class="media-body"><span class="m-0">Total Plan</span>
-                        <h4 class="mb-0 counter">{{ $metrics['total_plan'] }}</h4><i class="icon-bg" data-feather="calendar"></i>
+                        <h4 class="mb-0 counter">{{ $metrics['total_plan'] }}</h4>
+                        <span class="d-block small mt-1 text-nowrap">Event terdaftar</span>
+                        <i class="icon-bg" data-feather="calendar"></i>
                     </div>
                 </div>
             </div>
@@ -79,7 +82,9 @@
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="alert-triangle"></i></div>
                     <div class="media-body"><span class="m-0">Off Schedule</span>
-                        <h4 class="mb-0 counter">{{ $metrics['off_schedule'] }}</h4><i class="icon-bg" data-feather="alert-triangle"></i>
+                        <h4 class="mb-0 counter">{{ $metrics['off_schedule'] }}</h4>
+                        <span class="d-block small mt-1 text-nowrap">Di luar minggu rencana</span>
+                        <i class="icon-bg" data-feather="alert-triangle"></i>
                     </div>
                 </div>
             </div>
@@ -141,9 +146,12 @@
 <div class="row">
     <div class="col-xl-6 box-col-6">
         <div class="card">
-            <div class="card-header pb-0">
-                <h5>Execution by Site</h5>
-                <span class="text-muted small">Completed vs total plan</span>
+            <div class="card-header pb-0 d-flex justify-content-between align-items-start">
+                <div>
+                    <h5>Execution by Site</h5>
+                    <span class="text-muted small">Completed vs total plan</span>
+                </div>
+                <a href="{{ route('oase.execution.index', array_filter(['site' => $siteFilter])) }}" class="btn btn-sm btn-outline-primary">Explore &rarr;</a>
             </div>
             <div class="card-body">
                 @forelse($executionBySite as $site => $row)
@@ -162,9 +170,12 @@
     </div>
     <div class="col-xl-6 box-col-6">
         <div class="card">
-            <div class="card-header pb-0">
-                <h5>Findings &amp; Risk Exposure</h5>
-                <span class="text-muted small">Distribusi jumlah temuan berdasarkan risiko</span>
+            <div class="card-header pb-0 d-flex justify-content-between align-items-start">
+                <div>
+                    <h5>Findings &amp; Risk Exposure</h5>
+                    <span class="text-muted small">Distribusi jumlah temuan berdasarkan risiko</span>
+                </div>
+                <a href="{{ route('oase.findings.index', array_filter(['site' => $siteFilter])) }}" class="btn btn-sm btn-outline-primary">View findings &rarr;</a>
             </div>
             <div class="card-body">
                 <canvas id="riskExposureChart" height="110"></canvas>
@@ -277,7 +288,7 @@
         <div class="card">
             <div class="card-header pb-0">
                 <h5>Critical Findings &amp; Priority CAPA</h5>
-                <span class="text-muted small">Klik untuk melihat detail CAPA</span>
+                <span class="text-muted small">Klik finding untuk melihat detail CAPA</span>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -309,28 +320,34 @@
 </div>
 
 <div class="row">
-    @foreach($classificationDistribution as $group)
-    <div class="col-xl-4 col-md-6">
+    <div class="col-12">
         <div class="card">
             <div class="card-header pb-0">
-                <h5>{{ $group['title'] }}</h5>
+                <h5>Finding Classification Distribution</h5>
+                <span class="text-muted small">Distribusi klasifikasi temuan (Kriteria, Detail Kriteria, Analisa)</span>
             </div>
             <div class="card-body">
-                @forelse($group['rows'] as $row)
-                <div class="d-flex justify-content-between small mb-1">
-                    <span>{{ $row['value'] }}</span>
-                    <b>{{ $row['count'] }} &middot; {{ $row['pct'] }}%</b>
+                <div class="row">
+                    @foreach($classificationDistribution as $group)
+                    <div class="col-lg-4 col-md-6 mb-3 mb-lg-0">
+                        <h6 class="mb-2">{{ $group['title'] }}</h6>
+                        @forelse($group['rows'] as $row)
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span>{{ $row['value'] }}</span>
+                            <b>{{ $row['count'] }} &middot; {{ $row['pct'] }}%</b>
+                        </div>
+                        <div class="progress mb-3" style="height:8px">
+                            <div class="progress-bar bg-primary" style="width:{{ $row['pct'] }}%"></div>
+                        </div>
+                        @empty
+                        <p class="text-muted mb-0">Belum ada data.</p>
+                        @endforelse
+                    </div>
+                    @endforeach
                 </div>
-                <div class="progress mb-3" style="height:8px">
-                    <div class="progress-bar bg-primary" style="width:{{ $row['pct'] }}%"></div>
-                </div>
-                @empty
-                <p class="text-muted mb-0">Belum ada data.</p>
-                @endforelse
             </div>
         </div>
     </div>
-    @endforeach
 </div>
 
 @endsection
