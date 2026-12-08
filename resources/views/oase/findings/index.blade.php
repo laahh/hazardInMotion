@@ -1,6 +1,16 @@
 @extends('layouts.masterOase')
 
 @section('title', 'Findings & CAPA')
+
+@section('css')
+<style>
+    .beats-toggle-icon { transition: transform .2s ease; width: 14px; height: 14px; }
+    .beats-toggle:not(.collapsed) .beats-toggle-icon { transform: rotate(180deg); }
+    tr.beats-panel-row > td { padding: 0 !important; border-top: none; }
+    .beats-panel-body { background: #f8f9fa; border-top: 1px solid #e9ecef; border-bottom: 1px solid #e9ecef; }
+</style>
+@endsection
+
 @section('content')
 <div class="page-header">
     <div class="row">
@@ -154,7 +164,10 @@
             <table class="table table-bordernone table-hover align-middle">
                 <thead>
                     <tr>
-                        <th>ID / Description</th>
+                        <th>Finding ID</th>
+                        <th>Site</th>
+                        <th>Event Theme</th>
+                        <th>Description</th>
                         <th>Critical?</th>
                         <th>PEEPO</th>
                         <th>Risk</th>
@@ -171,8 +184,15 @@
                 </thead>
                 <tbody>
                     @forelse($findings as $finding)
-                    <tr class="{{ $finding->critical_flag ? 'table-danger' : '' }}" style="cursor:pointer" onclick="window.location='{{ route('oase.findings.show', $finding) }}'">
-                        <td><code>{{ $finding->finding_code }}</code><div class="small">{{ \Illuminate\Support\Str::limit($finding->description, 50) }}</div></td>
+                    @php
+                        $draftCount = $finding->beatsReports->where('status', 'draft')->count();
+                        $reportedCount = $finding->beatsReports->where('status', 'reported')->count();
+                    @endphp
+                    <tr id="row-finding-{{ $finding->id }}" class="{{ $finding->critical_flag ? 'table-danger' : '' }}">
+                        <td><a href="{{ route('oase.findings.show', $finding) }}"><code>{{ $finding->finding_code }}</code></a></td>
+                        <td>{{ $finding->site }}</td>
+                        <td>{{ $finding->theme }}</td>
+                        <td>{{ \Illuminate\Support\Str::limit($finding->description, 50) }}</td>
                         <td>{{ $finding->critical_flag ? 'CRITICAL' : '—' }}</td>
                         <td>{{ $finding->peepo ?: '-' }}</td>
                         <td><span class="badge" style="background:{{ match($finding->risk){'Red'=>'#c54c50','Yellow'=>'#d6a33b','Blue'=>'#5685b6','Green'=>'#218b7d',default=>'#87949b'} }}">{{ $finding->risk }}</span></td>
@@ -184,10 +204,91 @@
                         <td>{{ optional($finding->due_date)->format('d M Y') ?: '-' }} @if($finding->isOverdue()) <i data-feather="alert-triangle" class="text-danger" style="width:14px;height:14px"></i> @endif</td>
                         <td><span class="badge badge-secondary">{{ $finding->statusEnum()->label() }}</span></td>
                         <td><code>{{ $finding->event->event_code ?? '-' }}</code></td>
-                        <td>{{ $finding->beatsReports->count() }}</td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-secondary beats-toggle collapsed d-inline-flex align-items-center gap-1" data-bs-toggle="collapse" data-bs-target="#beatsPanel{{ $finding->id }}" aria-expanded="false" aria-controls="beatsPanel{{ $finding->id }}">
+                                BEATS ({{ $finding->beatsReports->count() }})
+                                <i data-feather="chevron-down" class="beats-toggle-icon"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr class="beats-panel-row">
+                        <td colspan="16">
+                            <div class="collapse" id="beatsPanel{{ $finding->id }}">
+                                <div class="p-3 beats-panel-body">
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                        <h6 class="mb-0">BEATS / {{ $finding->finding_code }} &middot; {{ $finding->theme }}</h6>
+                                        <div class="d-flex align-items-center gap-3">
+                                            <span class="small text-muted">{{ $draftCount }} Draft / {{ $reportedCount }} Dilaporkan</span>
+                                            <form method="POST" action="{{ route('oase.beats.report-all', $finding) }}" onsubmit="return confirm('Laporkan semua draft BEATS finding ini?');">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-warning" @disabled($draftCount === 0)>Laporkan Semua BEATS ({{ $draftCount }})</button>
+                                            </form>
+                                            <button type="button" class="btn btn-sm btn-link text-decoration-none" data-bs-toggle="collapse" data-bs-target="#beatsPanel{{ $finding->id }}">Collapse &uarr;</button>
+                                        </div>
+                                    </div>
+
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <strong class="small text-uppercase text-muted">Daftar laporan</strong>
+                                        <div class="d-flex gap-2">
+                                            <form method="POST" action="{{ route('oase.beats.store', $finding) }}">
+                                                @csrf
+                                                <input type="hidden" name="report_type" value="hazard">
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary">+ Hazard</button>
+                                            </form>
+                                            <form method="POST" action="{{ route('oase.beats.store', $finding) }}">
+                                                @csrf
+                                                <input type="hidden" name="report_type" value="inspeksi">
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary">+ Inspeksi</button>
+                                            </form>
+                                        </div>
+                                    </div>
+
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-bordered bg-white mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>ID</th>
+                                                    <th>Jenis</th>
+                                                    <th>Pelapor</th>
+                                                    <th>Lokasi</th>
+                                                    <th>Deskripsi</th>
+                                                    <th>Status</th>
+                                                    <th>Aksi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @forelse($finding->beatsReports as $beats)
+                                                <tr>
+                                                    <td><code>{{ $beats->report_code }}</code></td>
+                                                    <td>{{ $beats->report_type === 'hazard' ? 'Hazard' : 'Inspeksi' }}</td>
+                                                    <td>{{ $beats->pelapor_name }}</td>
+                                                    <td>{{ $beats->lokasi ?: '-' }}</td>
+                                                    <td>{{ \Illuminate\Support\Str::limit($beats->deskripsi_temuan ?: '-', 60) }}</td>
+                                                    <td><span class="badge {{ $beats->isLocked() ? 'bg-success' : 'bg-warning text-dark' }}">{{ $beats->isLocked() ? 'Dilaporkan' : 'Draft' }}</span></td>
+                                                    <td class="text-nowrap">
+                                                        @if(!$beats->isLocked())
+                                                        <form method="POST" action="{{ route('oase.beats.report', $beats) }}" class="d-inline" onsubmit="return confirm('Laporkan {{ $beats->report_code }} sekarang? Setelah dilaporkan tidak bisa diedit lagi.');">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-sm btn-success">Laporkan</button>
+                                                        </form>
+                                                        <a href="{{ route('oase.findings.show', $finding) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                                                        @else
+                                                        <a href="{{ route('oase.findings.show', $finding) }}" class="btn btn-sm btn-outline-secondary">Detail</a>
+                                                        @endif
+                                                    </td>
+                                                </tr>
+                                                @empty
+                                                <tr><td colspan="7" class="text-center text-muted py-3">Belum ada laporan</td></tr>
+                                                @endforelse
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
                     </tr>
                     @empty
-                    <tr><td colspan="13" class="text-center text-muted">Belum ada finding.</td></tr>
+                    <tr><td colspan="16" class="text-center text-muted">Belum ada finding.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -195,4 +296,27 @@
         {{ $findings->links() }}
     </div>
 </div>
+
+@if(session('expand_finding'))
+@section('scripts')
+<script>
+(() => {
+    const id = {{ (int) session('expand_finding') }};
+    const panel = document.getElementById('beatsPanel' + id);
+    const row = document.getElementById('row-finding-' + id);
+    if (panel) {
+        panel.classList.add('show');
+        const toggle = document.querySelector('[data-bs-target="#' + panel.id + '"].beats-toggle');
+        if (toggle) {
+            toggle.classList.remove('collapsed');
+            toggle.setAttribute('aria-expanded', 'true');
+        }
+    }
+    if (row) {
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+})();
+</script>
+@endsection
+@endif
 @endsection

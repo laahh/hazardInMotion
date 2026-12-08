@@ -43,7 +43,9 @@ class OaseBeatsController extends Controller
             'status' => OaseBeatsStatus::Draft->value,
         ]);
 
-        return redirect()->route('oase.findings.show', $finding)->with('success', 'Draft BEATS berhasil ditambahkan.');
+        return redirect()->back()
+            ->with('success', 'Draft BEATS berhasil ditambahkan.')
+            ->with('expand_finding', $finding->id);
     }
 
     public function update(Request $request, OaseBeatsReport $beats): RedirectResponse
@@ -58,7 +60,9 @@ class OaseBeatsController extends Controller
 
         $beats->fill($data)->save();
 
-        return redirect()->route('oase.findings.show', $beats->finding_id)->with('success', "Draft {$beats->report_code} berhasil diperbarui.");
+        return redirect()->back()
+            ->with('success', "Draft {$beats->report_code} berhasil diperbarui.")
+            ->with('expand_finding', $beats->finding_id);
     }
 
     public function report(OaseBeatsReport $beats): RedirectResponse
@@ -70,7 +74,9 @@ class OaseBeatsController extends Controller
             'reported_at' => now(),
         ])->save();
 
-        return redirect()->route('oase.findings.show', $beats->finding_id)->with('success', "{$beats->report_code} berhasil dilaporkan dan dikunci.");
+        return redirect()->back()
+            ->with('success', "{$beats->report_code} berhasil dilaporkan dan dikunci.")
+            ->with('expand_finding', $beats->finding_id);
     }
 
     public function reportAll(OaseFinding $finding): RedirectResponse
@@ -83,6 +89,8 @@ class OaseBeatsController extends Controller
                 'reported_at' => now(),
             ])->save());
 
-        return redirect()->route('oase.findings.show', $finding)->with('success', 'Seluruh draft BEATS finding ini berhasil dilaporkan.');
+        return redirect()->back()
+            ->with('success', 'Seluruh draft BEATS finding ini berhasil dilaporkan.')
+            ->with('expand_finding', $finding->id);
     }
 }
