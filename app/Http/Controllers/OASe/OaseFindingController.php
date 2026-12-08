@@ -114,6 +114,8 @@ class OaseFindingController extends Controller
 
         $finding->save();
 
-        return redirect()->route('oase.findings.show', $finding)->with('success', "CAPA {$finding->finding_code} berhasil diperbarui.");
+        return redirect()->back()
+            ->with('success', "CAPA {$finding->finding_code} berhasil diperbarui.")
+            ->with('expand_capa', $finding->id);
     }
 }

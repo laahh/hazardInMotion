@@ -6,8 +6,9 @@
 <style>
     .beats-toggle-icon { transition: transform .2s ease; width: 14px; height: 14px; }
     .beats-toggle:not(.collapsed) .beats-toggle-icon { transform: rotate(180deg); }
-    tr.beats-panel-row > td { padding: 0 !important; border-top: none; }
+    tr.beats-panel-row > td, tr.capa-panel-row > td { padding: 0 !important; border-top: none; }
     .beats-panel-body { background: #f8f9fa; border-top: 1px solid #e9ecef; border-bottom: 1px solid #e9ecef; }
+    .capa-panel-body { background: #fff; border-top: 1px solid #e9ecef; border-bottom: 1px solid #e9ecef; }
 </style>
 @endsection
 
@@ -216,10 +217,63 @@
                         <td><span class="badge badge-secondary">{{ $finding->statusEnum()->label() }}</span></td>
                         <td><code>{{ $finding->event->event_code ?? '-' }}</code></td>
                         <td>
-                            <button type="button" class="btn btn-sm btn-outline-secondary beats-toggle collapsed d-inline-flex align-items-center gap-1" data-bs-toggle="collapse" data-bs-target="#beatsPanel{{ $finding->id }}" aria-expanded="false" aria-controls="beatsPanel{{ $finding->id }}">
-                                BEATS ({{ $finding->beatsReports->count() }})
-                                <i data-feather="chevron-down" class="beats-toggle-icon"></i>
-                            </button>
+                            <div class="d-flex flex-column gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-secondary beats-toggle collapsed d-inline-flex align-items-center gap-1" data-bs-toggle="collapse" data-bs-target="#beatsPanel{{ $finding->id }}" aria-expanded="false" aria-controls="beatsPanel{{ $finding->id }}">
+                                    BEATS ({{ $finding->beatsReports->count() }})
+                                    <i data-feather="chevron-down" class="beats-toggle-icon"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#capaPanel{{ $finding->id }}">
+                                    Edit CAPA
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr class="capa-panel-row">
+                        <td colspan="16">
+                            <div class="collapse" id="capaPanel{{ $finding->id }}">
+                                <div class="p-3 capa-panel-body">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 class="mb-0">Edit CAPA / {{ $finding->finding_code }}</h6>
+                                        <button type="button" class="btn btn-sm btn-link text-decoration-none" data-bs-toggle="collapse" data-bs-target="#capaPanel{{ $finding->id }}">Collapse &uarr;</button>
+                                    </div>
+                                    <form method="POST" action="{{ route('oase.findings.update', $finding) }}" class="row g-2">
+                                        @csrf
+                                        @method('PUT')
+                                        <div class="col-md-3">
+                                            <label class="form-label small mb-1">PIC</label>
+                                            <input type="text" name="owner" class="form-control form-control-sm" value="{{ $finding->owner }}">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label small mb-1">Due Date</label>
+                                            <input type="date" name="due_date" class="form-control form-control-sm" value="{{ optional($finding->due_date)->format('Y-m-d') }}">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label small mb-1">Status</label>
+                                            <select name="status" class="form-select form-select-sm">
+                                                <option value="open" @selected($finding->status === 'open')>Open</option>
+                                                <option value="in_progress" @selected($finding->status === 'in_progress')>In Progress</option>
+                                                <option value="closed" @selected($finding->status === 'closed')>Closed</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label small mb-1">Evidence</label>
+                                            <input type="text" name="evidence" class="form-control form-control-sm" value="{{ $finding->evidence }}" placeholder="Nama file / catatan bukti">
+                                        </div>
+                                        <div class="col-md-12">
+                                            <label class="form-label small mb-1">Follow-up</label>
+                                            <textarea name="followup" class="form-control form-control-sm" rows="2">{{ $finding->followup }}</textarea>
+                                        </div>
+                                        <div class="col-12 d-flex justify-content-between align-items-center mt-1">
+                                            <span class="small text-muted">
+                                                @if($finding->closed_date)
+                                                Closed Date: {{ $finding->closed_date->format('d M Y') }} (otomatis)
+                                                @endif
+                                            </span>
+                                            <button type="submit" class="btn btn-sm btn-primary">Save CAPA</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
                         </td>
                     </tr>
                     <tr class="beats-panel-row">
@@ -303,24 +357,31 @@
     </div>
 </div>
 
-@if(session('expand_finding'))
+@if(session('expand_finding') || session('expand_capa'))
 @section('scripts')
 <script>
 (() => {
-    const id = {{ (int) session('expand_finding') }};
-    const panel = document.getElementById('beatsPanel' + id);
-    const row = document.getElementById('row-finding-' + id);
-    if (panel) {
+    function expandPanel(panelId, row) {
+        const panel = document.getElementById(panelId);
+        if (!panel) return;
         panel.classList.add('show');
-        const toggle = document.querySelector('[data-bs-target="#' + panel.id + '"].beats-toggle');
+        const toggle = document.querySelector('[data-bs-target="#' + panelId + '"].beats-toggle');
         if (toggle) {
             toggle.classList.remove('collapsed');
             toggle.setAttribute('aria-expanded', 'true');
         }
+        if (row) {
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
     }
-    if (row) {
-        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+
+    @if(session('expand_finding'))
+    expandPanel('beatsPanel{{ (int) session('expand_finding') }}', document.getElementById('row-finding-{{ (int) session('expand_finding') }}'));
+    @endif
+
+    @if(session('expand_capa'))
+    expandPanel('capaPanel{{ (int) session('expand_capa') }}', document.getElementById('row-finding-{{ (int) session('expand_capa') }}'));
+    @endif
 })();
 </script>
 @endsection
