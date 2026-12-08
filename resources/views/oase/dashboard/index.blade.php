@@ -32,10 +32,10 @@
 </div>
 @endif
 
-<div class="row">
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-primary b-r-4 card-body">
+<div class="row g-3">
+    <div class="col-sm-6 col-xl-4 col-xxl">
+        <div class="card o-hidden border-0 mb-0">
+            <div class="bg-primary b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="calendar"></i></div>
                     <div class="media-body"><span class="m-0">Total Plan</span>
@@ -45,9 +45,9 @@
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-success b-r-4 card-body">
+    <div class="col-sm-6 col-xl-4 col-xxl">
+        <div class="card o-hidden border-0 mb-0">
+            <div class="bg-success b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="check-square"></i></div>
                     <div class="media-body"><span class="m-0">Executed ({{ $metrics['execution_rate'] }}%)</span>
@@ -57,9 +57,9 @@
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-info b-r-4 card-body">
+    <div class="col-sm-6 col-xl-4 col-xxl">
+        <div class="card o-hidden border-0 mb-0">
+            <div class="bg-info b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="clock"></i></div>
                     <div class="media-body"><span class="m-0">On Schedule ({{ $metrics['on_schedule_pct'] }}%)</span>
@@ -69,9 +69,9 @@
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-warning b-r-4 card-body">
+    <div class="col-sm-6 col-xl-4 col-xxl">
+        <div class="card o-hidden border-0 mb-0">
+            <div class="bg-warning b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="alert-triangle"></i></div>
                     <div class="media-body"><span class="m-0">Off Schedule</span>
@@ -81,9 +81,9 @@
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl">
-        <div class="card o-hidden border-0">
-            <div class="bg-danger b-r-4 card-body">
+    <div class="col-sm-6 col-xl-4 col-xxl">
+        <div class="card o-hidden border-0 mb-0">
+            <div class="bg-danger b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="alert-octagon"></i></div>
                     <div class="media-body"><span class="m-0">Open Findings ({{ $metrics['open_findings_critical'] }} critical)</span>
