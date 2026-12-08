@@ -8,6 +8,7 @@ use App\Enums\OaseEventStatus;
 use App\Enums\OaseFindingStatus;
 use App\Http\Controllers\Controller;
 use App\Models\OASe\OaseEvent;
+use App\Models\OASe\OaseSite;
 use App\Services\OASe\OaseAccessScope;
 use App\Services\OASe\OaseCodeGenerator;
 use Carbon\Carbon;
@@ -27,14 +28,44 @@ class OaseExecutionController extends Controller
     {
         $scope = new OaseAccessScope($request->user());
 
-        $events = OaseEvent::query()
+        $baseQuery = fn () => OaseEvent::query()
             ->when($scope->allowedSites(), fn ($q, $sites) => $q->whereIn('site', $sites))
-            ->when($scope->restrictedToOwnEvents(), fn ($q) => $q->where('assessor_user_id', $request->user()->getKey()))
+            ->when($scope->restrictedToOwnEvents(), fn ($q) => $q->where('assessor_user_id', $request->user()->getKey()));
+
+        $allAssigned = $baseQuery()->get();
+        $realized = $allAssigned->filter(fn (OaseEvent $e) => $e->actual_date !== null || $e->status === 'done');
+        $onTime = $realized->filter(fn (OaseEvent $e) => $e->actual_week !== null && $e->actual_week === $e->plan_week);
+
+        $metrics = [
+            'total_plan' => $allAssigned->count(),
+            'realized' => $realized->count(),
+            'realized_pct' => $allAssigned->count() ? (int) round($realized->count() / $allAssigned->count() * 100) : 0,
+            'on_time' => $onTime->count(),
+            'outside_schedule' => $realized->count() - $onTime->count(),
+            'not_executed' => $allAssigned->count() - $realized->count(),
+        ];
+
+        $events = $baseQuery()
+            ->withCount('findings')
+            ->when($request->filled('q'), fn ($q) => $q->where(fn ($qq) => $qq
+                ->where('theme', 'like', '%' . $request->query('q') . '%')
+                ->orWhere('company', 'like', '%' . $request->query('q') . '%')
+                ->orWhere('assessor_name', 'like', '%' . $request->query('q') . '%')))
+            ->when($request->filled('site'), fn ($q) => $q->where('site', $request->query('site')))
+            ->when($request->query('status') === 'planned', fn ($q) => $q->whereNull('actual_date'))
+            ->when($request->query('status') === 'on_schedule', fn ($q) => $q->whereNotNull('actual_date')->whereColumn('actual_week', 'plan_week'))
+            ->when($request->query('status') === 'off_schedule', fn ($q) => $q->whereNotNull('actual_date')->where(fn ($qq) => $qq
+                ->whereColumn('actual_week', '!=', 'plan_week')
+                ->orWhereNull('actual_week')))
             ->orderBy('planned_date')
             ->paginate(20)
             ->withQueryString();
 
-        return view('oase.execution.index', ['events' => $events]);
+        return view('oase.execution.index', [
+            'events' => $events,
+            'metrics' => $metrics,
+            'sites' => OaseSite::query()->where('is_active', true)->orderBy('name')->get(),
+        ]);
     }
 
     public function edit(OaseEvent $event): View

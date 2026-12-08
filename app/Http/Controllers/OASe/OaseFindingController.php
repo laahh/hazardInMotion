@@ -7,6 +7,7 @@ namespace App\Http\Controllers\OASe;
 use App\Enums\OaseFindingStatus;
 use App\Http\Controllers\Controller;
 use App\Models\OASe\OaseFinding;
+use App\Models\OASe\OaseSite;
 use App\Services\OASe\OaseAccessScope;
 use App\Services\OASe\OaseCapaStatusService;
 use Illuminate\Http\RedirectResponse;
@@ -24,13 +25,38 @@ class OaseFindingController extends Controller
     {
         $scope = new OaseAccessScope($request->user());
 
-        $findings = OaseFinding::query()
-            ->with('event')
+        $baseQuery = fn () => OaseFinding::query()
             ->when($scope->allowedSites(), fn ($q, $sites) => $q->whereIn('site', $sites))
             ->when($scope->restrictedToOwnEvents(), fn ($q) => $q->whereHas(
                 'event',
                 fn ($eq) => $eq->where('assessor_user_id', $request->user()->getKey())
-            ))
+            ));
+
+        $allScoped = $baseQuery()->with('beatsReports')->get();
+        $open = $allScoped->filter(fn (OaseFinding $f) => $f->status !== 'closed');
+        $closed = $allScoped->filter(fn (OaseFinding $f) => $f->status === 'closed');
+        $overdueOpen = $open->filter(fn (OaseFinding $f) => $f->isOverdue());
+        $reported = $allScoped->filter(fn (OaseFinding $f) => $f->beatsReports->contains(fn ($b) => $b->status === 'reported'));
+
+        $metrics = [
+            'total' => $allScoped->count(),
+            'open' => $open->count(),
+            'open_pct' => $allScoped->count() ? (int) round($open->count() / $allScoped->count() * 100) : 0,
+            'closed' => $closed->count(),
+            'closed_pct' => $allScoped->count() ? (int) round($closed->count() / $allScoped->count() * 100) : 0,
+            'open_red' => $open->where('risk', 'Red')->count(),
+            'overdue' => $overdueOpen->count(),
+            'beats_pct' => $allScoped->count() ? (int) round($reported->count() / $allScoped->count() * 100) : 0,
+            'beats_reported' => $reported->count(),
+        ];
+
+        $findings = $baseQuery()
+            ->with(['event', 'beatsReports'])
+            ->when($request->filled('q'), fn ($q) => $q->where(fn ($qq) => $qq
+                ->where('description', 'like', '%' . $request->query('q') . '%')
+                ->orWhere('owner', 'like', '%' . $request->query('q') . '%')
+                ->orWhere('peepo', 'like', '%' . $request->query('q') . '%')))
+            ->when($request->filled('site'), fn ($q) => $q->where('site', $request->query('site')))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
             ->when($request->filled('risk'), fn ($q) => $q->where('risk', $request->query('risk')))
             ->orderByDesc('created_date')
@@ -40,6 +66,8 @@ class OaseFindingController extends Controller
         return view('oase.findings.index', [
             'findings' => $findings,
             'statuses' => OaseFindingStatus::cases(),
+            'metrics' => $metrics,
+            'sites' => OaseSite::query()->where('is_active', true)->orderBy('name')->get(),
         ]);
     }
 

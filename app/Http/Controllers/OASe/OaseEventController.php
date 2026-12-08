@@ -31,6 +31,10 @@ class OaseEventController extends Controller
             ->when($scope->restrictedToOwnEvents(), fn ($q) => $q->where('assessor_user_id', $request->user()->getKey()))
             ->when($request->filled('site'), fn ($q) => $q->where('site', $request->query('site')))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
+            ->when($request->filled('q'), fn ($q) => $q->where(fn ($qq) => $qq
+                ->where('theme', 'like', '%' . $request->query('q') . '%')
+                ->orWhere('company', 'like', '%' . $request->query('q') . '%')
+                ->orWhere('assessor_name', 'like', '%' . $request->query('q') . '%')))
             ->orderByDesc('planned_date')
             ->paginate(20)
             ->withQueryString();
