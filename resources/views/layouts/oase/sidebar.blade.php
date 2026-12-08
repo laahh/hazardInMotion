@@ -7,6 +7,18 @@
         </div>
         <h6 class="mt-3 f-14 f-w-600 mb-0">{{ auth()->user()->name ?? 'Guest' }}</h6>
         <p class="mb-0 font-roboto">{{ auth()->user()?->roles?->first()?->name ?? 'OASe User' }}</p>
+        {{-- Summary Plan vs Aktual - dummy sementara, belum terhubung ke data real --}}
+        <ul>
+            <li><span>24</span>
+                <p>Plan</p>
+            </li>
+            <li><span>18</span>
+                <p>Aktual</p>
+            </li>
+            <li><span>75%</span>
+                <p>Capaian</p>
+            </li>
+        </ul>
     </div>
     <nav>
         <div class="main-navbar">
