@@ -32,7 +32,7 @@
 </div>
 @endif
 
-<div class="row g-3">
+<div class="row g-4">
     <div class="col-sm-6 col-xl-4 col-xxl">
         <div class="card o-hidden border-0 mb-0 h-100">
             <div class="bg-primary b-r-8 card-body">
