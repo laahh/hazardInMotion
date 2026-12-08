@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Controllers\OASe;
 
 use App\Enums\OaseEventStatus;
+use App\Enums\OaseSiteCode;
 use App\Http\Controllers\Controller;
-use App\Models\OASe\OaseCompany;
 use App\Models\OASe\OaseEvent;
-use App\Models\OASe\OaseSite;
 use App\Models\User;
 use App\Services\OASe\OaseAccessScope;
 use App\Services\OASe\OaseCodeGenerator;
+use App\Services\OASe\OasePerusahaanRelasiService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -41,18 +41,18 @@ class OaseEventController extends Controller
 
         return view('oase.events.index', [
             'events' => $events,
-            'sites' => OaseSite::query()->where('is_active', true)->orderBy('name')->get(),
+            'sites' => OaseSiteCode::options(),
             'statuses' => OaseEventStatus::cases(),
             'canManage' => $scope->isSuperAdmin(),
         ]);
     }
 
-    public function create(): View
+    public function create(OasePerusahaanRelasiService $perusahaan): View
     {
         return view('oase.events.form', [
             'event' => new OaseEvent(['year' => (int) now()->format('Y'), 'plan_week' => (int) now()->format('W')]),
-            'sites' => OaseSite::query()->where('is_active', true)->orderBy('name')->get(),
-            'companies' => OaseCompany::query()->where('is_active', true)->orderBy('name')->get(),
+            'sites' => OaseSiteCode::options(),
+            'companies' => $perusahaan->options(),
             'assessors' => User::query()->orderBy('name')->get(['id', 'name']),
         ]);
     }
@@ -70,12 +70,12 @@ class OaseEventController extends Controller
         return redirect()->route('oase.events.index')->with('success', "Event {$event->event_code} berhasil dibuat.");
     }
 
-    public function edit(OaseEvent $event): View
+    public function edit(OaseEvent $event, OasePerusahaanRelasiService $perusahaan): View
     {
         return view('oase.events.form', [
             'event' => $event,
-            'sites' => OaseSite::query()->where('is_active', true)->orderBy('name')->get(),
-            'companies' => OaseCompany::query()->where('is_active', true)->orderBy('name')->get(),
+            'sites' => OaseSiteCode::options(),
+            'companies' => $perusahaan->options(),
             'assessors' => User::query()->orderBy('name')->get(['id', 'name']),
         ]);
     }

@@ -27,7 +27,7 @@
                     <select name="site" class="form-select" required>
                         <option value="">Pilih site</option>
                         @foreach($sites as $site)
-                        <option value="{{ $site->code }}" @selected(old('site', $event->site) === $site->code)>{{ $site->code }} - {{ $site->name }}</option>
+                        <option value="{{ $site->code }}" @selected(old('site', $event->site) === $site->code)>{{ $site->code }}</option>
                         @endforeach
                     </select>
                 </div>

@@ -41,8 +41,8 @@
                         <label class="form-label small">Site (khusus Safety Operation)</label>
                         @foreach($sites as $site)
                         <div class="form-check">
-                            <input type="checkbox" class="form-check-input" name="sites[]" value="{{ $site->code }}" id="site-{{ $site->code }}">
-                            <label class="form-check-label" for="site-{{ $site->code }}">{{ $site->code }} - {{ $site->name }}</label>
+                            <input type="checkbox" class="form-check-input" name="sites[]" value="{{ $site->code }}" id="site-{{ \Illuminate\Support\Str::slug($site->code) }}">
+                            <label class="form-check-label" for="site-{{ \Illuminate\Support\Str::slug($site->code) }}">{{ $site->code }}</label>
                         </div>
                         @endforeach
                     </div>

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\OASe;
 
+use App\Enums\OaseSiteCode;
 use App\Http\Controllers\Controller;
-use App\Models\OASe\OaseSite;
 use App\Models\OASe\OaseUserSite;
 use App\Models\Role;
 use App\Models\User;
@@ -33,7 +33,7 @@ class OaseAccessController extends Controller
         return view('oase.access.index', [
             'users' => $users,
             'siteAssignments' => $siteAssignments,
-            'sites' => OaseSite::query()->where('is_active', true)->orderBy('name')->get(),
+            'sites' => OaseSiteCode::options(),
             'oaseRoles' => Role::query()->whereIn('slug', self::OASE_ROLE_SLUGS)->get(),
         ]);
     }

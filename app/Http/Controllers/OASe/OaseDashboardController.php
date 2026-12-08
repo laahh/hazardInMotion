@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\OASe;
 
+use App\Enums\OaseSiteCode;
 use App\Http\Controllers\Controller;
 use App\Models\OASe\OaseEvent;
 use App\Models\OASe\OaseFinding;
-use App\Models\OASe\OaseSite;
 use App\Services\OASe\OaseAccessScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -137,7 +137,7 @@ class OaseDashboardController extends Controller
         ];
 
         return view('oase.dashboard.index', [
-            'sites' => OaseSite::query()->where('is_active', true)->orderBy('name')->get(),
+            'sites' => OaseSiteCode::options(),
             'siteFilter' => $siteFilter,
             'metrics' => $metrics,
             'planVsActual' => $planVsActual,

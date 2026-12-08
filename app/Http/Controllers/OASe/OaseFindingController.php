@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers\OASe;
 
 use App\Enums\OaseFindingStatus;
+use App\Enums\OaseSiteCode;
 use App\Http\Controllers\Controller;
 use App\Models\OASe\OaseFinding;
-use App\Models\OASe\OaseSite;
 use App\Services\OASe\OaseAccessScope;
 use App\Services\OASe\OaseCapaStatusService;
 use Illuminate\Http\RedirectResponse;
@@ -67,7 +67,7 @@ class OaseFindingController extends Controller
             'findings' => $findings,
             'statuses' => OaseFindingStatus::cases(),
             'metrics' => $metrics,
-            'sites' => OaseSite::query()->where('is_active', true)->orderBy('name')->get(),
+            'sites' => OaseSiteCode::options(),
         ]);
     }
 

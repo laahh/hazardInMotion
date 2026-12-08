@@ -17,7 +17,7 @@
                 <select name="site" class="form-select d-inline-block" style="max-width:220px" onchange="this.form.submit()">
                     <option value="">Semua Site</option>
                     @foreach($sites as $site)
-                    <option value="{{ $site->code }}" @selected($siteFilter === $site->code)>{{ $site->code }} - {{ $site->name }}</option>
+                    <option value="{{ $site->code }}" @selected($siteFilter === $site->code)>{{ $site->code }}</option>
                     @endforeach
                 </select>
             </form>

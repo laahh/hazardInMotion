@@ -6,9 +6,9 @@ namespace App\Http\Controllers\OASe;
 
 use App\Enums\OaseEventStatus;
 use App\Enums\OaseFindingStatus;
+use App\Enums\OaseSiteCode;
 use App\Http\Controllers\Controller;
 use App\Models\OASe\OaseEvent;
-use App\Models\OASe\OaseSite;
 use App\Services\OASe\OaseAccessScope;
 use App\Services\OASe\OaseCodeGenerator;
 use Carbon\Carbon;
@@ -64,7 +64,7 @@ class OaseExecutionController extends Controller
         return view('oase.execution.index', [
             'events' => $events,
             'metrics' => $metrics,
-            'sites' => OaseSite::query()->where('is_active', true)->orderBy('name')->get(),
+            'sites' => OaseSiteCode::options(),
         ]);
     }
 

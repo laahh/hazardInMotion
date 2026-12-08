@@ -8,7 +8,7 @@ use App\Models\OASe\OaseCompany;
 use App\Models\OASe\OaseSite;
 use Illuminate\Database\Seeder;
 
-/** Site & company contoh, sama dengan data dummy prototype HTML OASe. */
+/** Master site & perusahaan untuk dropdown Event Planner — bisa diedit lagi lewat DB. */
 class OaseReferenceDataSeeder extends Seeder
 {
     private const SITES = [
@@ -20,11 +20,12 @@ class OaseReferenceDataSeeder extends Seeder
     ];
 
     private const COMPANIES = [
-        'Mitra Demo 1',
-        'Mitra Demo 2',
-        'Mitra Demo 3',
-        'Mitra Demo 4',
-        'Mitra Demo 5',
+        'PT Berau Coal',
+        'PT Pamapersada Nusantara',
+        'PT Bukit Makmur Mandiri Utama',
+        'PT Darma Henwa',
+        'PT Fajar Anugerah Dinamika',
+        'PT Madhani Talatah Nusantara',
     ];
 
     public function run(): void
