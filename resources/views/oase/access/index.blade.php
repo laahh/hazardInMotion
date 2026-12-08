@@ -37,7 +37,7 @@
                     <label class="form-label small">User</label>
                     <select name="user_id" id="access-user" class="form-select" required>
                         <option value="">Pilih user</option>
-                        @foreach($users as $user)
+                        @foreach($allUsers as $user)
                         <option value="{{ $user->id }}">{{ $user->name }} ({{ $user->email }})</option>
                         @endforeach
                     </select>
@@ -70,10 +70,26 @@
 
 <div class="card">
     <div class="card-header pb-0">
-        <h5>Daftar Pengguna ({{ $users->count() }})</h5>
+        <h5>Daftar Pengguna ({{ $users->total() }})</h5>
         <span class="text-muted small">Role, site access, dan ringkasan izin tiap pengguna di modul OASe</span>
     </div>
     <div class="card-body">
+        <form method="GET" class="row g-2 mb-3">
+            <div class="col-md-4">
+                <div class="input-group">
+                    <span class="input-group-text"><i data-feather="search"></i></span>
+                    <input type="text" name="q" class="form-control" placeholder="Cari nama/email..." value="{{ request('q') }}">
+                </div>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-outline-secondary">Cari</button>
+            </div>
+            @if(request('q'))
+            <div class="col-auto">
+                <a href="{{ route('oase.access.index') }}" class="btn btn-outline-secondary">Reset</a>
+            </div>
+            @endif
+        </form>
         <div class="table-responsive">
             <table class="table table-bordernone table-hover align-middle table-sm">
                 <thead>
@@ -135,6 +151,7 @@
                 </tbody>
             </table>
         </div>
+        {{ $users->links() }}
     </div>
 </div>
 @endsection

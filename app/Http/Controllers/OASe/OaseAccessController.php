@@ -21,17 +21,25 @@ class OaseAccessController extends Controller
 {
     private const OASE_ROLE_SLUGS = ['oase-super-admin', 'oase-assessor', 'oase-safety-operation'];
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $users = User::query()
             ->with(['roles' => fn ($q) => $q->whereIn('slug', self::OASE_ROLE_SLUGS)->with('permissions')])
+            ->when($request->filled('q'), fn ($q) => $q->where(fn ($qq) => $qq
+                ->where('name', 'like', '%'.$request->query('q').'%')
+                ->orWhere('email', 'like', '%'.$request->query('q').'%')))
             ->orderBy('name')
-            ->get();
+            ->paginate(30)
+            ->withQueryString();
 
-        $siteAssignments = OaseUserSite::query()->get()->groupBy('user_id');
+        $siteAssignments = OaseUserSite::query()
+            ->whereIn('user_id', $users->pluck('id'))
+            ->get()
+            ->groupBy('user_id');
 
         return view('oase.access.index', [
             'users' => $users,
+            'allUsers' => User::query()->orderBy('name')->get(['id', 'name', 'email']),
             'siteAssignments' => $siteAssignments,
             'sites' => OaseSiteCode::options(),
             'oaseRoles' => Role::query()->whereIn('slug', self::OASE_ROLE_SLUGS)->get(),
