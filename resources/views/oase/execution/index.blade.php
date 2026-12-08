@@ -12,8 +12,10 @@
 @endif
 
 <div class="card">
+    <div class="card-header pb-0">
+        <h5>Event Assignment Saya</h5>
+    </div>
     <div class="card-body">
-        <h5 class="mb-3 fw-bold">Event Assignment Saya</h5>
         <div class="table-responsive">
             <table class="table table-bordered table-hover align-middle">
                 <thead class="table-light">

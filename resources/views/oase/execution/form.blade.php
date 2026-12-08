@@ -9,8 +9,10 @@
     @method('PUT')
 
     <div class="card mb-3">
+        <div class="card-header pb-0">
+            <h5>Aktualisasi</h5>
+        </div>
         <div class="card-body">
-            <h6 class="fw-bold mb-3">Aktualisasi</h6>
             <div class="row g-3">
                 <div class="col-md-3">
                     <label class="form-label">Site / Perusahaan / Tema</label>
@@ -37,14 +39,13 @@
     </div>
 
     <div class="card mb-3">
+        <div class="card-header pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5>Finding</h5>
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="addFindingRow()">
+                <i data-feather="plus"></i> Tambah Finding
+            </button>
+        </div>
         <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0">Finding</h6>
-                <button type="button" class="btn btn-sm btn-outline-primary" onclick="addFindingRow()">
-                    <i data-feather="plus"></i> Tambah Finding
-                </button>
-            </div>
-
             <div id="findings-wrap" class="d-flex flex-column gap-3"></div>
         </div>
     </div>

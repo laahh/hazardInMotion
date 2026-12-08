@@ -5,17 +5,16 @@
 <x-oase-page-title title="OASe · Mini CA" pagetitle="Leaderboard" />
 
 <div class="card">
-    <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h5 class="mb-0 fw-bold">Risk-based Weighted Performance Score</h5>
-            <div class="btn-group btn-group-sm">
-                @foreach(['week' => 'Mingguan', 'month' => 'Bulanan', 'year' => 'Tahunan'] as $value => $label)
-                <a href="{{ route('oase.leaderboard', ['period' => $value]) }}"
-                   class="btn btn-outline-primary {{ $period === $value ? 'active' : '' }}">{{ $label }}</a>
-                @endforeach
-            </div>
+    <div class="card-header pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5>Risk-based Weighted Performance Score</h5>
+        <div class="btn-group btn-group-sm">
+            @foreach(['week' => 'Mingguan', 'month' => 'Bulanan', 'year' => 'Tahunan'] as $value => $label)
+            <a href="{{ route('oase.leaderboard', ['period' => $value]) }}"
+               class="btn btn-outline-primary {{ $period === $value ? 'active' : '' }}">{{ $label }}</a>
+            @endforeach
         </div>
-
+    </div>
+    <div class="card-body">
         <p class="text-muted small">
             Completion 20% · On Schedule 10% · Frequency 10% · Closing on Time 20% ·
             Critical Intervention 25% · Converted to BEATS 15%. Target sementara 2 event/minggu (prorata);

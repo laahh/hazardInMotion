@@ -12,16 +12,15 @@
 @endif
 
 <div class="card">
+    <div class="card-header pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5>Daftar Event</h5>
+        @if($canManage)
+        <a href="{{ route('oase.events.create') }}" class="btn btn-primary btn-sm">
+            <i data-feather="plus"></i> Buat Rencana Event
+        </a>
+        @endif
+    </div>
     <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <h5 class="mb-0 fw-bold">Daftar Event</h5>
-            @if($canManage)
-            <a href="{{ route('oase.events.create') }}" class="btn btn-primary btn-sm">
-                <i data-feather="plus"></i> Buat Rencana Event
-            </a>
-            @endif
-        </div>
-
         <form method="GET" class="row g-2 mb-3">
             <div class="col-auto">
                 <select name="site" class="form-select form-select-sm" onchange="this.form.submit()">

@@ -14,8 +14,10 @@
 <div class="row g-3">
     <div class="col-lg-5">
         <div class="card">
+            <div class="card-header pb-0">
+                <h5>Tetapkan Role &amp; Site</h5>
+            </div>
             <div class="card-body">
-                <h6 class="fw-bold mb-3">Tetapkan Role &amp; Site</h6>
                 <form method="POST" action="{{ route('oase.access.store') }}">
                     @csrf
                     <div class="mb-2">
@@ -52,8 +54,10 @@
 
     <div class="col-lg-7">
         <div class="card">
+            <div class="card-header pb-0">
+                <h5>Daftar Akses OASe</h5>
+            </div>
             <div class="card-body">
-                <h6 class="fw-bold mb-3">Daftar Akses OASe</h6>
                 <div class="table-responsive">
                     <table class="table table-sm table-bordered align-middle">
                         <thead class="table-light">

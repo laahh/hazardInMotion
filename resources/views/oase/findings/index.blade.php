@@ -5,9 +5,10 @@
 <x-oase-page-title title="OASe · Mini CA" pagetitle="Findings & CAPA" />
 
 <div class="card">
+    <div class="card-header pb-0">
+        <h5>Daftar Finding</h5>
+    </div>
     <div class="card-body">
-        <h5 class="mb-3 fw-bold">Daftar Finding</h5>
-
         <form method="GET" class="row g-2 mb-3">
             <div class="col-auto">
                 <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">

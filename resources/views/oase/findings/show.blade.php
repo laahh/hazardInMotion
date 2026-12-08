@@ -14,8 +14,10 @@
 <div class="row g-3">
     <div class="col-lg-7">
         <div class="card mb-3">
+            <div class="card-header pb-0">
+                <h5>Finding Identity</h5>
+            </div>
             <div class="card-body">
-                <h6 class="fw-bold mb-3">Finding Identity</h6>
                 <dl class="row mb-0 small">
                     <dt class="col-sm-4">Event</dt><dd class="col-sm-8"><code>{{ $finding->event->event_code }}</code> - {{ $finding->theme }}</dd>
                     <dt class="col-sm-4">Site / Perusahaan</dt><dd class="col-sm-8">{{ $finding->site }} · {{ $finding->company }}</dd>
@@ -32,8 +34,10 @@
         </div>
 
         <div class="card">
+            <div class="card-header pb-0">
+                <h5>CAPA</h5>
+            </div>
             <div class="card-body">
-                <h6 class="fw-bold mb-3">CAPA</h6>
                 <form method="POST" action="{{ route('oase.findings.update', $finding) }}">
                     @csrf
                     @method('PUT')
@@ -76,17 +80,16 @@
 
     <div class="col-lg-5">
         <div class="card">
+            <div class="card-header pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5>BEATS Reports</h5>
+                @if($finding->beatsReports->where('status', 'draft')->count() > 0)
+                <form method="POST" action="{{ route('oase.beats.report-all', $finding) }}" onsubmit="return confirm('Laporkan semua draft BEATS finding ini?');">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-success">Laporkan Semua BEATS</button>
+                </form>
+                @endif
+            </div>
             <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h6 class="fw-bold mb-0">BEATS Reports</h6>
-                    @if($finding->beatsReports->where('status', 'draft')->count() > 0)
-                    <form method="POST" action="{{ route('oase.beats.report-all', $finding) }}" onsubmit="return confirm('Laporkan semua draft BEATS finding ini?');">
-                        @csrf
-                        <button type="submit" class="btn btn-sm btn-success">Laporkan Semua BEATS</button>
-                    </form>
-                    @endif
-                </div>
-
                 @foreach($finding->beatsReports as $beats)
                 <div class="border rounded-3 p-2 mb-2">
                     <div class="d-flex justify-content-between align-items-center">

@@ -5,6 +5,9 @@
 <x-oase-page-title title="OASe · Mini CA" pagetitle="{{ $event->exists ? 'Edit Event' : 'Buat Rencana Event' }}" />
 
 <div class="card">
+    <div class="card-header pb-0">
+        <h5>{{ $event->exists ? 'Edit Rencana Event' : 'Buat Rencana Event' }}</h5>
+    </div>
     <div class="card-body">
         <form method="POST" action="{{ $event->exists ? route('oase.events.update', $event) : route('oase.events.store') }}">
             @csrf

@@ -11,60 +11,78 @@
 </div>
 @endif
 
-<div class="row g-3 mb-3">
-    <div class="col-md-4">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small">Total Event (scope saya)</div>
-                <div class="fs-3 fw-bold">{{ $totalEvents }}</div>
+<div class="row">
+    <div class="col-sm-6 col-xl-4">
+        <div class="card o-hidden border-0">
+            <div class="bg-primary b-r-4 card-body">
+                <div class="media static-top-widget">
+                    <div class="align-self-center text-center"><i data-feather="calendar"></i></div>
+                    <div class="media-body"><span class="m-0">Total Event (scope saya)</span>
+                        <h4 class="mb-0 counter">{{ $totalEvents }}</h4><i class="icon-bg" data-feather="calendar"></i>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
-    <div class="col-md-4">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small">Total Finding</div>
-                <div class="fs-3 fw-bold">{{ $totalFindings }}</div>
+    <div class="col-sm-6 col-xl-4">
+        <div class="card o-hidden border-0">
+            <div class="bg-secondary b-r-4 card-body">
+                <div class="media static-top-widget">
+                    <div class="align-self-center text-center"><i data-feather="alert-triangle"></i></div>
+                    <div class="media-body"><span class="m-0">Total Finding</span>
+                        <h4 class="mb-0 counter">{{ $totalFindings }}</h4><i class="icon-bg" data-feather="alert-triangle"></i>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
-    <div class="col-md-4">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small">Critical Finding Belum Closed</div>
-                <div class="fs-3 fw-bold text-danger">{{ $criticalOpen }}</div>
+    <div class="col-sm-6 col-xl-4">
+        <div class="card o-hidden border-0">
+            <div class="bg-danger b-r-4 card-body">
+                <div class="media static-top-widget">
+                    <div class="align-self-center text-center"><i data-feather="alert-octagon"></i></div>
+                    <div class="media-body"><span class="m-0">Critical Finding Belum Closed</span>
+                        <h4 class="mb-0 counter">{{ $criticalOpen }}</h4><i class="icon-bg" data-feather="alert-octagon"></i>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-<div class="row g-3 mb-3">
-    <div class="col-lg-7">
-        <div class="card h-100">
+<div class="row">
+    <div class="col-xl-7 box-col-7">
+        <div class="card">
+            <div class="card-header pb-0">
+                <h5>Plan vs Actual per Week</h5>
+            </div>
             <div class="card-body">
-                <h6 class="fw-bold mb-3">Plan vs Actual per Week</h6>
                 <canvas id="planVsActualChart" height="110"></canvas>
             </div>
         </div>
     </div>
-    <div class="col-lg-5">
-        <div class="card h-100">
+    <div class="col-xl-5 box-col-5">
+        <div class="card">
+            <div class="card-header pb-0">
+                <h5>Risk Exposure</h5>
+            </div>
             <div class="card-body">
-                <h6 class="fw-bold mb-3">Risk Exposure</h6>
                 <canvas id="riskExposureChart" height="110"></canvas>
             </div>
         </div>
     </div>
 </div>
 
-<div class="row g-3">
-    <div class="col-lg-6">
-        <div class="card h-100">
+<div class="row">
+    <div class="col-xl-6 box-col-6">
+        <div class="card">
+            <div class="card-header pb-0">
+                <h5>CAPA per Site</h5>
+            </div>
             <div class="card-body">
-                <h6 class="fw-bold mb-3">CAPA per Site</h6>
                 <div class="table-responsive">
-                    <table class="table table-sm table-bordered align-middle">
-                        <thead class="table-light">
+                    <table class="table table-bordernone">
+                        <thead>
                             <tr><th>Site</th><th>Open</th><th>In Progress</th><th>Closed</th></tr>
                         </thead>
                         <tbody>
@@ -84,13 +102,15 @@
             </div>
         </div>
     </div>
-    <div class="col-lg-6">
-        <div class="card h-100">
+    <div class="col-xl-6 box-col-6">
+        <div class="card">
+            <div class="card-header pb-0">
+                <h5>Distribusi Klasifikasi</h5>
+            </div>
             <div class="card-body">
-                <h6 class="fw-bold mb-3">Distribusi Klasifikasi</h6>
                 <div class="table-responsive">
-                    <table class="table table-sm table-bordered align-middle">
-                        <thead class="table-light">
+                    <table class="table table-bordernone">
+                        <thead>
                             <tr><th>Klasifikasi</th><th>Jumlah</th></tr>
                         </thead>
                         <tbody>
