@@ -1,5 +1,13 @@
 <!-- Page Sidebar Start-->
 <header class="main-nav">
+    <div class="sidebar-user text-center">
+        <div class="rounded-circle mx-auto d-flex align-items-center justify-content-center"
+             style="width:70px;height:70px;background:#24695c;color:#fff;font-size:26px;font-weight:600;border:10px solid rgba(36,105,92,0.2);">
+            {{ strtoupper(substr(auth()->user()->name ?? 'U', 0, 1)) }}
+        </div>
+        <h6 class="mt-3 f-14 f-w-600 mb-0">{{ auth()->user()->name ?? 'Guest' }}</h6>
+        <p class="mb-0 font-roboto">{{ auth()->user()?->roles?->first()?->name ?? 'OASe User' }}</p>
+    </div>
     <nav>
         <div class="main-navbar">
             <div class="left-arrow" id="left-arrow"><i data-feather="arrow-left"></i></div>

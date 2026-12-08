@@ -47,7 +47,7 @@
         @include('layouts.oase.topbar')
 
         <!-- Page Body Start-->
-        <div class="page-body-wrapper sidebar-icon">
+        <div class="page-body-wrapper horizontal-menu">
 
             @include('layouts.oase.sidebar')
 
