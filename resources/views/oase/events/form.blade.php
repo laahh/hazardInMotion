@@ -15,6 +15,10 @@
 
             <div class="row g-3">
                 <div class="col-md-3">
+                    <label class="form-label">Event Type</label>
+                    <input type="text" name="type" class="form-control" value="{{ old('type', $event->type ?? 'Mini CA') }}">
+                </div>
+                <div class="col-md-3">
                     <label class="form-label">Tahun</label>
                     <input type="number" name="year" class="form-control" value="{{ old('year', $event->year) }}" required>
                 </div>
@@ -39,7 +43,7 @@
 
                 <div class="col-md-8">
                     <label class="form-label">Tema Assessment</label>
-                    <input type="text" name="theme" class="form-control" value="{{ old('theme', $event->theme) }}" required>
+                    <textarea name="theme" class="form-control" rows="2" required>{{ old('theme', $event->theme) }}</textarea>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Assessor</label>

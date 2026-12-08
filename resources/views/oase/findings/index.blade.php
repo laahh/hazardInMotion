@@ -52,7 +52,7 @@
                         <td><code>{{ $finding->event->event_code ?? '-' }}</code></td>
                         <td>{{ $finding->site }}</td>
                         <td>{{ \Illuminate\Support\Str::limit($finding->description, 60) }}</td>
-                        <td><span class="badge" style="background:{{ match($finding->risk){'Red'=>'#dc3545','Yellow'=>'#f4a313','Blue'=>'#24695c',default=>'#51bb25'} }}">{{ $finding->risk }}</span></td>
+                        <td><span class="badge" style="background:{{ match($finding->risk){'Red'=>'#c54c50','Yellow'=>'#d6a33b','Blue'=>'#5685b6','Green'=>'#218b7d',default=>'#87949b'} }}">{{ $finding->risk }}</span></td>
                         <td>{{ $finding->critical_flag ? 'Yes' : 'No' }}</td>
                         <td>{{ $finding->owner ?: '-' }}</td>
                         <td>{{ optional($finding->due_date)->format('d M Y') ?: '-' }}</td>

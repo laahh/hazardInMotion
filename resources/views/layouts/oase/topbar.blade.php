@@ -1,12 +1,12 @@
 <!-- Page Header Start-->
 <div class="page-main-header">
     <div class="main-header-right row m-0">
-        <div class="main-header-left">
+        <div class="main-header-left" style="justify-content:center; gap:18px;">
             <div class="logo-wrapper">
-                <a href="{{ route('oase.dashboard') }}"><img class="img-fluid" src="{{ asset('build/images/logo-removebg.png') }}" alt="Berau Coal" style="max-height:36px"></a>
+                <a href="{{ route('oase.dashboard') }}"><img class="img-fluid" src="{{ asset('build/images/logo-removebg.png') }}" alt="Berau Coal" style="max-height:46px"></a>
             </div>
             <div class="dark-logo-wrapper">
-                <a href="{{ route('oase.dashboard') }}"><img class="img-fluid" src="{{ asset('build/images/logo-removebg.png') }}" alt="Berau Coal" style="max-height:36px"></a>
+                <a href="{{ route('oase.dashboard') }}"><img class="img-fluid" src="{{ asset('build/images/logo-removebg.png') }}" alt="Berau Coal" style="max-height:46px"></a>
             </div>
             <div class="toggle-sidebar"><i class="status_toggle middle" data-feather="align-center" id="sidebar-toggle"></i></div>
         </div>

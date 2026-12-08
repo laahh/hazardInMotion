@@ -86,19 +86,73 @@
             </div>
             <div class="col-md-4">
                 <label class="form-label small">Kriteria</label>
-                <input type="text" name="__NAME__[criteria]" class="form-control">
+                <select name="__NAME__[criteria]" class="form-select" data-options="criteria">
+                    <option value="">— Pilih —</option>
+                    <option>0</option>
+                    <option>Bersifat administratif</option>
+                    <option>Frekuensi</option>
+                    <option>Jumlah</option>
+                    <option>Lingkungan</option>
+                    <option>Pekerja</option>
+                    <option>Peralatan</option>
+                    <option>Peraturan</option>
+                    <option>Resources</option>
+                    <option>System</option>
+                    <option>Tidak memenuhi persyaratan Be GeMS</option>
+                </select>
             </div>
             <div class="col-md-8">
                 <label class="form-label small">Detail Kriteria</label>
-                <input type="text" name="__NAME__[criteria_detail]" class="form-control">
+                <select name="__NAME__[criteria_detail]" class="form-select" data-options="criteriaDetail">
+                    <option value="">— Pilih —</option>
+                    <option>14 Hari</option>
+                    <option>30 Hari</option>
+                    <option>60 Hari</option>
+                    <option>Berpotensi FA/MTI/RWI</option>
+                    <option>Berpotensi LTI/Fatality (incl. pelanggaran GR)</option>
+                    <option>Berpotensi kerusakan minor pada unit/equipment</option>
+                    <option>Berpotensi unit/equipment dioperasikan dengan fungsi terbatas</option>
+                    <option>Berpotensi unit/equipment tidak dapat dioperasikan</option>
+                    <option>Bersifat administratif</option>
+                    <option>High</option>
+                    <option>Lama Penyelesaian</option>
+                    <option>Low</option>
+                    <option>Medium</option>
+                    <option>Pemenuhan sumber daya &gt; 80% s/d &lt; 100% dari perencanaan</option>
+                    <option>Sistem manajemen tidak konsisten</option>
+                    <option>Sistem manajemen tidak memadai</option>
+                    <option>Tidak memenuhi persyaratan Be GeMS</option>
+                    <option>Tidak memiliki/melaksanakan sistem manajemen</option>
+                </select>
             </div>
             <div class="col-md-6">
-                <label class="form-label small">Analisa Sistemik (Leadership/People/Process/Technology)</label>
-                <input type="text" name="__NAME__[analysis]" class="form-control">
+                <label class="form-label small">Analisa Sistemik</label>
+                <select name="__NAME__[analysis]" class="form-select" data-options="analysis">
+                    <option value="">— Pilih —</option>
+                    <option>Leadership - Direct</option>
+                    <option>Leadership - Middle</option>
+                    <option>Leadership - Top</option>
+                    <option>People - Awareness</option>
+                    <option>People - Knowledge</option>
+                    <option>People - Resource</option>
+                    <option>People - Understanding</option>
+                    <option>Process - No System</option>
+                    <option>Process - System Not Running</option>
+                    <option>Technology - Not Available</option>
+                    <option>Technology - Not Running</option>
+                </select>
             </div>
             <div class="col-md-6">
-                <label class="form-label small">Pengendalian / Initial Action</label>
-                <input type="text" name="__NAME__[control]" class="form-control">
+                <label class="form-label small">Pengendalian</label>
+                <select name="__NAME__[control]" class="form-select" data-options="control">
+                    <option value="">— Pilih —</option>
+                    <option>Administrasi</option>
+                    <option>Alat Pelindung Diri</option>
+                    <option>Eliminasi</option>
+                    <option>Praktik Kerja</option>
+                    <option>Rekayasa</option>
+                    <option>Substitusi</option>
+                </select>
             </div>
             <div class="col-md-6">
                 <label class="form-label small">Follow-up</label>
@@ -165,6 +219,8 @@
                 if (!el) return;
                 if (el.type === 'checkbox') {
                     el.checked = !!value;
+                } else if (el.tagName === 'SELECT' && value && ![...el.options].some(o => o.value === value)) {
+                    el.add(new Option(value, value, true, true));
                 } else {
                     el.value = value ?? '';
                 }
