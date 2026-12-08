@@ -1,14 +1,14 @@
-@extends('layouts.masterOase')
+@extends('layouts.masterHando')
 
 @section('title', 'Execution - ' . $event->event_code)
 @section('content')
-<x-page-title title="OASe · Mini CA" pagetitle="Execution Tracker · {{ $event->event_code }}" />
+<x-hando-page-title title="OASe · Mini CA" pagetitle="Execution Tracker · {{ $event->event_code }}" />
 
 <form method="POST" action="{{ route('oase.execution.update', $event) }}">
     @csrf
     @method('PUT')
 
-    <div class="card rounded-4 mb-3">
+    <div class="card mb-3">
         <div class="card-body">
             <h6 class="fw-bold mb-3">Aktualisasi</h6>
             <div class="row g-3">
@@ -36,12 +36,12 @@
         </div>
     </div>
 
-    <div class="card rounded-4 mb-3">
+    <div class="card mb-3">
         <div class="card-body">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h6 class="fw-bold mb-0">Finding</h6>
                 <button type="button" class="btn btn-sm btn-outline-primary" onclick="addFindingRow()">
-                    <i class="material-icons-outlined">add</i> Tambah Finding
+                    <i class="mdi mdi-plus"></i> Tambah Finding
                 </button>
             </div>
 
@@ -123,6 +123,26 @@
 @endsection
 
 @section('scripts')
+@php
+    // @json() Blade meledak kalau ekspresinya mengandung koma mentah (lihat
+    // Illuminate\View\Compilers\Concerns\CompilesJson::compileJson, yang
+    // explode(',') tanpa sadar nesting) — array finding dihitung dulu di
+    // sini, bukan lewat closure literal array langsung di dalam @json().
+    $existingFindingsData = $event->findings->map(fn ($f) => [
+        'id' => $f->id,
+        'description' => $f->description,
+        'peepo' => $f->peepo,
+        'risk' => $f->risk,
+        'criteria' => $f->criteria,
+        'criteria_detail' => $f->criteria_detail,
+        'analysis' => $f->analysis,
+        'control' => $f->control,
+        'followup' => $f->followup,
+        'owner' => $f->owner,
+        'due_date' => optional($f->due_date)->format('Y-m-d'),
+        'critical_flag' => $f->critical_flag,
+    ]);
+@endphp
 <script>
     let findingIndex = 0;
 
@@ -153,20 +173,7 @@
         findingIndex++;
     }
 
-    const existingFindings = @json($event->findings->map(fn($f) => [
-        'id' => $f->id,
-        'description' => $f->description,
-        'peepo' => $f->peepo,
-        'risk' => $f->risk,
-        'criteria' => $f->criteria,
-        'criteria_detail' => $f->criteria_detail,
-        'analysis' => $f->analysis,
-        'control' => $f->control,
-        'followup' => $f->followup,
-        'owner' => $f->owner,
-        'due_date' => optional($f->due_date)->format('Y-m-d'),
-        'critical_flag' => $f->critical_flag,
-    ]));
+    const existingFindings = @json($existingFindingsData);
 
     existingFindings.forEach(f => addFindingRow(f));
     if (existingFindings.length === 0) {

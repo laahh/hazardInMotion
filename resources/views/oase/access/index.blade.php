@@ -1,8 +1,8 @@
-@extends('layouts.masterOase')
+@extends('layouts.masterHando')
 
 @section('title', 'User & Access')
 @section('content')
-<x-page-title title="OASe · Mini CA" pagetitle="User & Access Permission" />
+<x-hando-page-title title="OASe · Mini CA" pagetitle="User & Access Permission" />
 
 @if(session('success'))
 <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -13,7 +13,7 @@
 
 <div class="row g-3">
     <div class="col-lg-5">
-        <div class="card rounded-4">
+        <div class="card">
             <div class="card-body">
                 <h6 class="fw-bold mb-3">Tetapkan Role &amp; Site</h6>
                 <form method="POST" action="{{ route('oase.access.store') }}">
@@ -51,7 +51,7 @@
     </div>
 
     <div class="col-lg-7">
-        <div class="card rounded-4">
+        <div class="card">
             <div class="card-body">
                 <h6 class="fw-bold mb-3">Daftar Akses OASe</h6>
                 <div class="table-responsive">
@@ -65,7 +65,7 @@
                             @continue(!$oaseRole)
                             <tr>
                                 <td>{{ $user->name }}</td>
-                                <td><span class="badge bg-secondary">{{ $oaseRole->name }}</span></td>
+                                <td><span class="badge bg-secondary-subtle text-secondary fw-semibold">{{ $oaseRole->name }}</span></td>
                                 <td>
                                     @foreach($siteAssignments->get($user->id, collect()) as $userSite)
                                     <span class="badge bg-light text-dark border">

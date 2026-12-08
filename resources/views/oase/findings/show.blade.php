@@ -1,8 +1,8 @@
-@extends('layouts.masterOase')
+@extends('layouts.masterHando')
 
 @section('title', $finding->finding_code)
 @section('content')
-<x-page-title title="OASe · Mini CA" pagetitle="Finding {{ $finding->finding_code }}" />
+<x-hando-page-title title="OASe · Mini CA" pagetitle="Finding {{ $finding->finding_code }}" />
 
 @if(session('success'))
 <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -13,7 +13,7 @@
 
 <div class="row g-3">
     <div class="col-lg-7">
-        <div class="card rounded-4 mb-3">
+        <div class="card mb-3">
             <div class="card-body">
                 <h6 class="fw-bold mb-3">Finding Identity</h6>
                 <dl class="row mb-0 small">
@@ -31,7 +31,7 @@
             </div>
         </div>
 
-        <div class="card rounded-4">
+        <div class="card">
             <div class="card-body">
                 <h6 class="fw-bold mb-3">CAPA</h6>
                 <form method="POST" action="{{ route('oase.findings.update', $finding) }}">
@@ -75,7 +75,7 @@
     </div>
 
     <div class="col-lg-5">
-        <div class="card rounded-4">
+        <div class="card">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h6 class="fw-bold mb-0">BEATS Reports</h6>

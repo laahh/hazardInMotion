@@ -1,10 +1,10 @@
-@extends('layouts.masterOase')
+@extends('layouts.masterHando')
 
 @section('title', $event->exists ? 'Edit Event' : 'Buat Event')
 @section('content')
-<x-page-title title="OASe · Mini CA" pagetitle="{{ $event->exists ? 'Edit Event' : 'Buat Rencana Event' }}" />
+<x-hando-page-title title="OASe · Mini CA" pagetitle="{{ $event->exists ? 'Edit Event' : 'Buat Rencana Event' }}" />
 
-<div class="card rounded-4">
+<div class="card">
     <div class="card-body">
         <form method="POST" action="{{ $event->exists ? route('oase.events.update', $event) : route('oase.events.store') }}">
             @csrf

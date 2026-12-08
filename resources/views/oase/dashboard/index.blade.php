@@ -1,8 +1,8 @@
-@extends('layouts.masterOase')
+@extends('layouts.masterHando')
 
 @section('title', 'OASe Overview')
 @section('content')
-<x-page-title title="OASe · Mini CA" pagetitle="Overview" />
+<x-hando-page-title title="OASe · Mini CA" pagetitle="Overview" />
 
 @if(session('success'))
 <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -13,7 +13,7 @@
 
 <div class="row g-3 mb-3">
     <div class="col-md-4">
-        <div class="card rounded-4 h-100">
+        <div class="card h-100">
             <div class="card-body">
                 <div class="text-muted small">Total Event (scope saya)</div>
                 <div class="fs-3 fw-bold">{{ $totalEvents }}</div>
@@ -21,7 +21,7 @@
         </div>
     </div>
     <div class="col-md-4">
-        <div class="card rounded-4 h-100">
+        <div class="card h-100">
             <div class="card-body">
                 <div class="text-muted small">Total Finding</div>
                 <div class="fs-3 fw-bold">{{ $totalFindings }}</div>
@@ -29,7 +29,7 @@
         </div>
     </div>
     <div class="col-md-4">
-        <div class="card rounded-4 h-100">
+        <div class="card h-100">
             <div class="card-body">
                 <div class="text-muted small">Critical Finding Belum Closed</div>
                 <div class="fs-3 fw-bold text-danger">{{ $criticalOpen }}</div>
@@ -40,7 +40,7 @@
 
 <div class="row g-3 mb-3">
     <div class="col-lg-7">
-        <div class="card rounded-4 h-100">
+        <div class="card h-100">
             <div class="card-body">
                 <h6 class="fw-bold mb-3">Plan vs Actual per Week</h6>
                 <canvas id="planVsActualChart" height="110"></canvas>
@@ -48,7 +48,7 @@
         </div>
     </div>
     <div class="col-lg-5">
-        <div class="card rounded-4 h-100">
+        <div class="card h-100">
             <div class="card-body">
                 <h6 class="fw-bold mb-3">Risk Exposure</h6>
                 <canvas id="riskExposureChart" height="110"></canvas>
@@ -59,7 +59,7 @@
 
 <div class="row g-3">
     <div class="col-lg-6">
-        <div class="card rounded-4 h-100">
+        <div class="card h-100">
             <div class="card-body">
                 <h6 class="fw-bold mb-3">CAPA per Site</h6>
                 <div class="table-responsive">
@@ -85,7 +85,7 @@
         </div>
     </div>
     <div class="col-lg-6">
-        <div class="card rounded-4 h-100">
+        <div class="card h-100">
             <div class="card-body">
                 <h6 class="fw-bold mb-3">Distribusi Klasifikasi</h6>
                 <div class="table-responsive">
@@ -113,6 +113,14 @@
 @endsection
 
 @section('scripts')
+@php
+    // @json() Blade meledak kalau ada koma mentah di dalam ekspresinya (lihat
+    // Illuminate\View\Compilers\Concerns\CompilesJson::compileJson, yang
+    // explode(',') tanpa sadar nesting) — jadi warna dihitung dulu di sini,
+    // bukan lewat match() langsung di dalam @json().
+    $riskColorMap = ['Red' => '#dc3545', 'Yellow' => '#f4a313', 'Blue' => '#24695c'];
+    $riskColors = $riskExposure->keys()->map(fn ($risk) => $riskColorMap[$risk] ?? '#51bb25');
+@endphp
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
 <script>
     new Chart(document.getElementById('planVsActualChart'), {
@@ -133,12 +141,7 @@
             labels: @json($riskExposure->keys()),
             datasets: [{
                 data: @json($riskExposure->values()),
-                backgroundColor: @json($riskExposure->keys()->map(fn($risk) => match($risk) {
-                    'Red' => '#dc3545',
-                    'Yellow' => '#f4a313',
-                    'Blue' => '#24695c',
-                    default => '#51bb25',
-                })),
+                backgroundColor: @json($riskColors),
             }],
         },
         options: { responsive: true },

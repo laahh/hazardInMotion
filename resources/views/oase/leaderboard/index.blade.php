@@ -1,10 +1,10 @@
-@extends('layouts.masterOase')
+@extends('layouts.masterHando')
 
 @section('title', 'Leaderboard')
 @section('content')
-<x-page-title title="OASe · Mini CA" pagetitle="Leaderboard" />
+<x-hando-page-title title="OASe · Mini CA" pagetitle="Leaderboard" />
 
-<div class="card rounded-4">
+<div class="card">
     <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h5 class="mb-0 fw-bold">Risk-based Weighted Performance Score</h5>
