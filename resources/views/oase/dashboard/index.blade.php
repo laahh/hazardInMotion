@@ -34,7 +34,7 @@
 
 <div class="row g-3">
     <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0">
+        <div class="card o-hidden border-0 mb-0 h-100">
             <div class="bg-primary b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="calendar"></i></div>
@@ -46,31 +46,35 @@
         </div>
     </div>
     <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0">
+        <div class="card o-hidden border-0 mb-0 h-100">
             <div class="bg-success b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="check-square"></i></div>
-                    <div class="media-body"><span class="m-0">Executed ({{ $metrics['execution_rate'] }}%)</span>
-                        <h4 class="mb-0 counter">{{ $metrics['executed'] }}</h4><i class="icon-bg" data-feather="check-square"></i>
+                    <div class="media-body"><span class="m-0">Executed</span>
+                        <h4 class="mb-0 counter">{{ $metrics['executed'] }}</h4>
+                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['execution_rate'] }}% dari plan</span>
+                        <i class="icon-bg" data-feather="check-square"></i>
                     </div>
                 </div>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0">
+        <div class="card o-hidden border-0 mb-0 h-100">
             <div class="bg-info b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="clock"></i></div>
-                    <div class="media-body"><span class="m-0">On Schedule ({{ $metrics['on_schedule_pct'] }}%)</span>
-                        <h4 class="mb-0 counter">{{ $metrics['on_schedule'] }}</h4><i class="icon-bg" data-feather="clock"></i>
+                    <div class="media-body"><span class="m-0">On Schedule</span>
+                        <h4 class="mb-0 counter">{{ $metrics['on_schedule'] }}</h4>
+                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['on_schedule_pct'] }}% dari eksekusi</span>
+                        <i class="icon-bg" data-feather="clock"></i>
                     </div>
                 </div>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0">
+        <div class="card o-hidden border-0 mb-0 h-100">
             <div class="bg-warning b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="alert-triangle"></i></div>
@@ -82,12 +86,14 @@
         </div>
     </div>
     <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0">
+        <div class="card o-hidden border-0 mb-0 h-100">
             <div class="bg-danger b-r-8 card-body">
                 <div class="media static-top-widget">
                     <div class="align-self-center text-center"><i data-feather="alert-octagon"></i></div>
-                    <div class="media-body"><span class="m-0">Open Findings ({{ $metrics['open_findings_critical'] }} critical)</span>
-                        <h4 class="mb-0 counter">{{ $metrics['open_findings'] }}</h4><i class="icon-bg" data-feather="alert-octagon"></i>
+                    <div class="media-body"><span class="m-0">Open Findings</span>
+                        <h4 class="mb-0 counter">{{ $metrics['open_findings'] }}</h4>
+                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['open_findings_critical'] }} kritikal</span>
+                        <i class="icon-bg" data-feather="alert-octagon"></i>
                     </div>
                 </div>
             </div>
