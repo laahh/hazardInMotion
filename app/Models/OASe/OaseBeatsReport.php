@@ -21,9 +21,18 @@ class OaseBeatsReport extends Model
         'pic',
         'pelapor_user_id',
         'pelapor_name',
+        'tools_pengamatan',
         'deskripsi_temuan',
         'klasifikasi',
         'lokasi',
+        'detail_lokasi',
+        'area_pja_bc',
+        'area_pja_mitra',
+        'ketidaksesuaian',
+        'sub_ketidaksesuaian',
+        'quick_action',
+        'keterangan_lokasi',
+        'is_observasi_area_kritis',
         'foto_path',
         'status',
         'reported_at',
@@ -31,6 +40,7 @@ class OaseBeatsReport extends Model
 
     protected $casts = [
         'reported_at' => 'datetime',
+        'is_observasi_area_kritis' => 'boolean',
     ];
 
     public function finding(): BelongsTo

@@ -116,6 +116,17 @@
 </div>
 @endif
 
+@if($errors->any())
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    <ul class="mb-0 ps-3">
+        @foreach($errors->all() as $error)
+        <li>{{ $error }}</li>
+        @endforeach
+    </ul>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+@endif
+
 <div class="card">
     <div class="card-body">
         <form method="GET" class="row g-2 mb-3 align-items-center">
@@ -230,16 +241,8 @@
                                     <div class="d-flex justify-content-between align-items-center mb-2">
                                         <strong class="small text-uppercase text-muted">Daftar laporan</strong>
                                         <div class="d-flex gap-2">
-                                            <form method="POST" action="{{ route('oase.beats.store', $finding) }}">
-                                                @csrf
-                                                <input type="hidden" name="report_type" value="hazard">
-                                                <button type="submit" class="btn btn-sm btn-outline-secondary">+ Hazard</button>
-                                            </form>
-                                            <form method="POST" action="{{ route('oase.beats.store', $finding) }}">
-                                                @csrf
-                                                <input type="hidden" name="report_type" value="inspeksi">
-                                                <button type="submit" class="btn btn-sm btn-outline-secondary">+ Inspeksi</button>
-                                            </form>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#addHazard{{ $finding->id }}">+ Hazard</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#addInspeksi{{ $finding->id }}">+ Inspeksi</button>
                                         </div>
                                     </div>
 
@@ -283,6 +286,9 @@
                                             </tbody>
                                         </table>
                                     </div>
+
+                                    @include('oase.findings._beats-add-form', ['finding' => $finding, 'type' => 'hazard'])
+                                    @include('oase.findings._beats-add-form', ['finding' => $finding, 'type' => 'inspeksi'])
                                 </div>
                             </div>
                         </td>

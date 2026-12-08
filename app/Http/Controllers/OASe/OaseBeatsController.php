@@ -11,6 +11,7 @@ use App\Models\OASe\OaseFinding;
 use App\Services\OASe\OaseCodeGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 
 /**
  * BEATS reporting (PDF hlm. 8): satu finding bisa punya beberapa report
@@ -22,12 +23,29 @@ class OaseBeatsController extends Controller
 {
     public function store(Request $request, OaseFinding $finding, OaseCodeGenerator $codes): RedirectResponse
     {
+        // Field & alur mengikuti laporan hazard ISC (lihat
+        // app/Actions/Isc/IscHazardReportStoreAction.php) — perusahaan/PIC/site/
+        // pelapor otomatis dari finding & user login, sisanya diisi pelapor.
         $data = $request->validate([
             'report_type' => ['required', 'string', 'in:hazard,inspeksi'],
-            'deskripsi_temuan' => ['nullable', 'string'],
-            'klasifikasi' => ['nullable', 'string', 'max:150'],
+            'tools_pengamatan' => ['nullable', 'string', 'max:50'],
             'lokasi' => ['nullable', 'string', 'max:255'],
+            'detail_lokasi' => ['nullable', 'string', 'max:255'],
+            'area_pja_bc' => ['nullable', 'string', 'max:255'],
+            'area_pja_mitra' => ['nullable', 'string', 'max:255'],
+            'ketidaksesuaian' => ['nullable', 'string', 'max:255'],
+            'sub_ketidaksesuaian' => ['nullable', 'string', 'max:255'],
+            'quick_action' => ['nullable', 'string', 'max:255'],
+            'keterangan_lokasi' => ['nullable', 'string', 'max:2000'],
+            'deskripsi_temuan' => ['nullable', 'string'],
+            'is_observasi_area_kritis' => ['nullable', 'boolean'],
+            'foto' => ['nullable', 'file', 'max:500', 'mimes:jpg,jpeg,png,webp'],
         ]);
+
+        $fotoPath = null;
+        if ($request->file('foto') instanceof UploadedFile) {
+            $fotoPath = $request->file('foto')->store('oase-beats-reports', 'public');
+        }
 
         $finding->beatsReports()->create([
             'report_code' => $codes->nextBeatsCode(),
@@ -37,9 +55,18 @@ class OaseBeatsController extends Controller
             'pic' => $finding->owner ?: $finding->assessor_name,
             'pelapor_user_id' => $request->user()->getKey(),
             'pelapor_name' => $request->user()->name,
+            'tools_pengamatan' => $data['tools_pengamatan'] ?? null,
             'deskripsi_temuan' => $data['deskripsi_temuan'] ?? $finding->description,
-            'klasifikasi' => $data['klasifikasi'] ?? null,
             'lokasi' => $data['lokasi'] ?? null,
+            'detail_lokasi' => $data['detail_lokasi'] ?? null,
+            'area_pja_bc' => $data['area_pja_bc'] ?? null,
+            'area_pja_mitra' => $data['area_pja_mitra'] ?? null,
+            'ketidaksesuaian' => $data['ketidaksesuaian'] ?? null,
+            'sub_ketidaksesuaian' => $data['sub_ketidaksesuaian'] ?? null,
+            'quick_action' => $data['quick_action'] ?? null,
+            'keterangan_lokasi' => $data['keterangan_lokasi'] ?? null,
+            'is_observasi_area_kritis' => (bool) ($data['is_observasi_area_kritis'] ?? false),
+            'foto_path' => $fotoPath,
             'status' => OaseBeatsStatus::Draft->value,
         ]);
 
