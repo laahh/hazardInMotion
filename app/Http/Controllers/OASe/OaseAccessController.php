@@ -24,7 +24,7 @@ class OaseAccessController extends Controller
     public function index(): View
     {
         $users = User::query()
-            ->with(['roles' => fn ($q) => $q->whereIn('slug', self::OASE_ROLE_SLUGS)])
+            ->with(['roles' => fn ($q) => $q->whereIn('slug', self::OASE_ROLE_SLUGS)->with('permissions')])
             ->orderBy('name')
             ->get();
 
