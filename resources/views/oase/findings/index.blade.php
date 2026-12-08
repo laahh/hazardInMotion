@@ -357,7 +357,6 @@
     </div>
 </div>
 
-@if(session('expand_finding') || session('expand_capa'))
 @section('scripts')
 <script>
 (() => {
@@ -384,6 +383,119 @@
     @endif
 })();
 </script>
+
+<script>
+(() => {
+    // Dropdown Lokasi/Detail Lokasi/Ketidaksesuaian/Sub Ketidaksesuaian/Quick
+    // Action di form "Tambah Laporan Hazard/Inspeksi" diisi via AJAX dari
+    // ClickHouse (OaseBeatsLookupController) — dimuat sekali per panel, saat
+    // panel itu pertama kali dibuka (bukan semua form sekaligus saat load).
+    const urls = {
+        toolsPengamatan: @json(route('oase.beats-lookup.tools-pengamatan')),
+        lokasi: @json(route('oase.beats-lookup.lokasi')),
+        detailLokasi: @json(route('oase.beats-lookup.detail-lokasi')),
+        ketidaksesuaian: @json(route('oase.beats-lookup.ketidaksesuaian')),
+        subKetidaksesuaian: @json(route('oase.beats-lookup.sub-ketidaksesuaian')),
+        quickAction: @json(route('oase.beats-lookup.quick-action')),
+    };
+
+    const cache = {};
+    async function fetchJson(url) {
+        if (cache[url]) return cache[url];
+        const promise = fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then((res) => res.json())
+            .catch(() => ({ options: [] }));
+        cache[url] = promise;
+        return promise;
+    }
+
+    function fillSelect(select, options, placeholder) {
+        const current = select.value;
+        select.innerHTML = '';
+        const ph = document.createElement('option');
+        ph.value = '';
+        ph.textContent = placeholder;
+        select.appendChild(ph);
+        (options || []).forEach((opt) => {
+            const o = document.createElement('option');
+            o.value = opt.value;
+            o.textContent = opt.label;
+            if (opt.id !== null && opt.id !== undefined) o.dataset.id = opt.id;
+            select.appendChild(o);
+        });
+        if ([...select.options].some((o) => o.value === current)) select.value = current;
+    }
+
+    function initToolsPengamatan(panel) {
+        const select = panel.querySelector('.js-oase-tools-pengamatan');
+        if (!select || select.dataset.loaded) return;
+        select.dataset.loaded = '1';
+
+        fetchJson(urls.toolsPengamatan).then((data) => fillSelect(select, data.options, '— Pilih —'));
+    }
+
+    function initLokasi(panel) {
+        const lokasiSelect = panel.querySelector('.js-oase-lokasi');
+        const detailSelect = panel.querySelector('.js-oase-detail-lokasi');
+        if (!lokasiSelect || lokasiSelect.dataset.loaded) return;
+        lokasiSelect.dataset.loaded = '1';
+
+        fetchJson(urls.lokasi + '?site=' + encodeURIComponent(lokasiSelect.dataset.site || ''))
+            .then((data) => fillSelect(lokasiSelect, data.options, '— Pilih —'));
+
+        lokasiSelect.addEventListener('change', () => {
+            const opt = lokasiSelect.selectedOptions[0];
+            const id = opt ? opt.dataset.id : '';
+            detailSelect.disabled = true;
+            fillSelect(detailSelect, [], '— Pilih Lokasi dulu —');
+            if (!id) return;
+            fillSelect(detailSelect, [], 'Memuat…');
+            fetchJson(urls.detailLokasi + '?lokasi_id=' + encodeURIComponent(id)).then((data) => {
+                detailSelect.disabled = false;
+                fillSelect(detailSelect, data.options, '— Pilih —');
+            });
+        });
+    }
+
+    function initKetidaksesuaian(panel) {
+        const select = panel.querySelector('.js-oase-ketidaksesuaian');
+        const subSelect = panel.querySelector('.js-oase-sub-ketidaksesuaian');
+        if (!select || select.dataset.loaded) return;
+        select.dataset.loaded = '1';
+
+        fetchJson(urls.ketidaksesuaian).then((data) => fillSelect(select, data.options, '— Pilih —'));
+
+        select.addEventListener('change', () => {
+            const opt = select.selectedOptions[0];
+            const id = opt ? opt.dataset.id : '';
+            subSelect.disabled = true;
+            fillSelect(subSelect, [], '— Pilih Ketidaksesuaian dulu —');
+            if (!id) return;
+            fillSelect(subSelect, [], 'Memuat…');
+            fetchJson(urls.subKetidaksesuaian + '?ketidaksesuaian_id=' + encodeURIComponent(id)).then((data) => {
+                subSelect.disabled = false;
+                fillSelect(subSelect, data.options, '— Pilih —');
+            });
+        });
+    }
+
+    function initQuickAction(panel) {
+        const select = panel.querySelector('.js-oase-quick-action');
+        if (!select || select.dataset.loaded) return;
+        select.dataset.loaded = '1';
+
+        fetchJson(urls.quickAction).then((data) => fillSelect(select, data.options, '— Pilih —'));
+    }
+
+    document.querySelectorAll('[id^="addHazard"], [id^="addInspeksi"]').forEach((panel) => {
+        panel.addEventListener('shown.bs.collapse', () => {
+            initToolsPengamatan(panel);
+            initLokasi(panel);
+            initKetidaksesuaian(panel);
+            initQuickAction(panel);
+        });
+    });
+})();
+</script>
 @endsection
-@endif
 @endsection

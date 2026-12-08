@@ -29,11 +29,8 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small mb-1">Tools Pengamatan</label>
-                    <select name="tools_pengamatan" class="form-select form-select-sm">
+                    <select name="tools_pengamatan" class="form-select form-select-sm js-oase-tools-pengamatan">
                         <option value="">&mdash; Pilih &mdash;</option>
-                        <option value="Post Event - BeSigma">Post Event - BeSigma</option>
-                        <option value="Real Time">Real Time</option>
-                        <option value="Pengawasan Langsung">Pengawasan Langsung</option>
                     </select>
                 </div>
                 <div class="col-md-3">
@@ -45,11 +42,15 @@
             <div class="row g-2 mb-2">
                 <div class="col-md-3">
                     <label class="form-label small mb-1">Lokasi</label>
-                    <input type="text" name="lokasi" class="form-control form-control-sm" maxlength="255">
+                    <select name="lokasi" class="form-select form-select-sm js-oase-lokasi" data-site="{{ $finding->site }}">
+                        <option value="">&mdash; Pilih &mdash;</option>
+                    </select>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small mb-1">Detail Lokasi</label>
-                    <input type="text" name="detail_lokasi" class="form-control form-control-sm" maxlength="255">
+                    <select name="detail_lokasi" class="form-select form-select-sm js-oase-detail-lokasi" disabled>
+                        <option value="">&mdash; Pilih Lokasi dulu &mdash;</option>
+                    </select>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small mb-1">Area PJA BC</label>
@@ -68,25 +69,20 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small mb-1">Ketidaksesuaian</label>
-                    <input type="text" name="ketidaksesuaian" class="form-control form-control-sm" maxlength="255">
+                    <select name="ketidaksesuaian" class="form-select form-select-sm js-oase-ketidaksesuaian">
+                        <option value="">&mdash; Pilih &mdash;</option>
+                    </select>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small mb-1">Sub Ketidaksesuaian</label>
-                    <input type="text" name="sub_ketidaksesuaian" class="form-control form-control-sm" maxlength="255">
+                    <select name="sub_ketidaksesuaian" class="form-select form-select-sm js-oase-sub-ketidaksesuaian" disabled>
+                        <option value="">&mdash; Pilih Ketidaksesuaian dulu &mdash;</option>
+                    </select>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small mb-1">Quick Action</label>
-                    <select name="quick_action" class="form-select form-select-sm">
+                    <select name="quick_action" class="form-select form-select-sm js-oase-quick-action">
                         <option value="">&mdash; Pilih &mdash;</option>
-                        <option value="Atur kecepatan dan jarak">Atur kecepatan dan jarak</option>
-                        <option value="Coaching">Coaching</option>
-                        <option value="Fatigue Test">Fatigue Test</option>
-                        <option value="Komunikasi 2 arah">Komunikasi 2 arah</option>
-                        <option value="Parkir Fatigue">Parkir Fatigue</option>
-                        <option value="Pekerjaan dilanjutkan setelah perbaikan langsung.">Pekerjaan dilanjutkan setelah perbaikan langsung.</option>
-                        <option value="STOP Pekerjaan">STOP Pekerjaan</option>
-                        <option value="STOP pekerjaan sampai temuan diperbaiki">STOP pekerjaan sampai temuan diperbaiki</option>
-                        <option value="Tidak diperlukan intervensi">Tidak diperlukan intervensi</option>
                     </select>
                 </div>
             </div>

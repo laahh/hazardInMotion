@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\OASe\OaseAccessController;
 use App\Http\Controllers\OASe\OaseBeatsController;
+use App\Http\Controllers\OASe\OaseBeatsLookupController;
 use App\Http\Controllers\OASe\OaseDashboardController;
 use App\Http\Controllers\OASe\OaseEventController;
 use App\Http\Controllers\OASe\OaseExecutionController;
@@ -60,6 +61,15 @@ Route::prefix('oase')
                 Route::post('/{beats}/report', [OaseBeatsController::class, 'report'])->name('report');
                 Route::post('/finding/{finding}/report-all', [OaseBeatsController::class, 'reportAll'])->name('report-all');
             });
+
+        Route::prefix('beats-lookup')->name('beats-lookup.')->group(function () {
+            Route::get('/tools-pengamatan', [OaseBeatsLookupController::class, 'toolsPengamatan'])->name('tools-pengamatan');
+            Route::get('/lokasi', [OaseBeatsLookupController::class, 'lokasi'])->name('lokasi');
+            Route::get('/detail-lokasi', [OaseBeatsLookupController::class, 'detailLokasi'])->name('detail-lokasi');
+            Route::get('/ketidaksesuaian', [OaseBeatsLookupController::class, 'ketidaksesuaian'])->name('ketidaksesuaian');
+            Route::get('/sub-ketidaksesuaian', [OaseBeatsLookupController::class, 'subKetidaksesuaian'])->name('sub-ketidaksesuaian');
+            Route::get('/quick-action', [OaseBeatsLookupController::class, 'quickAction'])->name('quick-action');
+        });
 
         Route::get('/leaderboard', [OaseLeaderboardController::class, 'index'])->name('leaderboard');
 
