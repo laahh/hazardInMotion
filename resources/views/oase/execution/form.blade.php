@@ -1,8 +1,8 @@
-@extends('layouts.masterHando')
+@extends('layouts.masterOase')
 
 @section('title', 'Execution - ' . $event->event_code)
 @section('content')
-<x-hando-page-title title="OASe · Mini CA" pagetitle="Execution Tracker · {{ $event->event_code }}" />
+<x-oase-page-title title="OASe · Mini CA" pagetitle="Execution Tracker · {{ $event->event_code }}" />
 
 <form method="POST" action="{{ route('oase.execution.update', $event) }}">
     @csrf
@@ -41,7 +41,7 @@
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h6 class="fw-bold mb-0">Finding</h6>
                 <button type="button" class="btn btn-sm btn-outline-primary" onclick="addFindingRow()">
-                    <i class="mdi mdi-plus"></i> Tambah Finding
+                    <i data-feather="plus"></i> Tambah Finding
                 </button>
             </div>
 

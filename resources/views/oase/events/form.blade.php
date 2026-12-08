@@ -1,8 +1,8 @@
-@extends('layouts.masterHando')
+@extends('layouts.masterOase')
 
 @section('title', $event->exists ? 'Edit Event' : 'Buat Event')
 @section('content')
-<x-hando-page-title title="OASe · Mini CA" pagetitle="{{ $event->exists ? 'Edit Event' : 'Buat Rencana Event' }}" />
+<x-oase-page-title title="OASe · Mini CA" pagetitle="{{ $event->exists ? 'Edit Event' : 'Buat Rencana Event' }}" />
 
 <div class="card">
     <div class="card-body">

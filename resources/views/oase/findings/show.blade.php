@@ -1,8 +1,8 @@
-@extends('layouts.masterHando')
+@extends('layouts.masterOase')
 
 @section('title', $finding->finding_code)
 @section('content')
-<x-hando-page-title title="OASe · Mini CA" pagetitle="Finding {{ $finding->finding_code }}" />
+<x-oase-page-title title="OASe · Mini CA" pagetitle="Finding {{ $finding->finding_code }}" />
 
 @if(session('success'))
 <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -91,7 +91,7 @@
                 <div class="border rounded-3 p-2 mb-2">
                     <div class="d-flex justify-content-between align-items-center">
                         <strong><code>{{ $beats->report_code }}</code> · {{ ucfirst($beats->report_type) }}</strong>
-                        <span class="badge {{ $beats->isLocked() ? 'bg-success' : 'bg-warning text-dark' }}">
+                        <span class="badge {{ $beats->isLocked() ? 'badge-success' : 'badge-warning' }}">
                             {{ $beats->isLocked() ? 'Reported / Locked' : 'Draft' }}
                         </span>
                     </div>

@@ -1,8 +1,8 @@
-@extends('layouts.masterHando')
+@extends('layouts.masterOase')
 
 @section('title', 'Findings & CAPA')
 @section('content')
-<x-hando-page-title title="OASe · Mini CA" pagetitle="Findings & CAPA" />
+<x-oase-page-title title="OASe · Mini CA" pagetitle="Findings & CAPA" />
 
 <div class="card">
     <div class="card-body">
@@ -55,10 +55,10 @@
                         <td>{{ $finding->critical_flag ? 'Yes' : 'No' }}</td>
                         <td>{{ $finding->owner ?: '-' }}</td>
                         <td>{{ optional($finding->due_date)->format('d M Y') ?: '-' }}</td>
-                        <td><span class="badge bg-secondary-subtle text-secondary fw-semibold">{{ $finding->statusEnum()->label() }}</span></td>
+                        <td><span class="badge badge-secondary">{{ $finding->statusEnum()->label() }}</span></td>
                         <td>
-                            <a href="{{ route('oase.findings.show', $finding) }}" class="btn btn-icon btn-sm bg-primary-subtle">
-                                <i class="mdi mdi-eye-outline text-primary"></i>
+                            <a href="{{ route('oase.findings.show', $finding) }}" class="btn btn-outline-primary btn-xs">
+                                <i data-feather="eye"></i>
                             </a>
                         </td>
                     </tr>

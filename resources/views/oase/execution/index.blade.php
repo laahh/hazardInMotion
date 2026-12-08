@@ -1,8 +1,8 @@
-@extends('layouts.masterHando')
+@extends('layouts.masterOase')
 
 @section('title', 'Execution Tracker')
 @section('content')
-<x-hando-page-title title="OASe · Mini CA" pagetitle="Execution Tracker" />
+<x-oase-page-title title="OASe · Mini CA" pagetitle="Execution Tracker" />
 
 @if(session('success'))
 <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -33,7 +33,7 @@
                         <td>{{ $event->site }}</td>
                         <td>{{ $event->theme }}</td>
                         <td>{{ $event->planned_date->format('d M Y') }}</td>
-                        <td><span class="badge bg-secondary-subtle text-secondary fw-semibold">{{ $event->statusEnum()->label() }}</span></td>
+                        <td><span class="badge badge-secondary">{{ $event->statusEnum()->label() }}</span></td>
                         <td>
                             <a href="{{ route('oase.execution.edit', $event) }}" class="btn btn-sm btn-primary">
                                 {{ $event->status === 'planned' ? 'Execute' : 'Lihat / Edit' }}

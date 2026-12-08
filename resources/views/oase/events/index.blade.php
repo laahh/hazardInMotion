@@ -1,8 +1,8 @@
-@extends('layouts.masterHando')
+@extends('layouts.masterOase')
 
 @section('title', 'Event Planner')
 @section('content')
-<x-hando-page-title title="OASe · Mini CA" pagetitle="Event Planner" />
+<x-oase-page-title title="OASe · Mini CA" pagetitle="Event Planner" />
 
 @if(session('success'))
 <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -17,7 +17,7 @@
             <h5 class="mb-0 fw-bold">Daftar Event</h5>
             @if($canManage)
             <a href="{{ route('oase.events.create') }}" class="btn btn-primary btn-sm">
-                <i class="mdi mdi-plus"></i> Buat Rencana Event
+                <i data-feather="plus"></i> Buat Rencana Event
             </a>
             @endif
         </div>
@@ -66,11 +66,11 @@
                         <td>{{ $event->assessor_name }}</td>
                         <td>W{{ $event->plan_week }}</td>
                         <td>{{ $event->planned_date->format('d M Y') }}</td>
-                        <td><span class="badge bg-secondary-subtle text-secondary fw-semibold">{{ $event->statusEnum()->label() }}</span></td>
+                        <td><span class="badge badge-secondary">{{ $event->statusEnum()->label() }}</span></td>
                         @if($canManage)
                         <td>
-                            <a href="{{ route('oase.events.edit', $event) }}" class="btn btn-icon btn-sm bg-primary-subtle" title="Edit">
-                                <i class="mdi mdi-pencil-outline text-primary"></i>
+                            <a href="{{ route('oase.events.edit', $event) }}" class="btn btn-outline-primary btn-xs" title="Edit">
+                                <i data-feather="edit-2"></i>
                             </a>
                         </td>
                         @endif

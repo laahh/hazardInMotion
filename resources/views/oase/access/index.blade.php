@@ -1,8 +1,8 @@
-@extends('layouts.masterHando')
+@extends('layouts.masterOase')
 
 @section('title', 'User & Access')
 @section('content')
-<x-hando-page-title title="OASe · Mini CA" pagetitle="User & Access Permission" />
+<x-oase-page-title title="OASe · Mini CA" pagetitle="User & Access Permission" />
 
 @if(session('success'))
 <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -65,10 +65,10 @@
                             @continue(!$oaseRole)
                             <tr>
                                 <td>{{ $user->name }}</td>
-                                <td><span class="badge bg-secondary-subtle text-secondary fw-semibold">{{ $oaseRole->name }}</span></td>
+                                <td><span class="badge badge-secondary">{{ $oaseRole->name }}</span></td>
                                 <td>
                                     @foreach($siteAssignments->get($user->id, collect()) as $userSite)
-                                    <span class="badge bg-light text-dark border">
+                                    <span class="badge badge-light border">
                                         {{ $userSite->site_code }}
                                         <form method="POST" action="{{ route('oase.access.destroy', $userSite) }}" class="d-inline" onsubmit="return confirm('Hapus assignment site ini?');">
                                             @csrf @method('DELETE')

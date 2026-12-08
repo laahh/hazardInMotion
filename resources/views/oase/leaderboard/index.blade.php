@@ -1,8 +1,8 @@
-@extends('layouts.masterHando')
+@extends('layouts.masterOase')
 
 @section('title', 'Leaderboard')
 @section('content')
-<x-hando-page-title title="OASe · Mini CA" pagetitle="Leaderboard" />
+<x-oase-page-title title="OASe · Mini CA" pagetitle="Leaderboard" />
 
 <div class="card">
     <div class="card-body">
@@ -43,7 +43,7 @@
                     <tr>
                         <td>{{ $i + 1 }}</td>
                         <td class="fw-bold">{{ $row['assessor'] }}</td>
-                        <td><span class="badge bg-primary">{{ round($row['result']->score, 1) }}%</span></td>
+                        <td><span class="badge badge-primary">{{ round($row['result']->score, 1) }}%</span></td>
                         <td>{{ round($row['result']->weightCoverage * 100) }}%</td>
                         @foreach(['completion', 'on_schedule', 'frequency', 'closing_on_time', 'critical_intervention', 'converted_to_beats'] as $key)
                         @php $b = $row['result']->breakdown[$key]; @endphp

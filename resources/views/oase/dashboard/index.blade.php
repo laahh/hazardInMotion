@@ -1,8 +1,8 @@
-@extends('layouts.masterHando')
+@extends('layouts.masterOase')
 
 @section('title', 'OASe Overview')
 @section('content')
-<x-hando-page-title title="OASe · Mini CA" pagetitle="Overview" />
+<x-oase-page-title title="OASe · Mini CA" pagetitle="Overview" />
 
 @if(session('success'))
 <div class="alert alert-success alert-dismissible fade show" role="alert">
