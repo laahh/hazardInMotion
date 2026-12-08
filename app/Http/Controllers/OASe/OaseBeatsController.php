@@ -37,7 +37,7 @@ class OaseBeatsController extends Controller
             'pic' => $finding->owner ?: $finding->assessor_name,
             'pelapor_user_id' => $request->user()->getKey(),
             'pelapor_name' => $request->user()->name,
-            'deskripsi_temuan' => $data['deskripsi_temuan'] ?: $finding->description,
+            'deskripsi_temuan' => $data['deskripsi_temuan'] ?? $finding->description,
             'klasifikasi' => $data['klasifikasi'] ?? null,
             'lokasi' => $data['lokasi'] ?? null,
             'status' => OaseBeatsStatus::Draft->value,

@@ -24,7 +24,7 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Stop Operation</label>
-                    <select name="stop_operation" class="form-select">
+                    <select name="stop_operation" id="stop_operation" class="form-select">
                         <option value="">Tidak ada</option>
                         <option value="Ya" @selected(old('stop_operation', $event->stop_operation) === 'Ya')>Ya</option>
                         <option value="Ya (Parsial)" @selected(old('stop_operation', $event->stop_operation) === 'Ya (Parsial)')>Ya (Parsial)</option>
@@ -236,5 +236,24 @@
     if (existingFindings.length === 0) {
         addFindingRow();
     }
+
+    // Finding Critical dicentang -> Stop Operation otomatis "Ya". Dilepas
+    // lagi ke kosong hanya kalau tidak ada finding critical lain yang masih
+    // tercentang, supaya pilihan manual "Ya (Parsial)" tidak ditimpa diam-diam.
+    document.getElementById('findings-wrap').addEventListener('change', (e) => {
+        if (!e.target.matches('input[type="checkbox"][name$="[critical_flag]"]')) return;
+
+        const stopOperation = document.getElementById('stop_operation');
+        if (!stopOperation) return;
+
+        if (e.target.checked) {
+            stopOperation.value = 'Ya';
+        } else {
+            const stillCritical = document.querySelector('#findings-wrap input[name$="[critical_flag]"]:checked');
+            if (!stillCritical && stopOperation.value === 'Ya') {
+                stopOperation.value = '';
+            }
+        }
+    });
 </script>
 @endsection
