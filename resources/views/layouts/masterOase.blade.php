@@ -23,6 +23,11 @@
     <!-- Responsive css -->
     <link rel="stylesheet" type="text/css" href="{{ asset('theme-viho/css/responsive.css') }}">
 
+    <!-- Font: Inter — modul OASe sengaja tidak pakai Arial (lihat komentar .shell di bawah) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     {{--
         Shell OASe — struktur & identitas warna diambil dari prototipe resmi
         public/theme-viho/index.html (#oase-workspace-identity: sidebar gelap
@@ -30,13 +35,21 @@
         di-scope ke .shell supaya hanya berlaku di modul OASe (layout ini
         tidak dipakai modul lain), mewarnai ulang komponen Bootstrap yang
         sudah ada (btn/table/badge) tanpa mengganti markup setiap halaman.
+
+        Catatan font: prototipe aslinya memakai Arial (lihat #compact-enterprise
+        di public/theme-viho/index.html) untuk ukuran & kerapatan komponennya,
+        tapi atas permintaan user Arial-nya sendiri dianggap kuno/kurang bagus.
+        Jadi di sini kita pakai Inter (via Google Fonts di atas) — ukuran,
+        padding, dan kerapatan tetap mengikuti compact-enterprise persis,
+        hanya typeface-nya yang diganti ke sesuatu yang lebih modern.
     --}}
     <style>
         .shell {
             --oase-bg: #f2f3f3; --oase-ink: #151b1f; --oase-muted: #626a70; --oase-stroke: #d8dcde;
             --oase-brand: #805000; --oase-brand2: #f4a313; --oase-red: #ff262b;
             display: flex; min-height: 100vh; background: var(--oase-bg); color: var(--oase-ink);
-            font-family: Arial, "Segoe UI", sans-serif; font-size: 12px; line-height: 1.4;
+            font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            font-size: 12.5px; line-height: 1.45; -webkit-font-smoothing: antialiased;
         }
         .shell h1, .shell h2, .shell h3, .shell h4, .shell h5, .shell h6 { font-family: inherit; }
         .shell .page-header h3 { font-size: 20px; font-weight: 790; letter-spacing: -.3px; margin: 0 0 2px; color: var(--oase-ink); }

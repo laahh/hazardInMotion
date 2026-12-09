@@ -168,16 +168,21 @@
           </div>
           <div class="card-body">
             @if ($mode === 'edit')
-              <form method="POST" action="{{ route('pnc-monitoring.inventory-tool-master.detail-import', [$row, $rep['key']]) }}" enctype="multipart/form-data" class="row g-2 align-items-end mb-16 pb-16 border-bottom">
-                @csrf
+              @php $importFormId = 'import-form-'.$rep['key']; @endphp
+              {{-- Catatan: ini sengaja bukan <form> — ia tidak boleh bersarang di dalam
+                   <form> utama (Simpan) karena HTML akan menutup form utama lebih awal
+                   saat ketemu form bersarang, membuat tombol Simpan tidak berfungsi.
+                   Input & tombol di bawah terhubung ke <form id="{{ $importFormId }}">
+                   yang dirender di luar form utama lewat atribut form="..." (HTML5). --}}
+              <div class="row g-2 align-items-end mb-16 pb-16 border-bottom">
                 <div class="col-md-8">
-                  <label class="form-label text-xs mb-1">Import Excel ({{ collect($rep['fields'])->pluck(1)->implode(', ') }}) — menggantikan seluruh isi bagian ini</label>
-                  <input type="file" name="file" class="form-control form-control-sm" accept=".xlsx,.xls" required>
+                  <label class="form-label text-xs mb-1" for="file-{{ $importFormId }}">Import Excel ({{ collect($rep['fields'])->pluck(1)->implode(', ') }}) — menggantikan seluruh isi bagian ini</label>
+                  <input type="file" name="file" id="file-{{ $importFormId }}" form="{{ $importFormId }}" class="form-control form-control-sm" accept=".xlsx,.xls" required>
                 </div>
                 <div class="col-md-2">
-                  <button type="submit" class="btn btn-primary-600 btn-sm w-100">Unggah</button>
+                  <button type="submit" form="{{ $importFormId }}" class="btn btn-primary-600 btn-sm w-100">Unggah</button>
                 </div>
-              </form>
+              </div>
             @endif
             <div id="rows-{{ $rep['key'] }}">
               @foreach ($rep['rows'] as $index => $item)
@@ -239,16 +244,15 @@
         </div>
         <div class="card-body">
           @if ($mode === 'edit')
-            <form method="POST" action="{{ route('pnc-monitoring.inventory-tool-master.checklist-import', $row) }}" enctype="multipart/form-data" class="row g-2 align-items-end mb-16 pb-16 border-bottom">
-              @csrf
+            <div class="row g-2 align-items-end mb-16 pb-16 border-bottom">
               <div class="col-md-8">
-                <label class="form-label text-xs mb-1">Import Excel checklist (3 kolom: Komponen Diperiksa, Kriteria Pemeriksaan, Level Resiko) — menggantikan seluruh checklist saat ini</label>
-                <input type="file" name="file" class="form-control form-control-sm" accept=".xlsx,.xls" required>
+                <label class="form-label text-xs mb-1" for="file-import-form-checklist_items">Import Excel checklist (3 kolom: Komponen Diperiksa, Kriteria Pemeriksaan, Level Resiko) — menggantikan seluruh checklist saat ini</label>
+                <input type="file" name="file" id="file-import-form-checklist_items" form="import-form-checklist_items" class="form-control form-control-sm" accept=".xlsx,.xls" required>
               </div>
               <div class="col-md-2">
-                <button type="submit" class="btn btn-primary-600 btn-sm w-100">Unggah</button>
+                <button type="submit" form="import-form-checklist_items" class="btn btn-primary-600 btn-sm w-100">Unggah</button>
               </div>
-            </form>
+            </div>
           @endif
           <div id="rows-checklist_items">
             @foreach ($checklistItems as $index => $item)
@@ -326,16 +330,15 @@
         </div>
         <div class="card-body">
           @if ($mode === 'edit')
-            <form method="POST" action="{{ route('pnc-monitoring.inventory-tool-master.detail-import', [$row, 'usage_rules']) }}" enctype="multipart/form-data" class="row g-2 align-items-end mb-16 pb-16 border-bottom">
-              @csrf
+            <div class="row g-2 align-items-end mb-16 pb-16 border-bottom">
               <div class="col-md-8">
-                <label class="form-label text-xs mb-1">Import Excel (Tipe do/dont, Deskripsi) — menggantikan seluruh aturan saat ini</label>
-                <input type="file" name="file" class="form-control form-control-sm" accept=".xlsx,.xls" required>
+                <label class="form-label text-xs mb-1" for="file-import-form-usage_rules">Import Excel (Tipe do/dont, Deskripsi) — menggantikan seluruh aturan saat ini</label>
+                <input type="file" name="file" id="file-import-form-usage_rules" form="import-form-usage_rules" class="form-control form-control-sm" accept=".xlsx,.xls" required>
               </div>
               <div class="col-md-2">
-                <button type="submit" class="btn btn-primary-600 btn-sm w-100">Unggah</button>
+                <button type="submit" form="import-form-usage_rules" class="btn btn-primary-600 btn-sm w-100">Unggah</button>
               </div>
-            </form>
+            </div>
           @endif
           <div id="rows-usage_rules">
             @foreach ($usageRules as $index => $item)
@@ -404,16 +407,15 @@
         </div>
         <div class="card-body">
           @if ($mode === 'edit')
-            <form method="POST" action="{{ route('pnc-monitoring.inventory-tool-master.detail-import', [$row, 'attributes']) }}" enctype="multipart/form-data" class="row g-2 align-items-end mb-16 pb-16 border-bottom">
-              @csrf
+            <div class="row g-2 align-items-end mb-16 pb-16 border-bottom">
               <div class="col-md-8">
-                <label class="form-label text-xs mb-1">Import Excel (Nama Atribut, Nilai) — menggantikan seluruh atribut saat ini</label>
-                <input type="file" name="file" class="form-control form-control-sm" accept=".xlsx,.xls" required>
+                <label class="form-label text-xs mb-1" for="file-import-form-attributes">Import Excel (Nama Atribut, Nilai) — menggantikan seluruh atribut saat ini</label>
+                <input type="file" name="file" id="file-import-form-attributes" form="import-form-attributes" class="form-control form-control-sm" accept=".xlsx,.xls" required>
               </div>
               <div class="col-md-2">
-                <button type="submit" class="btn btn-primary-600 btn-sm w-100">Unggah</button>
+                <button type="submit" form="import-form-attributes" class="btn btn-primary-600 btn-sm w-100">Unggah</button>
               </div>
-            </form>
+            </div>
           @endif
           <div id="rows-attributes">
             @foreach ($attributes as $index => $item)
@@ -460,6 +462,26 @@
     </form>
   </div>
 </div>
+
+@if ($mode === 'edit')
+  {{-- Form "host" tak terlihat untuk tiap tombol Import Excel di atas (lihat
+       komentar form="..." di dalamnya) — harus di luar form Simpan, bukan di
+       dalamnya, supaya form Simpan tidak ikut tertutup oleh parser HTML. --}}
+  @foreach ($repeaters as $rep)
+    <form id="import-form-{{ $rep['key'] }}" method="POST" action="{{ route('pnc-monitoring.inventory-tool-master.detail-import', [$row, $rep['key']]) }}" enctype="multipart/form-data" class="d-none">
+      @csrf
+    </form>
+  @endforeach
+  <form id="import-form-checklist_items" method="POST" action="{{ route('pnc-monitoring.inventory-tool-master.checklist-import', $row) }}" enctype="multipart/form-data" class="d-none">
+    @csrf
+  </form>
+  <form id="import-form-usage_rules" method="POST" action="{{ route('pnc-monitoring.inventory-tool-master.detail-import', [$row, 'usage_rules']) }}" enctype="multipart/form-data" class="d-none">
+    @csrf
+  </form>
+  <form id="import-form-attributes" method="POST" action="{{ route('pnc-monitoring.inventory-tool-master.detail-import', [$row, 'attributes']) }}" enctype="multipart/form-data" class="d-none">
+    @csrf
+  </form>
+@endif
 
 @if ($mode === 'edit')
   @php $toolAssets = $row->relationLoaded('assets') ? $row->assets : collect(); @endphp
