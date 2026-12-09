@@ -415,6 +415,10 @@
             select.appendChild(o);
         });
         if ([...select.options].some((o) => o.value === current)) select.value = current;
+        // Select2 (lihat layouts.masterOase) nge-cache label yang ditampilkan —
+        // tanpa trigger ini, tampilannya tidak ikut berubah walau opsi di
+        // <select> aslinya sudah diganti AJAX.
+        if (window.jQuery) jQuery(select).trigger('change');
     }
 
     function initToolsPengamatan(panel) {

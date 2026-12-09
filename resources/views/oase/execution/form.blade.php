@@ -341,6 +341,7 @@
         }
 
         initPicSearch(row);
+        window.oaseSelect2(row);
 
         findingIndex++;
     }
@@ -362,11 +363,11 @@
         if (!stopOperation) return;
 
         if (e.target.checked) {
-            stopOperation.value = 'Ya';
+            window.oaseSelectSet(stopOperation, 'Ya');
         } else {
             const stillCritical = document.querySelector('#findings-wrap input[name$="[critical_flag]"]:checked');
             if (!stillCritical && stopOperation.value === 'Ya') {
-                stopOperation.value = '';
+                window.oaseSelectSet(stopOperation, '');
             }
         }
     });

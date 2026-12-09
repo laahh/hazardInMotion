@@ -173,6 +173,25 @@
         }
     </style>
 
+    {{--
+        Select2 (CDN, pola sama dengan evaluasi-well/mitra-assignments) — supaya
+        SEMUA dropdown <select> di modul OASe bisa dicari, bukan cuma yang
+        opsinya sedikit. Dibuat generik (lihat window.oaseSelect2 di bawah),
+        bukan per-halaman, karena module ini punya banyak select: statis
+        (events/execution filter, access role/user) maupun yang diisi AJAX
+        atau di-clone dari <template> (lihat findings/index & execution/form).
+    --}}
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
+    <style>
+        .shell .select2-container .select2-selection--single { height: 31px; border: 1px solid var(--oase-stroke); border-radius: 3px; }
+        .shell .select2-container--default .select2-selection--single .select2-selection__rendered { line-height: 29px; font-size: 12.5px; color: var(--oase-ink); padding-left: 10px; }
+        .shell .select2-container--default .select2-selection--single .select2-selection__arrow { height: 29px; }
+        .shell .select2-container .select2-selection--single .select2-selection__placeholder { color: #6c757d; }
+        .shell .form-select-sm + .select2-container .select2-selection--single,
+        .shell .select2-container--default.select2-container--open .select2-selection--single { border-color: var(--oase-brand2); }
+        .shell .select2-dropdown { font-size: 12.5px; border-color: var(--oase-stroke); }
+    </style>
+
     @yield('css')
 </head>
 
@@ -193,6 +212,7 @@
 
     <!-- latest jquery-->
     <script src="{{ asset('theme-viho/js/jquery-3.5.1.min.js') }}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <!-- feather icon js-->
     <script src="{{ asset('theme-viho/js/icons/feather-icon/feather.min.js') }}"></script>
     <script src="{{ asset('theme-viho/js/icons/feather-icon/feather-icon.js') }}"></script>
@@ -204,6 +224,54 @@
         document.getElementById('sidebar-toggle')?.addEventListener('click', () => {
             document.querySelector('.shell').classList.toggle('sidebar-hidden');
         });
+    </script>
+
+    {{--
+        Dipakai semua halaman OASe: oaseSelect2(root) menyalakan pencarian di
+        setiap <select> dalam root (default seluruh dokumen) — aman dipanggil
+        berkali-kali (destroy dulu kalau sudah pernah di-select2-kan, pola sama
+        dengan evaluasi-well/mitra-assignments). oaseSelectSet(select, value)
+        dipakai setiap kali kode lain mengisi .value sebuah <select> lewat JS
+        (bukan lewat klik user), supaya tampilan Select2-nya ikut ter-refresh.
+    --}}
+    <script>
+        (function ($) {
+            function initSelect2($el) {
+                if (!$.fn.select2) return;
+                if ($el.hasClass('select2-hidden-accessible')) {
+                    $el.select2('destroy');
+                }
+                $el.select2({
+                    width: '100%',
+                    placeholder: $el.data('placeholder') || $el.find('option[value=""]').first().text() || 'Pilih…',
+                    allowClear: $el.find('option[value=""]').length > 0,
+                    language: {
+                        noResults: function () { return 'Tidak ditemukan'; },
+                        searching: function () { return 'Mencari…'; },
+                    },
+                });
+            }
+
+            window.oaseSelect2 = function (root) {
+                const $root = root ? $(root) : $(document);
+                const $selects = root ? $root.find('select').addBack('select') : $('select');
+                $selects.each(function () { initSelect2($(this)); });
+            };
+
+            window.oaseSelectSet = function (selectEl, value) {
+                if (!selectEl) return;
+                selectEl.value = value ?? '';
+                $(selectEl).trigger('change');
+            };
+
+            $(function () { window.oaseSelect2(); });
+
+            // Select statis di dalam panel yang baru dibuka (mis. Edit CAPA,
+            // Tambah Laporan Hazard/Inspeksi) baru punya ukuran benar setelah
+            // kontainernya terlihat — Bootstrap collapse event ini bubbling,
+            // jadi satu listener di sini cukup buat semua halaman OASe.
+            document.addEventListener('shown.bs.collapse', (e) => window.oaseSelect2(e.target));
+        })(jQuery);
     </script>
 
     @yield('scripts')

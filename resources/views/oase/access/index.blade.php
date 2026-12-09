@@ -270,6 +270,10 @@
     function openAccessForm() {
         const panel = document.getElementById('access-form-panel');
         panel.style.display = '';
+        // Select2 di-init ulang di sini (bukan cuma sekali saat halaman
+        // dimuat) karena panel ini "display:none" saat itu — ukurannya baru
+        // benar setelah kontainernya kelihatan.
+        window.oaseSelect2(panel);
         panel.scrollIntoView({ behavior: 'smooth' });
     }
 
