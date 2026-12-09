@@ -44,6 +44,30 @@
         .shell .card-header h5 { font-size: 12px; font-weight: 700; margin: 0; color: var(--oase-ink); }
         .shell .card-header .text-muted.small { font-size: 10px; color: #596773; }
 
+        {{--
+            Ukuran teks di bawah ini disalin byte-per-byte dari
+            #compact-enterprise pada public/theme-viho/index.html (satu-
+            satunya blok yang mengatur font-family/font-size body dan MENANG
+            di cascade, karena ia <style> terpisah yang dimuat setelah blok
+            dasar — lihat .field/.btn/.status-pill/.risk/.data-table di sana).
+            Sebelumnya hanya .oase-toolbar yang disamakan, jadi SEMUA form
+            lain (Buat Event, Execution, CAPA, Access) masih memakai ukuran
+            default Bootstrap (±16px) yang jauh lebih besar dari sekitarnya.
+        --}}
+        .shell label, .shell .form-label { font-size: 11px; color: #394953; font-weight: 600; margin-bottom: 4px; }
+        .shell .form-control, .shell .form-select {
+            border-radius: 2px; padding: 6px 7px; font-size: 12px; line-height: 1.35;
+            border-color: var(--oase-stroke); color: var(--oase-ink);
+        }
+        .shell textarea.form-control { min-height: 44px; }
+        .shell .form-control::placeholder { color: #8995a6; }
+        .shell .form-control:focus, .shell .form-select:focus {
+            border-color: var(--oase-brand2); box-shadow: 0 0 0 .15rem rgba(244,163,19,.18);
+        }
+        .shell .input-group-text { border-radius: 2px 0 0 2px; border-color: var(--oase-stroke); background: #fff; font-size: 12px; color: var(--oase-muted); }
+        .shell .form-control-sm, .shell .form-select-sm { font-size: 11px; padding: 4px 6px; border-radius: 2px; }
+        .shell .form-check-label { font-size: 12px; font-weight: 400; }
+
         .shell .sidebar {
             width: 240px; flex-shrink: 0; background: #151b1f; color: #d6dce0;
             border-right: 1px solid #30383d; padding: 22px 14px;
@@ -77,7 +101,8 @@
         .shell .topactions { display: flex; align-items: center; gap: 6px; }
         .shell .content { flex: 1; padding: 22px 24px 40px; max-width: 1800px; margin: 0 auto; width: 100%; }
 
-        .shell .btn { border-radius: 3px; font-size: 12px; }
+        .shell .btn { border-radius: 2px; font-size: 11px; padding: 5px 9px; min-height: 28px; }
+        .shell .btn-sm { padding: 4px 8px; font-size: 10px; min-height: 24px; }
         .shell .btn-outline-secondary, .shell .btn-outline-primary { color: var(--oase-ink); border-color: var(--oase-stroke); }
         .shell .btn-outline-secondary:hover, .shell .btn-outline-primary:hover { background: #fff5e3; border-color: #d9b77e; }
         .shell .btn-primary, .shell .btn-warning, .shell .btn-success {
@@ -89,6 +114,7 @@
         .shell .card { border-radius: 4px; }
         .shell .table thead th, .shell .data-table thead th { background: #e9ebec; color: #30383d; font-size: 10px; text-transform: uppercase;
             letter-spacing: .15px; font-weight: 700; white-space: nowrap; }
+        .shell .table td, .shell .data-table td { font-size: 11px; line-height: 1.35; }
         .shell .table tbody tr:hover, .shell .data-table tbody tr:hover { background: #fff8ec; }
         .shell .table tbody tr.table-danger, .shell .data-table tbody tr.table-danger { background: #fdeeee !important; }
 
@@ -97,7 +123,7 @@
         .shell .metric { border-right: 1px solid var(--oase-stroke); padding: 12px 14px; min-height: 78px; }
         .shell .metric:last-child { border-right: 0; }
         .shell .metric .tag { font-size: 10px; color: var(--oase-muted); font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
-        .shell .metric .big { font-size: 24px; font-weight: 800; letter-spacing: -.5px; margin: 4px 0 2px; color: var(--oase-ink); line-height: 1.1; }
+        .shell .metric .big { font-size: 24px; font-weight: 800; letter-spacing: -.5px; margin: 3px 0 0; color: var(--oase-ink); line-height: 1.1; }
         .shell .metric .big.positive { color: #15836d; }
         .shell .metric .big.danger { color: #d95054; }
         .shell .metric .big.warning { color: var(--oase-brand); }
@@ -106,19 +132,15 @@
         @media (max-width: 650px) { .shell .metrics { grid-template-columns: repeat(2,1fr); } }
 
         .shell .panel-card { background: #fff; border: 1px solid var(--oase-stroke); border-radius: 3px; box-shadow: none; }
-        .shell .oase-toolbar .form-control, .shell .oase-toolbar .form-select {
-            border-radius: 3px; border: 1px solid var(--oase-stroke); font-size: 12px; padding: 7px 10px; color: var(--oase-ink);
-        }
-        .shell .oase-toolbar .input-group-text { border-radius: 3px 0 0 3px; border-color: var(--oase-stroke); background: #fff; }
 
-        .shell .status-pill { display: inline-flex; gap: 4px; align-items: center; border-radius: 3px; padding: 2px 6px;
-            font-size: 10px; font-weight: 700; background: #f3f6fa; color: #6b7990; white-space: nowrap; }
+        .shell .status-pill { display: inline-flex; gap: 4px; align-items: center; border-radius: 2px; padding: 2px 5px;
+            font-size: 10px; font-weight: 600; background: #f3f6fa; color: #6b7990; white-space: nowrap; }
         .shell .status-pill.closed, .shell .status-pill.success, .shell .status-pill.done { background: #e3f5ee; color: #168166; }
         .shell .status-pill.open { background: #fff0ef; color: #cf5353; }
         .shell .status-pill.in_progress, .shell .status-pill.warning, .shell .status-pill.planned { background: #fff0d4; color: #805000; }
         .shell .status-pill.muted, .shell .status-pill.cancelled { background: #f3f6fa; color: #6b7990; }
 
-        .shell .risk { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-size: 11px; }
+        .shell .risk { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-size: 10px; }
         .shell .risk:before { content: ""; height: 7px; width: 7px; background: #a0adc0; }
         .shell .risk.red:before { background: var(--oase-red); }
         .shell .risk.yellow:before { background: #f4a313; }
@@ -126,6 +148,7 @@
         .shell .risk.blue:before { background: #5987de; }
 
         .shell .eyebrow { text-transform: uppercase; color: var(--oase-brand); font-weight: 800; letter-spacing: 1.2px; font-size: 10px; }
+        .shell .notice { border-radius: 2px; padding: 7px 9px; margin: 7px 0; font-size: 11px; line-height: 1.4; }
         .shell .notice:not(.alert-danger) { background: #fff8ec; border-color: #efdbba !important; color: #654819; }
 
         .shell.sidebar-hidden .sidebar { display: none !important; }
