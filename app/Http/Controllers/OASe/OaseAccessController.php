@@ -36,6 +36,7 @@ class OaseAccessController extends Controller
         $oaseRoleSlugs = $oaseRoles->pluck('slug')->all();
 
         $users = User::query()
+            ->whereHas('roles', fn ($q) => $q->whereIn('slug', $oaseRoleSlugs))
             ->with(['roles' => fn ($q) => $q->whereIn('slug', $oaseRoleSlugs)->with('permissions')])
             ->when($request->filled('q'), fn ($q) => $q->where(fn ($qq) => $qq
                 ->where('name', 'like', '%'.$request->query('q').'%')
