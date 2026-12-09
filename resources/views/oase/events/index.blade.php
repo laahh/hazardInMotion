@@ -29,9 +29,9 @@
 </div>
 @endif
 
-<div class="card">
+<div class="card panel-card">
     <div class="card-body">
-        <form method="GET" class="row g-2 mb-3 align-items-center">
+        <form method="GET" class="row g-2 mb-3 align-items-center oase-toolbar">
             <div class="col-md-6">
                 <div class="input-group">
                     <span class="input-group-text"><i data-feather="search"></i></span>
@@ -89,7 +89,7 @@
                         <td>{{ $event->assessor_name }}</td>
                         <td>W{{ $event->plan_week }}</td>
                         <td>{{ $event->planned_date->format('d M Y') }}</td>
-                        <td><span class="badge badge-secondary">{{ $event->statusEnum()->label() }}</span></td>
+                        <td><span class="status-pill {{ $event->status }}">{{ $event->statusEnum()->label() }}</span></td>
                         @if($canManage)
                         <td>
                             <a href="{{ route('oase.events.edit', $event) }}" class="btn btn-outline-primary btn-sm" onclick="event.stopPropagation()">Edit Plan</a>

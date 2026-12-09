@@ -100,6 +100,7 @@
         .shell .metric .big { font-size: 24px; font-weight: 800; letter-spacing: -.5px; margin: 4px 0 2px; color: var(--oase-ink); line-height: 1.1; }
         .shell .metric .big.positive { color: #15836d; }
         .shell .metric .big.danger { color: #d95054; }
+        .shell .metric .big.warning { color: var(--oase-brand); }
         .shell .metric .mini { font-size: 10px; color: #8995a6; }
         @media (max-width: 1100px) { .shell .metrics { grid-template-columns: repeat(3,1fr); } .shell .metric { border-bottom: 1px solid var(--oase-stroke); } }
         @media (max-width: 650px) { .shell .metrics { grid-template-columns: repeat(2,1fr); } }
@@ -112,9 +113,10 @@
 
         .shell .status-pill { display: inline-flex; gap: 4px; align-items: center; border-radius: 3px; padding: 2px 6px;
             font-size: 10px; font-weight: 700; background: #f3f6fa; color: #6b7990; white-space: nowrap; }
-        .shell .status-pill.closed { background: #e3f5ee; color: #168166; }
+        .shell .status-pill.closed, .shell .status-pill.success, .shell .status-pill.done { background: #e3f5ee; color: #168166; }
         .shell .status-pill.open { background: #fff0ef; color: #cf5353; }
-        .shell .status-pill.in_progress { background: #fff0d4; color: #805000; }
+        .shell .status-pill.in_progress, .shell .status-pill.warning, .shell .status-pill.planned { background: #fff0d4; color: #805000; }
+        .shell .status-pill.muted, .shell .status-pill.cancelled { background: #f3f6fa; color: #6b7990; }
 
         .shell .risk { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-size: 11px; }
         .shell .risk:before { content: ""; height: 7px; width: 7px; background: #a0adc0; }

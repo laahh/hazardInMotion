@@ -25,68 +25,31 @@
 </div>
 @endif
 
-<div class="row g-4">
-    <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-primary b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="calendar"></i></div>
-                    <div class="media-body"><span class="m-0">Total Plan</span>
-                        <h4 class="mb-0 counter">{{ $metrics['total_plan'] }}</h4><i class="icon-bg" data-feather="calendar"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+<div class="metrics" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+    <div class="metric">
+        <div class="tag">Total Plan</div>
+        <div class="big">{{ $metrics['total_plan'] }}</div>
+        <div class="mini">Event terdaftar</div>
     </div>
-    <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-success b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="check-square"></i></div>
-                    <div class="media-body"><span class="m-0">Realized</span>
-                        <h4 class="mb-0 counter">{{ $metrics['realized'] }}</h4>
-                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['realized_pct'] }}% dari plan</span>
-                        <i class="icon-bg" data-feather="check-square"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="metric">
+        <div class="tag">Realized</div>
+        <div class="big positive">{{ $metrics['realized'] }}</div>
+        <div class="mini">{{ $metrics['realized_pct'] }}% dari plan</div>
     </div>
-    <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-info b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="clock"></i></div>
-                    <div class="media-body"><span class="m-0">On Time</span>
-                        <h4 class="mb-0 counter">{{ $metrics['on_time'] }}</h4><i class="icon-bg" data-feather="clock"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="metric">
+        <div class="tag">On Time</div>
+        <div class="big positive">{{ $metrics['on_time'] }}</div>
+        <div class="mini">&nbsp;</div>
     </div>
-    <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-warning b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="alert-triangle"></i></div>
-                    <div class="media-body"><span class="m-0">Outside Schedule</span>
-                        <h4 class="mb-0 counter">{{ $metrics['outside_schedule'] }}</h4><i class="icon-bg" data-feather="alert-triangle"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="metric">
+        <div class="tag">Outside Schedule</div>
+        <div class="big warning">{{ $metrics['outside_schedule'] }}</div>
+        <div class="mini">&nbsp;</div>
     </div>
-    <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-secondary b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="pause-circle"></i></div>
-                    <div class="media-body"><span class="m-0">Not Executed</span>
-                        <h4 class="mb-0 counter">{{ $metrics['not_executed'] }}</h4><i class="icon-bg" data-feather="pause-circle"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="metric">
+        <div class="tag">Not Executed</div>
+        <div class="big">{{ $metrics['not_executed'] }}</div>
+        <div class="mini">&nbsp;</div>
     </div>
 </div>
 
@@ -94,9 +57,9 @@
     Kesesuaian jadwal dihitung otomatis ketika tanggal rencana dan aktual lengkap; untuk jadwal yang hanya berupa Week Jadwal, digunakan perbandingan Week Jadwal vs Week Actual.
 </div>
 
-<div class="card">
+<div class="card panel-card">
     <div class="card-body">
-        <form method="GET" class="row g-2 mb-3 align-items-center">
+        <form method="GET" class="row g-2 mb-3 align-items-center oase-toolbar">
             <div class="col-md-5">
                 <div class="input-group">
                     <span class="input-group-text"><i data-feather="search"></i></span>
@@ -144,8 +107,8 @@
                         $isDone = $event->actual_date !== null;
                         $onSchedule = $isDone && $event->actual_week === $event->plan_week;
                         $compliance = !$isDone
-                            ? ['label' => 'Planned', 'class' => 'badge-secondary']
-                            : ($onSchedule ? ['label' => 'On Schedule', 'class' => 'badge-success'] : ['label' => 'Off Schedule', 'class' => 'badge-warning']);
+                            ? ['label' => 'Planned', 'class' => 'muted']
+                            : ($onSchedule ? ['label' => 'On Schedule', 'class' => 'success'] : ['label' => 'Off Schedule', 'class' => 'warning']);
                     @endphp
                     <tr>
                         <td><code>{{ $event->event_code }}</code></td>
@@ -159,8 +122,8 @@
                                 <span class="text-muted">—</span>
                             @endif
                         </td>
-                        <td><span class="badge {{ $compliance['class'] }}">{{ $compliance['label'] }}</span></td>
-                        <td>{{ $event->statusEnum()->label() }}</td>
+                        <td><span class="status-pill {{ $compliance['class'] }}">{{ $compliance['label'] }}</span></td>
+                        <td><span class="status-pill {{ $event->status }}">{{ $event->statusEnum()->label() }}</span></td>
                         <td>
                             <a href="{{ route('oase.execution.edit', $event) }}" class="btn btn-sm btn-primary">
                                 {{ $isDone ? 'Edit Actual + Findings' : 'Input Actual + Findings' }}

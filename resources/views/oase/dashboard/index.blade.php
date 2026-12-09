@@ -5,7 +5,7 @@
 <div class="page-header">
     <div class="row">
         <div class="col-sm-8">
-            <div class="text-muted small text-uppercase mb-1">Control Room &middot; {{ now()->format('Y') }}</div>
+            <div class="eyebrow mb-1">Control Room &middot; {{ now()->format('Y') }}</div>
             <h3>Event Management Overview</h3>
             <p class="text-muted mb-0">End-to-end visibility: planning &rarr; execution &rarr; findings &rarr; corrective action</p>
             <ol class="breadcrumb">
@@ -33,82 +33,37 @@
 </div>
 @endif
 
-<div class="row g-4">
-    <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-primary b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="calendar"></i></div>
-                    <div class="media-body"><span class="m-0">Total Plan</span>
-                        <h4 class="mb-0 counter">{{ $metrics['total_plan'] }}</h4>
-                        <span class="d-block small mt-1 text-nowrap">Event terdaftar</span>
-                        <i class="icon-bg" data-feather="calendar"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+<div class="metrics" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+    <div class="metric">
+        <div class="tag">Total Plan</div>
+        <div class="big">{{ $metrics['total_plan'] }}</div>
+        <div class="mini">Event terdaftar</div>
     </div>
-    <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-success b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="check-square"></i></div>
-                    <div class="media-body"><span class="m-0">Executed</span>
-                        <h4 class="mb-0 counter">{{ $metrics['executed'] }}</h4>
-                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['execution_rate'] }}% dari plan</span>
-                        <i class="icon-bg" data-feather="check-square"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="metric">
+        <div class="tag">Executed</div>
+        <div class="big positive">{{ $metrics['executed'] }}</div>
+        <div class="mini">{{ $metrics['execution_rate'] }}% dari plan</div>
     </div>
-    <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-info b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="clock"></i></div>
-                    <div class="media-body"><span class="m-0">On Schedule</span>
-                        <h4 class="mb-0 counter">{{ $metrics['on_schedule'] }}</h4>
-                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['on_schedule_pct'] }}% dari eksekusi</span>
-                        <i class="icon-bg" data-feather="clock"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="metric">
+        <div class="tag">On Schedule</div>
+        <div class="big">{{ $metrics['on_schedule'] }}</div>
+        <div class="mini">{{ $metrics['on_schedule_pct'] }}% dari eksekusi</div>
     </div>
-    <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-warning b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="alert-triangle"></i></div>
-                    <div class="media-body"><span class="m-0">Off Schedule</span>
-                        <h4 class="mb-0 counter">{{ $metrics['off_schedule'] }}</h4>
-                        <span class="d-block small mt-1 text-nowrap">Di luar minggu rencana</span>
-                        <i class="icon-bg" data-feather="alert-triangle"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="metric">
+        <div class="tag">Off Schedule</div>
+        <div class="big warning">{{ $metrics['off_schedule'] }}</div>
+        <div class="mini">Di luar minggu rencana</div>
     </div>
-    <div class="col-sm-6 col-xl-4 col-xxl">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-danger b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="alert-octagon"></i></div>
-                    <div class="media-body"><span class="m-0">Open Findings</span>
-                        <h4 class="mb-0 counter">{{ $metrics['open_findings'] }}</h4>
-                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['open_findings_critical'] }} kritikal</span>
-                        <i class="icon-bg" data-feather="alert-octagon"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="metric">
+        <div class="tag">Open Findings</div>
+        <div class="big danger">{{ $metrics['open_findings'] }}</div>
+        <div class="mini">{{ $metrics['open_findings_critical'] }} kritikal</div>
     </div>
 </div>
 
 <div class="row">
     <div class="col-xl-7 box-col-7">
-        <div class="card">
+        <div class="card panel-card">
             <div class="card-header pb-0">
                 <h5>Plan vs Execution by Week</h5>
                 <span class="text-muted small">Distribusi rencana dan realisasi event (nomor minggu)</span>
@@ -119,7 +74,7 @@
         </div>
     </div>
     <div class="col-xl-5 box-col-5">
-        <div class="card">
+        <div class="card panel-card">
             <div class="card-header pb-0">
                 <h5>Execution Compliance</h5>
                 <span class="text-muted small">Status pelaksanaan event</span>
@@ -145,7 +100,7 @@
 
 <div class="row">
     <div class="col-xl-6 box-col-6">
-        <div class="card">
+        <div class="card panel-card">
             <div class="card-header pb-0 d-flex justify-content-between align-items-start">
                 <div>
                     <h5>Execution by Site</h5>
@@ -169,7 +124,7 @@
         </div>
     </div>
     <div class="col-xl-6 box-col-6">
-        <div class="card">
+        <div class="card panel-card">
             <div class="card-header pb-0 d-flex justify-content-between align-items-start">
                 <div>
                     <h5>Findings &amp; Risk Exposure</h5>
@@ -186,7 +141,7 @@
 
 <div class="row">
     <div class="col-12">
-        <div class="card">
+        <div class="card panel-card">
             <div class="card-header pb-0">
                 <h5>Findings &amp; Risk Exposure — per Site</h5>
                 <span class="text-muted small">Status mutually exclusive &middot; Completion = (Closed + Closed OD) / Total</span>
@@ -250,7 +205,7 @@
 
 <div class="row">
     <div class="col-12">
-        <div class="card">
+        <div class="card panel-card">
             <div class="card-header pb-0">
                 <h5>Priority Attention — Event Themes</h5>
                 <span class="text-muted small">Stop aktivitas, partial stop, temuan kritikal dan prioritas tindak lanjut</span>
@@ -285,7 +240,7 @@
 
 <div class="row">
     <div class="col-12">
-        <div class="card">
+        <div class="card panel-card">
             <div class="card-header pb-0">
                 <h5>Critical Findings &amp; Priority CAPA</h5>
                 <span class="text-muted small">Klik finding untuk melihat detail CAPA</span>
@@ -304,8 +259,8 @@
                                 <td>{{ \Illuminate\Support\Str::limit($finding->event->theme ?? $finding->theme, 50) }}</td>
                                 <td>{{ \Illuminate\Support\Str::limit($finding->description, 50) }}</td>
                                 <td>{{ $finding->critical_flag ? 'CRITICAL' : '—' }}</td>
-                                <td><span class="badge" style="background:{{ match($finding->risk){'Red'=>'#c54c50','Yellow'=>'#d6a33b','Blue'=>'#5685b6','Green'=>'#218b7d',default=>'#87949b'} }}">{{ $finding->risk }}</span></td>
-                                <td>{{ $finding->statusEnum()->label() }}</td>
+                                <td><span class="risk {{ strtolower($finding->risk) }}">{{ $finding->risk }}</span></td>
+                                <td><span class="status-pill {{ $finding->status }}">{{ $finding->statusEnum()->label() }}</span></td>
                                 <td>{{ $finding->owner ?: '-' }}</td>
                             </tr>
                             @empty
@@ -321,7 +276,7 @@
 
 <div class="row">
     <div class="col-12">
-        <div class="card">
+        <div class="card panel-card">
             <div class="card-header pb-0">
                 <h5>Finding Classification Distribution</h5>
                 <span class="text-muted small">Distribusi klasifikasi temuan (Kriteria, Detail Kriteria, Analisa)</span>
