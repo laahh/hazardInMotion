@@ -175,28 +175,33 @@ class OaseBeatsController extends Controller
     private function assertComplete(\Illuminate\Support\Collection $drafts): void
     {
         $requiredFields = [
-            'company', 'pic', 'site', 'tools_pengamatan', 'lokasi', 'detail_lokasi',
-            'area_pja_bc', 'area_pja_mitra', 'ketidaksesuaian', 'sub_ketidaksesuaian',
-            'quick_action', 'deskripsi_temuan',
+            'company' => 'Perusahaan', 'pic' => 'PIC', 'site' => 'Site',
+            'tools_pengamatan' => 'Tools Pengamatan', 'lokasi' => 'Lokasi', 'detail_lokasi' => 'Detail Lokasi',
+            'area_pja_bc' => 'Area PJA BC', 'area_pja_mitra' => 'Area PJA Mitra',
+            'ketidaksesuaian' => 'Ketidaksesuaian', 'sub_ketidaksesuaian' => 'Sub Ketidaksesuaian',
+            'quick_action' => 'Quick Action', 'deskripsi_temuan' => 'Deskripsi Temuan',
             // Wajib sejak konsep auto-input ke BEATS: tanpa SID pelapor, skrip
             // otomasi tidak punya kredensial untuk login ke BEATS sungguhan.
-            'sid_pelapor',
+            'sid_pelapor' => 'SID Pelapor',
         ];
 
-        $incomplete = $drafts->filter(function (OaseBeatsReport $beats) use ($requiredFields) {
-            foreach ($requiredFields as $field) {
+        $messages = [];
+        foreach ($drafts as $beats) {
+            $missing = [];
+            foreach ($requiredFields as $field => $label) {
                 if (trim((string) $beats->{$field}) === '') {
-                    return true;
+                    $missing[] = $label;
                 }
             }
-
-            return false;
-        });
+            if ($missing !== []) {
+                $messages[] = "{$beats->report_code} (".implode(', ', $missing).')';
+            }
+        }
 
         abort_if(
-            $incomplete->isNotEmpty(),
+            $messages !== [],
             422,
-            'Lengkapi field wajib pada draft: '.$incomplete->pluck('report_code')->implode(', ')
+            'Lengkapi field wajib pada draft: '.implode('; ', $messages)
         );
     }
 
