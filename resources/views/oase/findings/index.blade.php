@@ -112,7 +112,7 @@
 
 <div class="card panel-card">
     <div class="card-body">
-        <form method="GET" class="row g-2 mb-3 align-items-center toolbar">
+        <form method="GET" class="row g-2 mb-3 align-items-center oase-toolbar">
             <div class="col-md-4">
                 <div class="input-group">
                     <span class="input-group-text"><i data-feather="search"></i></span>

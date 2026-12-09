@@ -41,7 +41,7 @@
     @endauth
 
     <div class="sidefoot">
-        <div class="online"><span class="dot"></span> {{ auth()->user()->name ?? 'Guest' }}</div>
+        <div class="oase-online"><span class="dot"></span> {{ auth()->user()->name ?? 'Guest' }}</div>
         <div>PT Berau Coal &middot; OHS</div>
     </div>
 </aside>

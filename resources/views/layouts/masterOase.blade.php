@@ -64,7 +64,7 @@
         .shell .nav.active { background: #343025; color: #ffc261; box-shadow: inset 3px 0 #f4a313; }
         .shell .navnum { margin-left: auto; font-size: 10px; background: #3b3528; color: #ffd48a; padding: 2px 6px; border-radius: 4px; }
         .shell .sidefoot { margin-top: auto; border-top: 1px solid #30383d; padding: 14px 10px 0; font-size: 10px; line-height: 1.7; color: #9aa6ad; }
-        .shell .sidefoot .online { display: flex; gap: 6px; align-items: center; color: #77dbb7; }
+        .shell .sidefoot .oase-online { display: flex; gap: 6px; align-items: center; color: #77dbb7; background: none; }
         .shell .sidefoot .dot { width: 6px; height: 6px; background: #3fd69d; border-radius: 50%; }
 
         .shell .main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
@@ -104,10 +104,10 @@
         @media (max-width: 650px) { .shell .metrics { grid-template-columns: repeat(2,1fr); } }
 
         .shell .panel-card { background: #fff; border: 1px solid var(--oase-stroke); border-radius: 3px; box-shadow: none; }
-        .shell .toolbar .form-control, .shell .toolbar .form-select {
+        .shell .oase-toolbar .form-control, .shell .oase-toolbar .form-select {
             border-radius: 3px; border: 1px solid var(--oase-stroke); font-size: 12px; padding: 7px 10px; color: var(--oase-ink);
         }
-        .shell .toolbar .input-group-text { border-radius: 3px 0 0 3px; border-color: var(--oase-stroke); background: #fff; }
+        .shell .oase-toolbar .input-group-text { border-radius: 3px 0 0 3px; border-color: var(--oase-stroke); background: #fff; }
 
         .shell .status-pill { display: inline-flex; gap: 4px; align-items: center; border-radius: 3px; padding: 2px 6px;
             font-size: 10px; font-weight: 700; background: #f3f6fa; color: #6b7990; white-space: nowrap; }
