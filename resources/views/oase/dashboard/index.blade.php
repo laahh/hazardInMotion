@@ -61,7 +61,7 @@
     </div>
 </div>
 
-<div class="row">
+<div class="row align-items-start">
     <div class="col-xl-7 box-col-7">
         <div class="card panel-card">
             <div class="card-header pb-0 d-flex justify-content-between align-items-start flex-wrap gap-2">
@@ -115,7 +115,7 @@
     </div>
 </div>
 
-<div class="row">
+<div class="row align-items-start">
     <div class="col-xl-6 box-col-6">
         <div class="card panel-card">
             <div class="card-header pb-0 d-flex justify-content-between align-items-start">
