@@ -20,12 +20,14 @@
     </a>
     <a href="{{ route('oase.events.index') }}" class="nav {{ request()->routeIs('oase.events.*') ? 'active' : '' }}">
         <i data-feather="calendar"></i><span>Event Planner</span>
+        <span class="navnum">{{ $navEventCount ?? 0 }}</span>
     </a>
     <a href="{{ route('oase.execution.index') }}" class="nav {{ request()->routeIs('oase.execution.*') ? 'active' : '' }}">
         <i data-feather="check-square"></i><span>Execution Tracker</span>
     </a>
     <a href="{{ route('oase.findings.index') }}" class="nav {{ request()->routeIs('oase.findings.*') ? 'active' : '' }}">
         <i data-feather="alert-triangle"></i><span>Findings &amp; CAPA</span>
+        <span class="navnum">{{ $navFindCount ?? 0 }}</span>
     </a>
     <a href="{{ route('oase.leaderboard') }}" class="nav {{ request()->routeIs('oase.leaderboard') ? 'active' : '' }}">
         <i data-feather="bar-chart-2"></i><span>Leaderboard</span>

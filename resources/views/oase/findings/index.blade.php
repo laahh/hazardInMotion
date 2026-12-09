@@ -47,7 +47,7 @@
     <div class="row">
         <div class="col-sm-8">
             <h3>Findings &amp; CAPA Tracker</h3>
-            <p class="text-muted mb-0">Monitoring temuan dari Execution Tracker, corrective action, PIC, due date, evidence, dan closing.</p>
+            <p class="text-muted mb-0">Pantau temuan hasil Execution Tracker, kelola tindak lanjut (CAPA), dan lacak status closing-nya di satu tempat.</p>
             <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a href="{{ route('oase.dashboard') }}">OASe &middot; Mini CA</a></li>
                 <li class="breadcrumb-item active">Findings & CAPA</li>
@@ -150,8 +150,8 @@
         </form>
 
         <div class="d-flex justify-content-between small text-muted mb-2">
-            <span>Showing {{ $findings->count() }} / {{ $findings->total() }} findings</span>
-            <span>Prioritas: Red &rarr; overdue &rarr; open</span>
+            <span>Menampilkan {{ $findings->count() }} dari {{ $findings->total() }} temuan</span>
+            <span>Urutan prioritas: Risk Red &rarr; Overdue &rarr; Open</span>
         </div>
 
         <div class="table-responsive">
@@ -248,10 +248,10 @@
                                         <div class="col-12 d-flex justify-content-between align-items-center mt-1">
                                             <span class="small text-muted">
                                                 @if($finding->closed_date)
-                                                Closed Date: {{ $finding->closed_date->format('d M Y') }} (otomatis)
+                                                Tanggal closed: {{ $finding->closed_date->format('d M Y') }} (dihitung otomatis)
                                                 @endif
                                             </span>
-                                            <button type="submit" class="btn btn-sm btn-primary">Save CAPA</button>
+                                            <button type="submit" class="btn btn-sm btn-primary">Simpan CAPA</button>
                                         </div>
                                     </form>
                                 </div>

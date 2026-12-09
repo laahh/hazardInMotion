@@ -93,6 +93,38 @@ class AppServiceProvider extends ServiceProvider
             $view->with('controlRooms', $controlRooms);
         });
 
+        // Badge jumlah (navnum) di sidebar OASe: total event & finding belum
+        // closed, di-scope per akses user yang sama dengan Event Planner /
+        // Findings & CAPA (lihat App\Services\OASe\OaseAccessScope), meniru
+        // nav-eventcount/nav-findcount pada public/theme-viho/index.html.
+        View::composer('layouts.oase.sidebar', function ($view) {
+            $user = auth()->user();
+
+            if (!$user) {
+                $view->with(['navEventCount' => 0, 'navFindCount' => 0]);
+
+                return;
+            }
+
+            $scope = new \App\Services\OASe\OaseAccessScope($user);
+
+            $navEventCount = \App\Models\OASe\OaseEvent::query()
+                ->when($scope->allowedSites(), fn ($q, $sites) => $q->whereIn('site', $sites))
+                ->when($scope->restrictedToOwnEvents(), fn ($q) => $q->where('assessor_user_id', $user->getKey()))
+                ->count();
+
+            $navFindCount = \App\Models\OASe\OaseFinding::query()
+                ->when($scope->allowedSites(), fn ($q, $sites) => $q->whereIn('site', $sites))
+                ->when($scope->restrictedToOwnEvents(), fn ($q) => $q->whereHas(
+                    'event',
+                    fn ($eq) => $eq->where('assessor_user_id', $user->getKey())
+                ))
+                ->where('status', '!=', 'closed')
+                ->count();
+
+            $view->with(['navEventCount' => $navEventCount, 'navFindCount' => $navFindCount]);
+        });
+
         \App\Models\ControlRoom\SchedulePlan::observe(\App\Observers\ControlRoom\SchedulePlanObserver::class);
     }
 

@@ -2,7 +2,30 @@
 
 @section('title', $finding->finding_code)
 @section('content')
-<x-oase-page-title title="OASe · Mini CA" pagetitle="Finding {{ $finding->finding_code }}" />
+<div class="page-header">
+    <div class="row align-items-start">
+        <div class="col-sm-8">
+            <div class="eyebrow mb-1">Findings &amp; CAPA &middot; Detail Temuan</div>
+            <h3 class="d-flex align-items-center flex-wrap gap-2">
+                {{ $finding->finding_code }}
+                <span class="status-pill {{ $finding->status }}">{{ $finding->statusEnum()->label() }}</span>
+                <span class="risk {{ strtolower($finding->risk) }}">{{ $finding->risk }}</span>
+                @if($finding->critical_flag)
+                <span class="status-pill open">CRITICAL</span>
+                @endif
+            </h3>
+            <p class="text-muted mb-0">{{ $finding->theme }} &middot; {{ $finding->site }} &middot; {{ $finding->company }}</p>
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ route('oase.dashboard') }}">OASe &middot; Mini CA</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('oase.findings.index') }}">Findings &amp; CAPA</a></li>
+                <li class="breadcrumb-item active">{{ $finding->finding_code }}</li>
+            </ol>
+        </div>
+        <div class="col-sm-4 text-sm-end">
+            <a href="{{ route('oase.findings.index') }}" class="btn btn-outline-secondary">&larr; Findings &amp; CAPA</a>
+        </div>
+    </div>
+</div>
 
 @if(session('success'))
 <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -13,29 +36,37 @@
 
 <div class="row g-3">
     <div class="col-lg-7">
-        <div class="card mb-3">
+        <div class="card panel-card mb-3">
             <div class="card-header pb-0">
-                <h5>Finding Identity</h5>
+                <h5>Detail Temuan</h5>
+                <span class="text-muted small">Ringkasan hasil assessment dan klasifikasi temuan</span>
             </div>
             <div class="card-body">
                 <dl class="row mb-0 small">
-                    <dt class="col-sm-4">Event</dt><dd class="col-sm-8"><code>{{ $finding->event->event_code }}</code> - {{ $finding->theme }}</dd>
-                    <dt class="col-sm-4">Site / Perusahaan</dt><dd class="col-sm-8">{{ $finding->site }} · {{ $finding->company }}</dd>
+                    <dt class="col-sm-4">Event</dt><dd class="col-sm-8"><code>{{ $finding->event->event_code }}</code> &middot; {{ $finding->theme }}</dd>
+                    <dt class="col-sm-4">Site / Perusahaan</dt><dd class="col-sm-8">{{ $finding->site }} &middot; {{ $finding->company }}</dd>
                     <dt class="col-sm-4">Assessor</dt><dd class="col-sm-8">{{ $finding->assessor_name }}</dd>
-                    <dt class="col-sm-4">Deskripsi</dt><dd class="col-sm-8">{{ $finding->description }}</dd>
+                    <dt class="col-sm-4">Deskripsi Temuan</dt><dd class="col-sm-8">{{ $finding->description }}</dd>
                     <dt class="col-sm-4">PEEPO</dt><dd class="col-sm-8">{{ $finding->peepo ?: '-' }}</dd>
-                    <dt class="col-sm-4">Kriteria</dt><dd class="col-sm-8">{{ $finding->criteria ?: '-' }} - {{ $finding->criteria_detail ?: '-' }}</dd>
-                    <dt class="col-sm-4">Risk</dt><dd class="col-sm-8">{{ $finding->risk }}</dd>
-                    <dt class="col-sm-4">Critical Finding</dt><dd class="col-sm-8">{{ $finding->critical_flag ? 'Yes - intervensi segera' : 'No' }}</dd>
+                    <dt class="col-sm-4">Kriteria</dt><dd class="col-sm-8">{{ $finding->criteria ?: '-' }} &middot; {{ $finding->criteria_detail ?: '-' }}</dd>
+                    <dt class="col-sm-4">Tingkat Risiko</dt><dd class="col-sm-8"><span class="risk {{ strtolower($finding->risk) }}">{{ $finding->risk }}</span></dd>
+                    <dt class="col-sm-4">Temuan Kritikal</dt><dd class="col-sm-8">
+                        @if($finding->critical_flag)
+                        <span class="status-pill open">CRITICAL &middot; perlu intervensi segera</span>
+                        @else
+                        <span class="status-pill closed">Tidak</span>
+                        @endif
+                    </dd>
                     <dt class="col-sm-4">Analisa Sistemik</dt><dd class="col-sm-8">{{ $finding->analysis ?: '-' }}</dd>
-                    <dt class="col-sm-4">Pengendalian</dt><dd class="col-sm-8">{{ $finding->control ?: '-' }}</dd>
+                    <dt class="col-sm-4">Rekomendasi Pengendalian</dt><dd class="col-sm-8">{{ $finding->control ?: '-' }}</dd>
                 </dl>
             </div>
         </div>
 
-        <div class="card">
+        <div class="card panel-card">
             <div class="card-header pb-0">
-                <h5>CAPA</h5>
+                <h5>Corrective Action (CAPA)</h5>
+                <span class="text-muted small">PIC, due date, evidence, dan status penyelesaian tindak lanjut</span>
             </div>
             <div class="card-body">
                 <form method="POST" action="{{ route('oase.findings.update', $finding) }}">
@@ -68,9 +99,9 @@
                         </div>
                     </div>
                     <div class="mt-3">
-                        <button type="submit" class="btn btn-primary btn-sm">Save CAPA</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Simpan CAPA</button>
                         @if($finding->closed_date)
-                        <span class="text-muted small ms-2">Closed Date: {{ $finding->closed_date->format('d M Y') }} (otomatis)</span>
+                        <span class="text-muted small ms-2">Tanggal closed: {{ $finding->closed_date->format('d M Y') }} (dihitung otomatis)</span>
                         @endif
                     </div>
                 </form>
@@ -79,9 +110,12 @@
     </div>
 
     <div class="col-lg-5">
-        <div class="card">
-            <div class="card-header pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h5>BEATS Reports</h5>
+        <div class="card panel-card">
+            <div class="card-header pb-0 d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <div>
+                    <h5>Laporan BEATS</h5>
+                    <span class="text-muted small">Hazard &amp; inspeksi yang dihasilkan dari temuan ini</span>
+                </div>
                 @if($finding->beatsReports->where('status', 'draft')->count() > 0)
                 <form method="POST" action="{{ route('oase.beats.report-all', $finding) }}" onsubmit="return confirm('Laporkan semua draft BEATS finding ini?');">
                     @csrf
@@ -90,12 +124,12 @@
                 @endif
             </div>
             <div class="card-body">
-                @foreach($finding->beatsReports as $beats)
+                @forelse($finding->beatsReports as $beats)
                 <div class="border rounded-3 p-2 mb-2">
                     <div class="d-flex justify-content-between align-items-center">
-                        <strong><code>{{ $beats->report_code }}</code> · {{ ucfirst($beats->report_type) }}</strong>
-                        <span class="badge {{ $beats->isLocked() ? 'badge-success' : 'badge-warning' }}">
-                            {{ $beats->isLocked() ? 'Reported / Locked' : 'Draft' }}
+                        <strong><code>{{ $beats->report_code }}</code> &middot; {{ $beats->report_type === 'hazard' ? 'Hazard' : 'Inspeksi' }}</strong>
+                        <span class="status-pill {{ $beats->isLocked() ? 'closed' : 'in_progress' }}">
+                            {{ $beats->isLocked() ? 'Dilaporkan' : 'Draft' }}
                         </span>
                     </div>
                     @if($beats->isLocked())
@@ -108,13 +142,15 @@
                             <input type="text" name="klasifikasi" class="form-control form-control-sm mb-2" value="{{ $beats->klasifikasi }}" placeholder="Klasifikasi">
                             <input type="text" name="lokasi" class="form-control form-control-sm mb-2" value="{{ $beats->lokasi }}" placeholder="Lokasi">
                             <div class="d-flex gap-2">
-                                <button type="submit" class="btn btn-sm btn-outline-primary">Save Draft</button>
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Simpan Draft</button>
                                 <button type="submit" formaction="{{ route('oase.beats.report', $beats) }}" class="btn btn-sm btn-success">Laporkan</button>
                             </div>
                         </form>
                     @endif
                 </div>
-                @endforeach
+                @empty
+                <p class="text-muted small mb-0">Belum ada laporan BEATS untuk temuan ini.</p>
+                @endforelse
 
                 <form method="POST" action="{{ route('oase.beats.store', $finding) }}" class="mt-3 border-top pt-3">
                     @csrf
