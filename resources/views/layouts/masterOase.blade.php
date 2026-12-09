@@ -47,8 +47,9 @@
 
         .shell .sidebar {
             width: 240px; flex-shrink: 0; background: #151b1f; color: #d6dce0;
-            border-right: 1px solid #30383d; min-height: 100vh; padding: 22px 14px;
-            position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; overflow-y: auto;
+            border-right: 1px solid #30383d; padding: 22px 14px;
+            position: fixed; top: 0; left: 0; bottom: 0; height: 100vh; z-index: 1030;
+            display: flex; flex-direction: column; overflow-y: auto;
         }
         .shell .sidebar .logo { display: flex; align-items: center; gap: 10px; padding: 0 6px 18px; border-bottom: 1px solid #30383d; margin-bottom: 8px; }
         .shell .sidebar .logo img { max-height: 34px; }
@@ -67,7 +68,7 @@
         .shell .sidefoot .oase-online { display: flex; gap: 6px; align-items: center; color: #77dbb7; background: none; }
         .shell .sidefoot .dot { width: 6px; height: 6px; background: #3fd69d; border-radius: 50%; }
 
-        .shell .main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+        .shell .main { min-width: 0; flex: 1; display: flex; flex-direction: column; margin-left: 240px; }
         .shell .topbar { height: 60px; background: #fff; border-bottom: 1px solid var(--oase-stroke);
             display: flex; justify-content: space-between; align-items: center; padding: 0 20px; gap: 12px; }
         .shell .topbar .crumb { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--oase-muted); font-size: 13px; }
@@ -126,9 +127,11 @@
         .shell .notice:not(.alert-danger) { background: #fff8ec; border-color: #efdbba !important; color: #654819; }
 
         .shell.sidebar-hidden .sidebar { display: none !important; }
+        .shell.sidebar-hidden .main { margin-left: 0; }
         @media (max-width: 900px) {
-            .shell .sidebar { position: fixed; z-index: 40; left: 0; transform: translateX(-100%); transition: transform .2s; }
+            .shell .sidebar { transform: translateX(-100%); transition: transform .2s; }
             .shell.sidebar-hidden .sidebar { display: flex !important; transform: translateX(0); }
+            .shell .main, .shell.sidebar-hidden .main { margin-left: 0; }
         }
     </style>
 
