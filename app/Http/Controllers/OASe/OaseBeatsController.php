@@ -8,6 +8,7 @@ use App\Enums\OaseBeatsStatus;
 use App\Http\Controllers\Controller;
 use App\Models\OASe\OaseBeatsReport;
 use App\Models\OASe\OaseFinding;
+use App\Services\OASe\OaseBeatsLookupService;
 use App\Services\OASe\OaseCodeGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,11 +17,18 @@ use Illuminate\Http\UploadedFile;
 /**
  * BEATS reporting (PDF hlm. 8): satu finding bisa punya beberapa report
  * (Hazard/Inspeksi). Draft bisa diedit; "Laporkan Semua BEATS" mengunci
- * seluruh draft finding tsb. Simulasi lokal - belum ada API BEATS sungguhan
- * (lihat roadmap Fase 3 pada PDF hlm. 13).
+ * seluruh draft finding tsb. Konsep "auto input ke BEATS" (roadmap Fase 3,
+ * lihat migration add_pelapor_credentials_to_oase_beats_reports_table):
+ * pelapor diidentifikasi by SID, kredensial BEATS-nya di-resolve SERVER-SIDE
+ * lewat OaseBeatsLookupService (bukan dari input client) supaya
+ * username/password tidak pernah singgah di form/hidden input browser —
+ * hasil resolusi inilah yang nanti dibaca skrip otomasi terpisah untuk
+ * benar-benar login & submit ke BEATS sungguhan.
  */
 class OaseBeatsController extends Controller
 {
+    public function __construct(private readonly OaseBeatsLookupService $lookup) {}
+
     public function store(Request $request, OaseFinding $finding, OaseCodeGenerator $codes): RedirectResponse
     {
         // Field & alur mengikuti laporan hazard ISC (lihat
@@ -29,6 +37,7 @@ class OaseBeatsController extends Controller
         $data = $request->validate([
             'report_type' => ['required', 'string', 'in:hazard,inspeksi'],
             'pic' => ['nullable', 'string', 'max:150'],
+            'sid_pelapor' => ['nullable', 'string', 'max:64'],
             'tools_pengamatan' => ['nullable', 'string', 'max:50'],
             'lokasi' => ['nullable', 'string', 'max:255'],
             'detail_lokasi' => ['nullable', 'string', 'max:255'],
@@ -48,6 +57,8 @@ class OaseBeatsController extends Controller
             $fotoPath = $request->file('foto')->store('oase-beats-reports', 'public');
         }
 
+        $pelapor = $this->resolvePelapor($data['sid_pelapor'] ?? null);
+
         $finding->beatsReports()->create([
             'report_code' => $codes->nextBeatsCode(),
             'report_type' => $data['report_type'],
@@ -56,6 +67,7 @@ class OaseBeatsController extends Controller
             'pic' => $data['pic'] ?? $finding->owner ?: $finding->assessor_name,
             'pelapor_user_id' => $request->user()->getKey(),
             'pelapor_name' => $request->user()->name,
+            ...$pelapor,
             'tools_pengamatan' => $data['tools_pengamatan'] ?? null,
             'deskripsi_temuan' => $data['deskripsi_temuan'] ?? $finding->description,
             'lokasi' => $data['lokasi'] ?? null,
@@ -84,7 +96,12 @@ class OaseBeatsController extends Controller
             'deskripsi_temuan' => ['required', 'string'],
             'klasifikasi' => ['nullable', 'string', 'max:150'],
             'lokasi' => ['nullable', 'string', 'max:255'],
+            'sid_pelapor' => ['nullable', 'string', 'max:64'],
         ]);
+
+        if (array_key_exists('sid_pelapor', $data)) {
+            $data = [...$data, ...$this->resolvePelapor($data['sid_pelapor'])];
+        }
 
         $beats->fill($data)->save();
 
@@ -101,6 +118,9 @@ class OaseBeatsController extends Controller
         $beats->fill([
             'status' => OaseBeatsStatus::Reported->value,
             'reported_at' => now(),
+            // Penanda "siap diambil" skrip otomasi auto-input BEATS (lihat
+            // migration add_pelapor_credentials_to_oase_beats_reports_table).
+            'auto_input_status' => 'pending',
         ])->save();
 
         return redirect()->back()
@@ -118,6 +138,7 @@ class OaseBeatsController extends Controller
         $drafts->each(fn (OaseBeatsReport $beats) => $beats->fill([
             'status' => OaseBeatsStatus::Reported->value,
             'reported_at' => now(),
+            'auto_input_status' => 'pending',
         ])->save());
 
         return redirect()->back()
@@ -138,6 +159,9 @@ class OaseBeatsController extends Controller
             'company', 'pic', 'site', 'tools_pengamatan', 'lokasi', 'detail_lokasi',
             'area_pja_bc', 'area_pja_mitra', 'ketidaksesuaian', 'sub_ketidaksesuaian',
             'quick_action', 'deskripsi_temuan',
+            // Wajib sejak konsep auto-input ke BEATS: tanpa SID pelapor, skrip
+            // otomasi tidak punya kredensial untuk login ke BEATS sungguhan.
+            'sid_pelapor',
         ];
 
         $incomplete = $drafts->filter(function (OaseBeatsReport $beats) use ($requiredFields) {
@@ -155,5 +179,25 @@ class OaseBeatsController extends Controller
             422,
             'Lengkapi field wajib pada draft: '.$incomplete->pluck('report_code')->implode(', ')
         );
+    }
+
+    /**
+     * Resolve identitas + kredensial pelapor BEATS by SID — selalu
+     * server-side (lihat OaseBeatsLookupService::findPelaporBySid), supaya
+     * username/password tidak pernah dikirim lewat form/hidden input.
+     *
+     * @return array{sid_pelapor: ?string, npk_pelapor: ?string, username: ?string, password: ?string}
+     */
+    private function resolvePelapor(?string $sid): array
+    {
+        $sid = trim((string) $sid);
+        $found = $sid !== '' ? $this->lookup->findPelaporBySid($sid) : null;
+
+        return [
+            'sid_pelapor' => $found['sid'] ?? ($sid !== '' ? strtoupper($sid) : null),
+            'npk_pelapor' => $found['npk'] ?? null,
+            'username' => $found['username'] ?? null,
+            'password' => $found['password'] ?? null,
+        ];
     }
 }

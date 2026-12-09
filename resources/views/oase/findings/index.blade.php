@@ -380,6 +380,7 @@
         subKetidaksesuaian: @json(route('oase.beats-lookup.sub-ketidaksesuaian')),
         quickAction: @json(route('oase.beats-lookup.quick-action')),
         pic: @json(route('oase.beats-lookup.pic')),
+        pelapor: @json(route('oase.beats-lookup.pelapor')),
         areaPjaBc: @json(route('oase.beats-lookup.area-pja-bc')),
         areaPjaMitra: @json(route('oase.beats-lookup.area-pja-mitra')),
     };
@@ -490,10 +491,12 @@
             .then((data) => fillSelect(select, data.options, '— Pilih —'));
     }
 
-    function initPicSearch(panel) {
-        const input = panel.querySelector('.js-oase-pic-search');
-        const hidden = panel.querySelector('.js-oase-pic-value');
-        const results = panel.querySelector('.js-oase-pic-results');
+    // Dipakai bersama oleh pencarian PIC dan Pelapor BEATS (SID) — satu-satunya
+    // beda antar keduanya adalah URL lookup dan selector class-nya.
+    function initAutocomplete(panel, { inputClass, hiddenClass, resultsClass, url, displayField = 'value' }) {
+        const input = panel.querySelector('.' + inputClass);
+        const hidden = panel.querySelector('.' + hiddenClass);
+        const results = panel.querySelector('.' + resultsClass);
         if (!input || input.dataset.loaded) return;
         input.dataset.loaded = '1';
 
@@ -505,7 +508,7 @@
         }
 
         function search(query) {
-            fetch(urls.pic + '?q=' + encodeURIComponent(query), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            fetch(url + '?q=' + encodeURIComponent(query), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
                 .then((res) => res.json())
                 .catch(() => ({ options: [] }))
                 .then((data) => {
@@ -522,7 +525,7 @@
                         item.textContent = opt.label;
                         item.addEventListener('mousedown', (e) => {
                             e.preventDefault();
-                            input.value = opt.value;
+                            input.value = opt[displayField];
                             hidden.value = opt.value;
                             hideResults();
                         });
@@ -546,6 +549,25 @@
         input.addEventListener('blur', () => setTimeout(hideResults, 150));
     }
 
+    function initPicSearch(panel) {
+        initAutocomplete(panel, {
+            inputClass: 'js-oase-pic-search',
+            hiddenClass: 'js-oase-pic-value',
+            resultsClass: 'js-oase-pic-results',
+            url: urls.pic,
+        });
+    }
+
+    function initPelaporSearch(panel) {
+        initAutocomplete(panel, {
+            inputClass: 'js-oase-pelapor-search',
+            hiddenClass: 'js-oase-pelapor-value',
+            resultsClass: 'js-oase-pelapor-results',
+            url: urls.pelapor,
+            displayField: 'label',
+        });
+    }
+
     document.querySelectorAll('[id^="addHazard"], [id^="addInspeksi"]').forEach((panel) => {
         panel.addEventListener('shown.bs.collapse', () => {
             initToolsPengamatan(panel);
@@ -553,6 +575,7 @@
             initKetidaksesuaian(panel);
             initQuickAction(panel);
             initPicSearch(panel);
+            initPelaporSearch(panel);
             initAreaPjaBc(panel);
             initAreaPjaMitra(panel);
         });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\OASe;
 
+use App\Services\Isc\IscHazardSysUserLookupService;
 use App\Services\SportEvaluation\RfidClickHouseClient;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -32,6 +33,11 @@ use Throwable;
  *    id_site → bcbeats.m_lokasi (id_tipe=100), sama seperti Lokasi di atas.
  *    Data Mitra Kerja di master ini memang jarang terisi per site (kebanyakan
  *    hanya tipe BC) — bukan bug lookup, itu kondisi data aslinya.
+ *  - Pelapor BEATS (untuk auto-input): bcbeats.bep_vw_karyawan_sysuser_user_role,
+ *    reuse IscHazardSysUserLookupService (sama persis sumber & logic yang
+ *    dipakai /isc/maps) — bukan duplikasi query, supaya satu sumber kebenaran.
+ *    Username/password TIDAK pernah dikembalikan ke browser dari sini; server
+ *    resolve ulang by SID saat simpan (lihat OaseBeatsController::store()).
  */
 final class OaseBeatsLookupService
 {
@@ -42,7 +48,58 @@ final class OaseBeatsLookupService
     /** bcbeats.m_lookup: kategori "TOOLS_OBSERVATION" (TOOLS PENGAMATAN). */
     private const TOOLS_PENGAMATAN_PARENT_ID = 24684;
 
-    public function __construct(private readonly RfidClickHouseClient $clickhouse) {}
+    public function __construct(
+        private readonly RfidClickHouseClient $clickhouse,
+        private readonly IscHazardSysUserLookupService $sysUsers,
+    ) {}
+
+    /**
+     * Pencarian pelapor BEATS by SID/nama/username — untuk autocomplete di
+     * form. Hanya mengembalikan identitas (bukan username/password) supaya
+     * kredensial tidak pernah terkirim ke browser.
+     *
+     * @return list<array{id: null, value: string, label: string}>
+     */
+    public function pelaporOptions(string $query): array
+    {
+        if (mb_strlen(trim($query)) < 2) {
+            return [];
+        }
+
+        return collect($this->sysUsers->search($query))
+            ->map(function (array $row): array {
+                $labelParts = array_filter([
+                    $row['nama'],
+                    $row['jabatan'] ?: null,
+                    $row['company'] ?: null,
+                ]);
+
+                return [
+                    'id' => null,
+                    'value' => $row['sid'],
+                    'label' => implode(' · ', $labelParts)." ({$row['sid']})",
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Resolve identitas + kredensial pelapor by SID — dipanggil server-side
+     * saat simpan (bukan dari request client), supaya username/password tidak
+     * perlu singgah di form/hidden input browser sama sekali.
+     *
+     * @return array{sid:string,npk:?string,nama:?string,jabatan:?string,username:?string,password:?string}|null
+     */
+    public function findPelaporBySid(string $sid): ?array
+    {
+        $sid = trim($sid);
+        if ($sid === '') {
+            return null;
+        }
+
+        return $this->sysUsers->findBySid($sid);
+    }
 
     /** @return list<array{id: int, value: string}> */
     public function toolsPengamatanOptions(): array

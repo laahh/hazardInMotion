@@ -21,6 +21,10 @@ class OaseBeatsReport extends Model
         'pic',
         'pelapor_user_id',
         'pelapor_name',
+        'sid_pelapor',
+        'npk_pelapor',
+        'username',
+        'password',
         'tools_pengamatan',
         'deskripsi_temuan',
         'klasifikasi',
@@ -36,11 +40,28 @@ class OaseBeatsReport extends Model
         'foto_path',
         'status',
         'reported_at',
+        'auto_input_status',
+        'auto_input_note',
+        'auto_input_at',
+    ];
+
+    /**
+     * Kredensial login BEATS milik pelapor — dipakai skrip otomasi terpisah
+     * untuk auto-input (lihat migration add_pelapor_credentials_to_oase_beats_reports_table),
+     * tidak boleh ikut ter-serialize ke JSON/array di mana pun model ini dipakai.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'password',
     ];
 
     protected $casts = [
         'reported_at' => 'datetime',
+        'auto_input_at' => 'datetime',
         'is_observasi_area_kritis' => 'boolean',
+        // Dienkripsi Laravel saat disimpan, bukan plaintext seperti isc_hazard_reports.password.
+        'password' => 'encrypted',
     ];
 
     public function finding(): BelongsTo

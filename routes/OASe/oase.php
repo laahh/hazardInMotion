@@ -70,6 +70,7 @@ Route::prefix('oase')
             Route::get('/sub-ketidaksesuaian', [OaseBeatsLookupController::class, 'subKetidaksesuaian'])->name('sub-ketidaksesuaian');
             Route::get('/quick-action', [OaseBeatsLookupController::class, 'quickAction'])->name('quick-action');
             Route::get('/pic', [OaseBeatsLookupController::class, 'pic'])->name('pic');
+            Route::get('/pelapor', [OaseBeatsLookupController::class, 'pelapor'])->name('pelapor');
             Route::get('/area-pja-bc', [OaseBeatsLookupController::class, 'areaPjaBc'])->name('area-pja-bc');
             Route::get('/area-pja-mitra', [OaseBeatsLookupController::class, 'areaPjaMitra'])->name('area-pja-mitra');
         });

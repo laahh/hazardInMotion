@@ -1,9 +1,14 @@
 {{--
     Form "Tambah Laporan Hazard/Inspeksi" di panel BEATS index Findings & CAPA.
     Desain grid & urutan field mengikuti prototipe resmi OASe (public/theme-viho/index.html,
-    fungsi addBeats()/.beats-grid) — Perusahaan/Site/Pelapor otomatis dari finding & user
-    login; PIC dibuat dapat dicari dari data karyawan (pengembangan di luar prototipe, atas
-    permintaan eksplisit), sisanya diisi pelapor saat menambah draft.
+    fungsi addBeats()/.beats-grid) — Perusahaan/Site otomatis dari finding; PIC & Pelapor
+    dibuat dapat dicari dari data karyawan (pengembangan di luar prototipe, atas permintaan
+    eksplisit), sisanya diisi pelapor saat menambah draft.
+
+    Pelapor BEATS (SID) sengaja dipisah dari identitas user login aplikasi ini —
+    konsep auto-input ke BEATS (lihat OaseBeatsController::resolvePelapor()) perlu
+    SID pelapor yang sesungguhnya untuk resolve kredensial login BEATS-nya,
+    yang bisa jadi berbeda orang dari yang sedang login ke aplikasi ini.
 --}}
 @php
     $typeLabel = $type === 'hazard' ? 'Hazard' : 'Inspeksi';
@@ -61,8 +66,12 @@
                     </select>
                 </label>
 
-                <label>Pelapor &middot; otomatis
-                    <input type="text" value="{{ auth()->user()->id }} &middot; {{ ucfirst(auth()->user()->role ?? 'User') }} &middot; {{ auth()->user()->name }}" readonly>
+                <label class="position-relative">Pelapor BEATS (SID)
+                    <input type="text" class="js-oase-pelapor-search" autocomplete="off"
+                        placeholder="Cari SID/nama pelapor&hellip;">
+                    <input type="hidden" name="sid_pelapor" class="js-oase-pelapor-value">
+                    <ul class="list-group js-oase-pelapor-results position-absolute w-100 shadow-sm"
+                        style="z-index: 1000; display: none; max-height: 220px; overflow-y: auto; top: 100%;"></ul>
                 </label>
                 <label>Ketidaksesuaian
                     <select name="ketidaksesuaian" class="js-oase-ketidaksesuaian">

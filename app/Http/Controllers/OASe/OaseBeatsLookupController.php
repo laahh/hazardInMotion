@@ -66,6 +66,18 @@ class OaseBeatsLookupController extends Controller
         return response()->json(['options' => $this->lookup->picOptions($query)]);
     }
 
+    /**
+     * Pencarian pelapor BEATS by SID/nama — untuk auto-input (lihat
+     * OaseBeatsLookupService::pelaporOptions). TIDAK pernah mengembalikan
+     * username/password ke browser.
+     */
+    public function pelapor(Request $request): JsonResponse
+    {
+        $query = (string) $request->query('q', '');
+
+        return response()->json(['options' => $this->lookup->pelaporOptions($query)]);
+    }
+
     public function areaPjaBc(Request $request): JsonResponse
     {
         $site = (string) $request->query('site', '');
