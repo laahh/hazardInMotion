@@ -29,38 +29,124 @@
     <!-- Responsive css -->
     <link rel="stylesheet" type="text/css" href="{{ asset('theme-viho/css/responsive.css') }}">
 
+    {{--
+        Shell OASe — struktur & identitas warna diambil dari prototipe resmi
+        public/theme-viho/index.html (#oase-workspace-identity: sidebar gelap
+        #151b1f, aksen amber #f4a313, teks "e" merah #ff262b). Semua rule
+        di-scope ke .shell supaya hanya berlaku di modul OASe (layout ini
+        tidak dipakai modul lain), mewarnai ulang komponen Bootstrap yang
+        sudah ada (btn/table/badge) tanpa mengganti markup setiap halaman.
+    --}}
+    <style>
+        .shell {
+            --oase-bg: #f2f3f3; --oase-ink: #151b1f; --oase-muted: #626a70; --oase-stroke: #d8dcde;
+            --oase-brand: #805000; --oase-brand2: #f4a313; --oase-red: #ff262b;
+            display: flex; min-height: 100vh; background: var(--oase-bg); color: var(--oase-ink);
+            font-family: Arial, "Segoe UI", sans-serif; font-size: 13px;
+        }
+
+        .shell .sidebar {
+            width: 240px; flex-shrink: 0; background: #151b1f; color: #d6dce0;
+            border-right: 1px solid #30383d; min-height: 100vh; padding: 22px 14px;
+            position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; overflow-y: auto;
+        }
+        .shell .sidebar .logo { display: flex; align-items: center; gap: 10px; padding: 0 6px 18px; border-bottom: 1px solid #30383d; margin-bottom: 8px; }
+        .shell .sidebar .logo img { max-height: 34px; }
+        .shell .sidebar .logo b { display: block; font-size: 18px; letter-spacing: -.5px; color: #fff; }
+        .shell .sidebar .logo .brand-e { color: var(--oase-red); }
+        .shell .sidebar .logo small { display: block; font-size: 8px; letter-spacing: .6px; color: #9aa6ad; }
+        .shell .navhint { font-size: 10px; letter-spacing: 1px; color: #8a949a; padding: 14px 10px 6px; text-transform: uppercase; font-weight: 700; }
+        .shell .nav { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none;
+            color: #cbd2d6; text-align: left; padding: 10px 11px; border-radius: 6px; margin: 2px 0;
+            font-weight: 600; font-size: 12px; text-decoration: none; }
+        .shell .nav svg, .shell .nav i { width: 16px; height: 16px; flex-shrink: 0; }
+        .shell .nav:hover { background: #292d2e; color: #fff; }
+        .shell .nav.active { background: #343025; color: #ffc261; box-shadow: inset 3px 0 #f4a313; }
+        .shell .navnum { margin-left: auto; font-size: 10px; background: #3b3528; color: #ffd48a; padding: 2px 6px; border-radius: 4px; }
+        .shell .sidefoot { margin-top: auto; border-top: 1px solid #30383d; padding: 14px 10px 0; font-size: 10px; line-height: 1.7; color: #9aa6ad; }
+        .shell .sidefoot .online { display: flex; gap: 6px; align-items: center; color: #77dbb7; }
+        .shell .sidefoot .dot { width: 6px; height: 6px; background: #3fd69d; border-radius: 50%; }
+
+        .shell .main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+        .shell .topbar { height: 60px; background: #fff; border-bottom: 1px solid var(--oase-stroke);
+            display: flex; justify-content: space-between; align-items: center; padding: 0 20px; gap: 12px; }
+        .shell .topbar .crumb { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--oase-muted); font-size: 13px; }
+        .shell .topbar .crumb strong { color: var(--oase-ink); }
+        .shell .topbar .workspace-brand { font-weight: 800; color: var(--oase-ink); display: flex; align-items: center; gap: 6px; }
+        .shell .topbar .workspace-brand img { height: 22px; }
+        .shell .topactions { display: flex; align-items: center; gap: 6px; }
+        .shell .content { flex: 1; padding: 22px 24px 40px; max-width: 1800px; margin: 0 auto; width: 100%; }
+
+        .shell .btn { border-radius: 3px; font-size: 12px; }
+        .shell .btn-outline-secondary, .shell .btn-outline-primary { color: var(--oase-ink); border-color: var(--oase-stroke); }
+        .shell .btn-outline-secondary:hover, .shell .btn-outline-primary:hover { background: #fff5e3; border-color: #d9b77e; }
+        .shell .btn-primary, .shell .btn-warning, .shell .btn-success {
+            background: var(--oase-brand2) !important; border-color: #d88b0a !important; color: var(--oase-ink) !important;
+        }
+        .shell .btn-primary:hover, .shell .btn-warning:hover, .shell .btn-success:hover { background: #ffb62e !important; }
+
+        .shell .card { border-radius: 4px; }
+        .shell .table thead th, .shell .data-table thead th { background: #e9ebec; color: #30383d; font-size: 10px; text-transform: uppercase;
+            letter-spacing: .15px; font-weight: 700; white-space: nowrap; }
+        .shell .table tbody tr:hover, .shell .data-table tbody tr:hover { background: #fff8ec; }
+        .shell .table tbody tr.table-danger, .shell .data-table tbody tr.table-danger { background: #fdeeee !important; }
+
+        .shell .metrics { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 0; margin-bottom: 16px;
+            border: 1px solid var(--oase-stroke); background: #fff; border-radius: 3px; overflow: hidden; }
+        .shell .metric { border-right: 1px solid var(--oase-stroke); padding: 12px 14px; min-height: 78px; }
+        .shell .metric:last-child { border-right: 0; }
+        .shell .metric .tag { font-size: 10px; color: var(--oase-muted); font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
+        .shell .metric .big { font-size: 24px; font-weight: 800; letter-spacing: -.5px; margin: 4px 0 2px; color: var(--oase-ink); line-height: 1.1; }
+        .shell .metric .big.positive { color: #15836d; }
+        .shell .metric .big.danger { color: #d95054; }
+        .shell .metric .mini { font-size: 10px; color: #8995a6; }
+        @media (max-width: 1100px) { .shell .metrics { grid-template-columns: repeat(3,1fr); } .shell .metric { border-bottom: 1px solid var(--oase-stroke); } }
+        @media (max-width: 650px) { .shell .metrics { grid-template-columns: repeat(2,1fr); } }
+
+        .shell .panel-card { background: #fff; border: 1px solid var(--oase-stroke); border-radius: 3px; box-shadow: none; }
+        .shell .toolbar .form-control, .shell .toolbar .form-select {
+            border-radius: 3px; border: 1px solid var(--oase-stroke); font-size: 12px; padding: 7px 10px; color: var(--oase-ink);
+        }
+        .shell .toolbar .input-group-text { border-radius: 3px 0 0 3px; border-color: var(--oase-stroke); background: #fff; }
+
+        .shell .status-pill { display: inline-flex; gap: 4px; align-items: center; border-radius: 3px; padding: 2px 6px;
+            font-size: 10px; font-weight: 700; background: #f3f6fa; color: #6b7990; white-space: nowrap; }
+        .shell .status-pill.closed { background: #e3f5ee; color: #168166; }
+        .shell .status-pill.open { background: #fff0ef; color: #cf5353; }
+        .shell .status-pill.in_progress { background: #fff0d4; color: #805000; }
+
+        .shell .risk { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-size: 11px; }
+        .shell .risk:before { content: ""; height: 7px; width: 7px; background: #a0adc0; }
+        .shell .risk.red:before { background: var(--oase-red); }
+        .shell .risk.yellow:before { background: #f4a313; }
+        .shell .risk.green:before { background: #27a886; }
+        .shell .risk.blue:before { background: #5987de; }
+
+        .shell .eyebrow { text-transform: uppercase; color: var(--oase-brand); font-weight: 800; letter-spacing: 1.2px; font-size: 10px; }
+        .shell .notice:not(.alert-danger) { background: #fff8ec; border-color: #efdbba !important; color: #654819; }
+
+        .shell.sidebar-hidden .sidebar { display: none !important; }
+        @media (max-width: 900px) {
+            .shell .sidebar { position: fixed; z-index: 40; left: 0; transform: translateX(-100%); transition: transform .2s; }
+            .shell.sidebar-hidden .sidebar { display: flex !important; transform: translateX(0); }
+        }
+    </style>
+
     @yield('css')
 </head>
 
 <body>
-    <!-- Loader starts-->
-    <div class="loader-wrapper">
-        <div class="theme-loader">
-            <div class="loader-p"></div>
-        </div>
-    </div>
-    <!-- Loader ends-->
+    <div class="shell">
+        @include('layouts.oase.sidebar')
 
-    <!-- page-wrapper Start-->
-    <div class="page-wrapper compact-wrapper" id="pageWrapper">
+        <div class="main">
+            @include('layouts.oase.topbar')
 
-        @include('layouts.oase.topbar')
-
-        <!-- Page Body Start-->
-        <div class="page-body-wrapper horizontal-menu">
-
-            @include('layouts.oase.sidebar')
-
-            <div class="page-body">
-                <!-- Container-fluid starts-->
-                <div class="container-fluid">
-                    @yield('content')
-                </div>
-                <!-- Container-fluid Ends-->
-            </div>
+            <main class="content">
+                @yield('content')
+            </main>
 
             @include('layouts.oase.footer')
-
         </div>
     </div>
 
@@ -69,14 +155,15 @@
     <!-- feather icon js-->
     <script src="{{ asset('theme-viho/js/icons/feather-icon/feather.min.js') }}"></script>
     <script src="{{ asset('theme-viho/js/icons/feather-icon/feather-icon.js') }}"></script>
-    <!-- Sidebar jquery-->
-    <script src="{{ asset('theme-viho/js/sidebar-menu.js') }}"></script>
-    <script src="{{ asset('theme-viho/js/config.js') }}"></script>
     <!-- Bootstrap js-->
     <script src="{{ asset('theme-viho/js/bootstrap/popper.min.js') }}"></script>
     <script src="{{ asset('theme-viho/js/bootstrap/bootstrap.min.js') }}"></script>
-    <!-- Theme js-->
-    <script src="{{ asset('theme-viho/js/script.js') }}"></script>
+
+    <script>
+        document.getElementById('sidebar-toggle')?.addEventListener('click', () => {
+            document.querySelector('.shell').classList.toggle('sidebar-hidden');
+        });
+    </script>
 
     @yield('scripts')
 </body>

@@ -4,63 +4,14 @@
 
 @section('css')
 <style>
-    /* Skin halaman mengikuti tema "compact-enterprise" pada prototipe resmi
-       OASe (public/theme-viho/index.html) — di-scope ke .oase-viho supaya
-       tidak bocor ke layout/sidebar admin bersama. */
-    .oase-viho {
-        --oase-bg: #f1f3f5; --oase-ink: #17252e; --oase-muted: #596773;
-        --oase-stroke: #d5dce1; --oase-brand: #12665b; --oase-brand2: #258376;
-        font-family: Arial, "Segoe UI", sans-serif; color: var(--oase-ink); font-size: 12px; line-height: 1.4;
-    }
-    .oase-viho .page-title { font-size: 20px; font-weight: 800; letter-spacing: -.3px; }
-    .oase-viho .subtitle { color: var(--oase-muted); font-size: 11px; }
-
-    .oase-viho .metrics { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 0; margin-bottom: 16px; border: 1px solid var(--oase-stroke); background: #fff; border-radius: 2px; overflow: hidden; }
-    .oase-viho .metric { border-right: 1px solid var(--oase-stroke); padding: 12px 14px; min-height: 78px; }
-    .oase-viho .metric:last-child { border-right: 0; }
-    .oase-viho .metric .tag { font-size: 10px; color: var(--oase-muted); font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
-    .oase-viho .metric .big { font-size: 24px; font-weight: 800; letter-spacing: -.5px; margin: 4px 0 2px; color: var(--oase-ink); line-height: 1.1; }
-    .oase-viho .metric .big.positive { color: #15836d; }
-    .oase-viho .metric .big.danger { color: #d95054; }
-    .oase-viho .metric .mini { font-size: 10px; color: #8995a6; }
-    @media (max-width: 1100px) { .oase-viho .metrics { grid-template-columns: repeat(3,1fr); } .oase-viho .metric { border-bottom: 1px solid var(--oase-stroke); } }
-    @media (max-width: 650px) { .oase-viho .metrics { grid-template-columns: repeat(2,1fr); } }
-
-    .oase-viho .panel-card { background: #fff; border: 1px solid var(--oase-stroke); border-radius: 2px; box-shadow: none; }
-
-    .oase-viho .toolbar .form-control, .oase-viho .toolbar .form-select {
-        border-radius: 2px; border: 1px solid var(--oase-stroke); font-size: 12px; padding: 7px 10px; color: var(--oase-ink);
-    }
-    .oase-viho .toolbar .input-group-text { border-radius: 2px 0 0 2px; border-color: var(--oase-stroke); background: #fff; }
-    .oase-viho .btn { border-radius: 2px; font-size: 12px; }
-    .oase-viho .btn-outline-secondary { color: var(--oase-ink); border-color: var(--oase-stroke); }
-    .oase-viho .btn-primary, .oase-viho .btn-warning, .oase-viho .btn-success { background: var(--oase-brand); border-color: var(--oase-brand); color: #fff; }
-    .oase-viho .btn-primary:hover, .oase-viho .btn-warning:hover, .oase-viho .btn-success:hover { background: #0e544b; border-color: #0e544b; color: #fff; }
-
-    .oase-viho .data-table { border-collapse: collapse; width: 100%; }
-    .oase-viho .data-table thead th {
-        background: #e9edf0; color: #394953; font-size: 10px; text-transform: uppercase; letter-spacing: .15px;
-        font-weight: 700; border: 1px solid #dce2e6; padding: 8px; white-space: nowrap; position: sticky; top: 0; z-index: 1;
-    }
-    .oase-viho .data-table tbody td { border: 1px solid #dce2e6; padding: 7px 8px; font-size: 11px; vertical-align: middle; }
-    /* Setiap finding memakai 3 <tr> (data + panel CAPA + panel BEATS, 2 panel
-       disembunyikan via padding:0 saat collapsed) — baris "data" selalu ada
-       di posisi 3i-2, jadi selang-seling per finding jatuh di posisi 6n+1. */
-    .oase-viho .data-table tbody tr:nth-child(6n+1) { background: #f7f8f9; }
-    .oase-viho .data-table tbody tr:hover { background: #eaf4f1; }
-    .oase-viho .data-table tbody tr.table-danger { background: #fdeeee !important; }
-
-    .oase-viho .status-pill { display: inline-flex; gap: 4px; align-items: center; border-radius: 2px; padding: 2px 6px; font-size: 10px; font-weight: 700; background: #f3f6fa; color: #6b7990; white-space: nowrap; }
-    .oase-viho .status-pill.closed { background: #e3f5ee; color: #168166; }
-    .oase-viho .status-pill.open { background: #fff0ef; color: #cf5353; }
-    .oase-viho .status-pill.in_progress { background: #fff4df; color: #a67820; }
-
-    .oase-viho .risk { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-size: 11px; }
-    .oase-viho .risk:before { content: ""; height: 7px; width: 7px; background: #a0adc0; }
-    .oase-viho .risk.red:before { background: #dc5359; }
-    .oase-viho .risk.yellow:before { background: #f3b84e; }
-    .oase-viho .risk.green:before { background: #27a886; }
-    .oase-viho .risk.blue:before { background: #5987de; }
+    /* Metrics/table/badge/btn mengikuti skin global modul OASe (.shell di
+       layouts/masterOase.blade.php, diambil dari #oase-workspace-identity
+       pada public/theme-viho/index.html) — tidak perlu diulang di sini.
+       Satu pengecualian: setiap finding di tabel ini memakai 3 <tr> (data +
+       panel CAPA + panel BEATS, 2 panel disembunyikan via padding:0 saat
+       collapsed), jadi selang-seling baris jatuh di posisi 6n+1, bukan 2n+1
+       seperti tabel biasa — ini khusus halaman ini. */
+    .data-table tbody tr:nth-child(6n+1) { background: #f7f8f9; }
 
     .beats-toggle-icon { transition: transform .2s ease; width: 14px; height: 14px; }
     .beats-toggle:not(.collapsed) .beats-toggle-icon { transform: rotate(180deg); }
@@ -92,7 +43,6 @@
 @endsection
 
 @section('content')
-<div class="oase-viho">
 <div class="page-header">
     <div class="row">
         <div class="col-sm-8">
@@ -387,7 +337,6 @@
         </div>
         {{ $findings->links() }}
     </div>
-</div>
 </div>
 
 @section('scripts')
