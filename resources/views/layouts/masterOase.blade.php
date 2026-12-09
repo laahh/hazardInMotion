@@ -85,6 +85,7 @@
             background: var(--oase-brand2) !important; border-color: #d88b0a !important; color: var(--oase-ink) !important;
         }
         .shell .btn-primary:hover, .shell .btn-warning:hover, .shell .btn-success:hover { background: #ffb62e !important; }
+        .shell .badge-primary { background: var(--oase-brand2) !important; color: var(--oase-ink) !important; }
 
         .shell .card { border-radius: 4px; }
         .shell .table thead th, .shell .data-table thead th { background: #e9ebec; color: #30383d; font-size: 10px; text-transform: uppercase;

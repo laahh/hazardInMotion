@@ -4,7 +4,7 @@
 @section('content')
 <x-oase-page-title title="OASe · Mini CA" pagetitle="Leaderboard" />
 
-<div class="card">
+<div class="card panel-card">
     <div class="card-header pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
         <h5>Risk-based Weighted Performance Score</h5>
         <div class="btn-group btn-group-sm">

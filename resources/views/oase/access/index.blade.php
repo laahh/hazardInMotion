@@ -25,7 +25,7 @@
 </div>
 @endif
 
-<div class="card" id="access-form-panel" style="display:none">
+<div class="card panel-card" id="access-form-panel" style="display:none">
     <div class="card-header pb-0">
         <h5>Tetapkan Role &amp; Site</h5>
     </div>
@@ -68,13 +68,13 @@
     </div>
 </div>
 
-<div class="card">
+<div class="card panel-card">
     <div class="card-header pb-0">
         <h5>Daftar Pengguna ({{ $users->total() }})</h5>
         <span class="text-muted small">Role, site access, dan ringkasan izin tiap pengguna di modul OASe</span>
     </div>
     <div class="card-body">
-        <form method="GET" class="row g-2 mb-3">
+        <form method="GET" class="row g-2 mb-3 oase-toolbar">
             <div class="col-md-4">
                 <div class="input-group">
                     <span class="input-group-text"><i data-feather="search"></i></span>
@@ -127,7 +127,7 @@
                         <td>{{ $user->name }}</td>
                         <td>
                             @if($oaseRole)
-                            <span class="badge badge-secondary">{{ $oaseRole->name }}</span>
+                            <span class="status-pill muted">{{ $oaseRole->name }}</span>
                             @else
                             <span class="text-muted small">Belum ada akses</span>
                             @endif
