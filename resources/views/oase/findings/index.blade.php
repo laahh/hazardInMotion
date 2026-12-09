@@ -4,6 +4,64 @@
 
 @section('css')
 <style>
+    /* Skin halaman mengikuti tema "compact-enterprise" pada prototipe resmi
+       OASe (public/theme-viho/index.html) — di-scope ke .oase-viho supaya
+       tidak bocor ke layout/sidebar admin bersama. */
+    .oase-viho {
+        --oase-bg: #f1f3f5; --oase-ink: #17252e; --oase-muted: #596773;
+        --oase-stroke: #d5dce1; --oase-brand: #12665b; --oase-brand2: #258376;
+        font-family: Arial, "Segoe UI", sans-serif; color: var(--oase-ink); font-size: 12px; line-height: 1.4;
+    }
+    .oase-viho .page-title { font-size: 20px; font-weight: 800; letter-spacing: -.3px; }
+    .oase-viho .subtitle { color: var(--oase-muted); font-size: 11px; }
+
+    .oase-viho .metrics { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 0; margin-bottom: 16px; border: 1px solid var(--oase-stroke); background: #fff; border-radius: 2px; overflow: hidden; }
+    .oase-viho .metric { border-right: 1px solid var(--oase-stroke); padding: 12px 14px; min-height: 78px; }
+    .oase-viho .metric:last-child { border-right: 0; }
+    .oase-viho .metric .tag { font-size: 10px; color: var(--oase-muted); font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
+    .oase-viho .metric .big { font-size: 24px; font-weight: 800; letter-spacing: -.5px; margin: 4px 0 2px; color: var(--oase-ink); line-height: 1.1; }
+    .oase-viho .metric .big.positive { color: #15836d; }
+    .oase-viho .metric .big.danger { color: #d95054; }
+    .oase-viho .metric .mini { font-size: 10px; color: #8995a6; }
+    @media (max-width: 1100px) { .oase-viho .metrics { grid-template-columns: repeat(3,1fr); } .oase-viho .metric { border-bottom: 1px solid var(--oase-stroke); } }
+    @media (max-width: 650px) { .oase-viho .metrics { grid-template-columns: repeat(2,1fr); } }
+
+    .oase-viho .panel-card { background: #fff; border: 1px solid var(--oase-stroke); border-radius: 2px; box-shadow: none; }
+
+    .oase-viho .toolbar .form-control, .oase-viho .toolbar .form-select {
+        border-radius: 2px; border: 1px solid var(--oase-stroke); font-size: 12px; padding: 7px 10px; color: var(--oase-ink);
+    }
+    .oase-viho .toolbar .input-group-text { border-radius: 2px 0 0 2px; border-color: var(--oase-stroke); background: #fff; }
+    .oase-viho .btn { border-radius: 2px; font-size: 12px; }
+    .oase-viho .btn-outline-secondary { color: var(--oase-ink); border-color: var(--oase-stroke); }
+    .oase-viho .btn-primary, .oase-viho .btn-warning, .oase-viho .btn-success { background: var(--oase-brand); border-color: var(--oase-brand); color: #fff; }
+    .oase-viho .btn-primary:hover, .oase-viho .btn-warning:hover, .oase-viho .btn-success:hover { background: #0e544b; border-color: #0e544b; color: #fff; }
+
+    .oase-viho .data-table { border-collapse: collapse; width: 100%; }
+    .oase-viho .data-table thead th {
+        background: #e9edf0; color: #394953; font-size: 10px; text-transform: uppercase; letter-spacing: .15px;
+        font-weight: 700; border: 1px solid #dce2e6; padding: 8px; white-space: nowrap; position: sticky; top: 0; z-index: 1;
+    }
+    .oase-viho .data-table tbody td { border: 1px solid #dce2e6; padding: 7px 8px; font-size: 11px; vertical-align: middle; }
+    /* Setiap finding memakai 3 <tr> (data + panel CAPA + panel BEATS, 2 panel
+       disembunyikan via padding:0 saat collapsed) — baris "data" selalu ada
+       di posisi 3i-2, jadi selang-seling per finding jatuh di posisi 6n+1. */
+    .oase-viho .data-table tbody tr:nth-child(6n+1) { background: #f7f8f9; }
+    .oase-viho .data-table tbody tr:hover { background: #eaf4f1; }
+    .oase-viho .data-table tbody tr.table-danger { background: #fdeeee !important; }
+
+    .oase-viho .status-pill { display: inline-flex; gap: 4px; align-items: center; border-radius: 2px; padding: 2px 6px; font-size: 10px; font-weight: 700; background: #f3f6fa; color: #6b7990; white-space: nowrap; }
+    .oase-viho .status-pill.closed { background: #e3f5ee; color: #168166; }
+    .oase-viho .status-pill.open { background: #fff0ef; color: #cf5353; }
+    .oase-viho .status-pill.in_progress { background: #fff4df; color: #a67820; }
+
+    .oase-viho .risk { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-size: 11px; }
+    .oase-viho .risk:before { content: ""; height: 7px; width: 7px; background: #a0adc0; }
+    .oase-viho .risk.red:before { background: #dc5359; }
+    .oase-viho .risk.yellow:before { background: #f3b84e; }
+    .oase-viho .risk.green:before { background: #27a886; }
+    .oase-viho .risk.blue:before { background: #5987de; }
+
     .beats-toggle-icon { transition: transform .2s ease; width: 14px; height: 14px; }
     .beats-toggle:not(.collapsed) .beats-toggle-icon { transform: rotate(180deg); }
     tr.beats-panel-row > td, tr.capa-panel-row > td { padding: 0 !important; border-top: none; }
@@ -34,6 +92,7 @@
 @endsection
 
 @section('content')
+<div class="oase-viho">
 <div class="page-header">
     <div class="row">
         <div class="col-sm-8">
@@ -50,84 +109,36 @@
     </div>
 </div>
 
-<div class="row g-4">
-    <div class="col-sm-6 col-xl-4">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-primary b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="file-text"></i></div>
-                    <div class="media-body"><span class="m-0">Total Findings</span>
-                        <h4 class="mb-0 counter">{{ $metrics['total'] }}</h4><i class="icon-bg" data-feather="file-text"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+<div class="metrics">
+    <div class="metric">
+        <div class="tag">Total Findings</div>
+        <div class="big">{{ $metrics['total'] }}</div>
+        <div class="mini">Imported + entered</div>
     </div>
-    <div class="col-sm-6 col-xl-4">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-warning b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="folder"></i></div>
-                    <div class="media-body"><span class="m-0">Open</span>
-                        <h4 class="mb-0 counter">{{ $metrics['open'] }}</h4>
-                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['open_pct'] }}% dari total</span>
-                        <i class="icon-bg" data-feather="folder"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="metric">
+        <div class="tag">Open</div>
+        <div class="big danger">{{ $metrics['open'] }}</div>
+        <div class="mini">{{ $metrics['open_pct'] }}% dari total</div>
     </div>
-    <div class="col-sm-6 col-xl-4">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-success b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="check-circle"></i></div>
-                    <div class="media-body"><span class="m-0">Closed</span>
-                        <h4 class="mb-0 counter">{{ $metrics['closed'] }}</h4>
-                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['closed_pct'] }}% closure rate</span>
-                        <i class="icon-bg" data-feather="check-circle"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="metric">
+        <div class="tag">Closed</div>
+        <div class="big positive">{{ $metrics['closed'] }}</div>
+        <div class="mini">{{ $metrics['closed_pct'] }}% closure rate</div>
     </div>
-    <div class="col-sm-6 col-xl-4">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-danger b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="alert-octagon"></i></div>
-                    <div class="media-body"><span class="m-0">Open Red Risk</span>
-                        <h4 class="mb-0 counter">{{ $metrics['open_red'] }}</h4><i class="icon-bg" data-feather="alert-octagon"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="metric">
+        <div class="tag">Open Red Risk</div>
+        <div class="big danger">{{ $metrics['open_red'] }}</div>
+        <div class="mini">Highest attention</div>
     </div>
-    <div class="col-sm-6 col-xl-4">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-secondary b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="alarm-clock"></i></div>
-                    <div class="media-body"><span class="m-0">Overdue CAPA</span>
-                        <h4 class="mb-0 counter">{{ $metrics['overdue'] }}</h4><i class="icon-bg" data-feather="alarm-clock"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="metric">
+        <div class="tag">Overdue CAPA</div>
+        <div class="big danger">{{ $metrics['overdue'] }}</div>
+        <div class="mini">Due date exceeded</div>
     </div>
-    <div class="col-sm-6 col-xl-4">
-        <div class="card o-hidden border-0 mb-0 h-100">
-            <div class="bg-info b-r-8 card-body">
-                <div class="media static-top-widget">
-                    <div class="align-self-center text-center"><i data-feather="send"></i></div>
-                    <div class="media-body"><span class="m-0">% BEATS</span>
-                        <h4 class="mb-0 counter">{{ $metrics['beats_pct'] }}%</h4>
-                        <span class="d-block small mt-1 text-nowrap">{{ $metrics['beats_reported'] }}/{{ $metrics['total'] }} dilaporkan</span>
-                        <i class="icon-bg" data-feather="send"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="metric">
+        <div class="tag">% BEATS</div>
+        <div class="big positive">{{ $metrics['beats_pct'] }}%</div>
+        <div class="mini">{{ $metrics['beats_reported'] }}/{{ $metrics['total'] }} dilaporkan</div>
     </div>
 </div>
 
@@ -149,9 +160,9 @@
 </div>
 @endif
 
-<div class="card">
+<div class="card panel-card">
     <div class="card-body">
-        <form method="GET" class="row g-2 mb-3 align-items-center">
+        <form method="GET" class="row g-2 mb-3 align-items-center toolbar">
             <div class="col-md-4">
                 <div class="input-group">
                     <span class="input-group-text"><i data-feather="search"></i></span>
@@ -194,7 +205,7 @@
         </div>
 
         <div class="table-responsive">
-            <table class="table table-bordernone table-hover align-middle">
+            <table class="table table-bordernone table-hover align-middle data-table">
                 <thead>
                     <tr>
                         <th>Finding ID</th>
@@ -228,14 +239,14 @@
                         <td>{{ \Illuminate\Support\Str::limit($finding->description, 50) }}</td>
                         <td>{{ $finding->critical_flag ? 'CRITICAL' : '—' }}</td>
                         <td>{{ $finding->peepo ?: '-' }}</td>
-                        <td><span class="badge" style="background:{{ match($finding->risk){'Red'=>'#c54c50','Yellow'=>'#d6a33b','Blue'=>'#5685b6','Green'=>'#218b7d',default=>'#87949b'} }}">{{ $finding->risk }}</span></td>
+                        <td><span class="risk {{ strtolower($finding->risk) }}">{{ $finding->risk }}</span></td>
                         <td>{{ $finding->criteria ?: '-' }}</td>
                         <td>{{ \Illuminate\Support\Str::limit($finding->criteria_detail ?: '-', 40) }}</td>
                         <td>{{ $finding->analysis ?: '-' }}</td>
                         <td>{{ $finding->control ?: '-' }}</td>
                         <td>{{ $finding->owner ?: '-' }}</td>
                         <td>{{ optional($finding->due_date)->format('d M Y') ?: '-' }} @if($finding->isOverdue()) <i data-feather="alert-triangle" class="text-danger" style="width:14px;height:14px"></i> @endif</td>
-                        <td><span class="badge badge-secondary">{{ $finding->statusEnum()->label() }}</span></td>
+                        <td><span class="status-pill {{ $finding->status }}">{{ $finding->statusEnum()->label() }}</span></td>
                         <td><code>{{ $finding->event->event_code ?? '-' }}</code></td>
                         <td>
                             <div class="d-flex flex-column gap-1">
@@ -342,7 +353,7 @@
                                                     <td>{{ $beats->pelapor_name }}</td>
                                                     <td>{{ $beats->lokasi ?: '-' }}</td>
                                                     <td>{{ \Illuminate\Support\Str::limit($beats->deskripsi_temuan ?: '-', 60) }}</td>
-                                                    <td><span class="badge {{ $beats->isLocked() ? 'bg-success' : 'bg-warning text-dark' }}">{{ $beats->isLocked() ? 'Dilaporkan' : 'Draft' }}</span></td>
+                                                    <td><span class="status-pill {{ $beats->isLocked() ? 'closed' : 'in_progress' }}">{{ $beats->isLocked() ? 'Dilaporkan' : 'Draft' }}</span></td>
                                                     <td class="text-nowrap">
                                                         @if(!$beats->isLocked())
                                                         <form method="POST" action="{{ route('oase.beats.report', $beats) }}" class="d-inline" onsubmit="return confirm('Laporkan {{ $beats->report_code }} sekarang? Setelah dilaporkan tidak bisa diedit lagi.');">
@@ -376,6 +387,7 @@
         </div>
         {{ $findings->links() }}
     </div>
+</div>
 </div>
 
 @section('scripts')
