@@ -13,6 +13,7 @@ use App\Services\OASe\OaseCodeGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * BEATS reporting (PDF hlm. 8): satu finding bisa punya beberapa report
@@ -108,6 +109,24 @@ class OaseBeatsController extends Controller
         return redirect()->back()
             ->with('success', "Draft {$beats->report_code} berhasil diperbarui.")
             ->with('expand_finding', $beats->finding_id);
+    }
+
+    public function destroy(OaseBeatsReport $beats): RedirectResponse
+    {
+        abort_if($beats->isLocked(), 422, 'BEATS yang sudah dilaporkan tidak bisa dihapus.');
+
+        $findingId = $beats->finding_id;
+        $reportCode = $beats->report_code;
+
+        if ($beats->foto_path && ! str_starts_with($beats->foto_path, 'http')) {
+            Storage::disk('public')->delete($beats->foto_path);
+        }
+
+        $beats->delete();
+
+        return redirect()->back()
+            ->with('success', "Draft {$reportCode} berhasil dihapus.")
+            ->with('expand_finding', $findingId);
     }
 
     public function report(OaseBeatsReport $beats): RedirectResponse

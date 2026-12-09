@@ -58,6 +58,7 @@ Route::prefix('oase')
             ->group(function () {
                 Route::post('/finding/{finding}', [OaseBeatsController::class, 'store'])->name('store');
                 Route::put('/{beats}', [OaseBeatsController::class, 'update'])->name('update');
+                Route::delete('/{beats}', [OaseBeatsController::class, 'destroy'])->name('destroy');
                 Route::post('/{beats}/report', [OaseBeatsController::class, 'report'])->name('report');
                 Route::post('/finding/{finding}/report-all', [OaseBeatsController::class, 'reportAll'])->name('report-all');
             });

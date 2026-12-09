@@ -154,6 +154,11 @@
                                 <button type="submit" formaction="{{ route('oase.beats.report', $beats) }}" class="btn btn-sm btn-success">Laporkan</button>
                             </div>
                         </form>
+                        <form method="POST" action="{{ route('oase.beats.destroy', $beats) }}" class="mt-2" onsubmit="return confirm('Hapus draft {{ $beats->report_code }}? Tindakan ini tidak bisa dibatalkan.');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Hapus Draft</button>
+                        </form>
                     @endif
                 </div>
                 @empty
