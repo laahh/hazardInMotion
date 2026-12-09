@@ -209,9 +209,12 @@
                 <label class="form-label small">Follow-up</label>
                 <input type="text" name="__NAME__[followup]" class="form-control">
             </div>
-            <div class="col-md-3">
+            <div class="col-md-3 position-relative">
                 <label class="form-label small">PIC</label>
-                <input type="text" name="__NAME__[owner]" class="form-control">
+                <input type="text" class="form-control js-oase-pic-search" autocomplete="off" placeholder="Cari nama/SID karyawan&hellip;">
+                <input type="hidden" name="__NAME__[owner]" class="js-oase-pic-value">
+                <ul class="list-group js-oase-pic-results position-absolute w-100 shadow-sm"
+                    style="z-index: 1000; display: none; max-height: 220px; overflow-y: auto; top: 100%;"></ul>
             </div>
             <div class="col-md-3">
                 <label class="form-label small">Due Date</label>
@@ -252,6 +255,60 @@
 <script>
     let findingIndex = 0;
 
+    const picLookupUrl = @json(route('oase.beats-lookup.pic'));
+
+    // PIC di tiap baris finding dicari dari data karyawan (sumber sama dengan
+    // pencarian PIC di panel BEATS findings, lihat OaseBeatsLookupController::pic) —
+    // bukan isian bebas lagi, supaya nama PIC konsisten dengan master karyawan.
+    function initPicSearch(row) {
+        const input = row.querySelector('.js-oase-pic-search');
+        const hidden = row.querySelector('.js-oase-pic-value');
+        const results = row.querySelector('.js-oase-pic-results');
+        if (!input || input.dataset.loaded) return;
+        input.dataset.loaded = '1';
+
+        let timer = null;
+
+        function hideResults() {
+            results.style.display = 'none';
+            results.innerHTML = '';
+        }
+
+        function search(query) {
+            fetch(picLookupUrl + '?q=' + encodeURIComponent(query), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then((res) => res.json())
+                .catch(() => ({ options: [] }))
+                .then((data) => {
+                    const options = data.options || [];
+                    results.innerHTML = '';
+                    if (!options.length) { hideResults(); return; }
+                    options.forEach((opt) => {
+                        const item = document.createElement('li');
+                        item.className = 'list-group-item list-group-item-action py-1 px-2 small';
+                        item.style.cursor = 'pointer';
+                        item.textContent = opt.label;
+                        item.addEventListener('mousedown', (e) => {
+                            e.preventDefault();
+                            input.value = opt.value;
+                            hidden.value = opt.value;
+                            hideResults();
+                        });
+                        results.appendChild(item);
+                    });
+                    results.style.display = 'block';
+                });
+        }
+
+        input.addEventListener('input', () => {
+            hidden.value = input.value;
+            clearTimeout(timer);
+            const query = input.value.trim();
+            if (query.length < 2) { hideResults(); return; }
+            timer = setTimeout(() => search(query), 300);
+        });
+        input.addEventListener('blur', () => setTimeout(hideResults, 150));
+    }
+
     function addFindingRow(prefill) {
         const template = document.getElementById('finding-row-template').innerHTML;
         const html = template
@@ -263,8 +320,9 @@
         div.innerHTML = html;
         wrap.appendChild(div.firstElementChild);
 
+        const row = wrap.lastElementChild;
+
         if (prefill) {
-            const row = wrap.lastElementChild;
             Object.entries(prefill).forEach(([field, value]) => {
                 const el = row.querySelector(`[name="findings[${findingIndex}][${field}]"]`);
                 if (!el) return;
@@ -274,9 +332,15 @@
                     el.add(new Option(value, value, true, true));
                 } else {
                     el.value = value ?? '';
+                    if (field === 'owner') {
+                        const search = row.querySelector('.js-oase-pic-search');
+                        if (search) search.value = value ?? '';
+                    }
                 }
             });
         }
+
+        initPicSearch(row);
 
         findingIndex++;
     }
