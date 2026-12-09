@@ -35,12 +35,19 @@ class OaseAccessController extends Controller
 
         $oaseRoleSlugs = $oaseRoles->pluck('slug')->all();
 
+        // Tanpa pencarian: cuma user yang sudah punya role OASe (daftar tidak
+        // banjir 684 user). Dengan pencarian: cari ke SEMUA user (termasuk yang
+        // belum punya akses sama sekali), supaya Super Admin bisa menemukan &
+        // langsung assign role lewat tombol Edit di baris hasil pencarian itu.
         $users = User::query()
-            ->whereHas('roles', fn ($q) => $q->whereIn('slug', $oaseRoleSlugs))
             ->with(['roles' => fn ($q) => $q->whereIn('slug', $oaseRoleSlugs)->with('permissions')])
-            ->when($request->filled('q'), fn ($q) => $q->where(fn ($qq) => $qq
-                ->where('name', 'like', '%'.$request->query('q').'%')
-                ->orWhere('email', 'like', '%'.$request->query('q').'%')))
+            ->when(
+                $request->filled('q'),
+                fn ($q) => $q->where(fn ($qq) => $qq
+                    ->where('name', 'like', '%'.$request->query('q').'%')
+                    ->orWhere('email', 'like', '%'.$request->query('q').'%')),
+                fn ($q) => $q->whereHas('roles', fn ($rq) => $rq->whereIn('slug', $oaseRoleSlugs))
+            )
             ->orderBy('name')
             ->paginate(30)
             ->withQueryString();
