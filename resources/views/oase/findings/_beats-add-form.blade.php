@@ -23,9 +23,14 @@
                     <label class="form-label small mb-1">Perusahaan &middot; otomatis</label>
                     <input type="text" class="form-control form-control-sm bg-light" value="{{ $finding->company }}" disabled>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label small mb-1">PIC &middot; otomatis</label>
-                    <input type="text" class="form-control form-control-sm bg-light" value="{{ $finding->owner ?: $finding->assessor_name }}" disabled>
+                <div class="col-md-3 position-relative">
+                    <label class="form-label small mb-1">PIC</label>
+                    <input type="text" class="form-control form-control-sm js-oase-pic-search" autocomplete="off"
+                        placeholder="Cari nama/SID karyawan&hellip;"
+                        value="{{ $finding->owner ?: $finding->assessor_name }}">
+                    <input type="hidden" name="pic" class="js-oase-pic-value" value="{{ $finding->owner ?: $finding->assessor_name }}">
+                    <ul class="list-group js-oase-pic-results position-absolute w-100 shadow-sm"
+                        style="z-index: 1000; display: none; max-height: 220px; overflow-y: auto;"></ul>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small mb-1">Tools Pengamatan</label>

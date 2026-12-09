@@ -28,6 +28,7 @@ class OaseBeatsController extends Controller
         // pelapor otomatis dari finding & user login, sisanya diisi pelapor.
         $data = $request->validate([
             'report_type' => ['required', 'string', 'in:hazard,inspeksi'],
+            'pic' => ['nullable', 'string', 'max:150'],
             'tools_pengamatan' => ['nullable', 'string', 'max:50'],
             'lokasi' => ['nullable', 'string', 'max:255'],
             'detail_lokasi' => ['nullable', 'string', 'max:255'],
@@ -52,7 +53,7 @@ class OaseBeatsController extends Controller
             'report_type' => $data['report_type'],
             'company' => $finding->company,
             'site' => $finding->site,
-            'pic' => $finding->owner ?: $finding->assessor_name,
+            'pic' => $data['pic'] ?? $finding->owner ?: $finding->assessor_name,
             'pelapor_user_id' => $request->user()->getKey(),
             'pelapor_name' => $request->user()->name,
             'tools_pengamatan' => $data['tools_pengamatan'] ?? null,

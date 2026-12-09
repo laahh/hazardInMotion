@@ -69,6 +69,7 @@ Route::prefix('oase')
             Route::get('/ketidaksesuaian', [OaseBeatsLookupController::class, 'ketidaksesuaian'])->name('ketidaksesuaian');
             Route::get('/sub-ketidaksesuaian', [OaseBeatsLookupController::class, 'subKetidaksesuaian'])->name('sub-ketidaksesuaian');
             Route::get('/quick-action', [OaseBeatsLookupController::class, 'quickAction'])->name('quick-action');
+            Route::get('/pic', [OaseBeatsLookupController::class, 'pic'])->name('pic');
         });
 
         Route::get('/leaderboard', [OaseLeaderboardController::class, 'index'])->name('leaderboard');

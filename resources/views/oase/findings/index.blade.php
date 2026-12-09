@@ -397,6 +397,7 @@
         ketidaksesuaian: @json(route('oase.beats-lookup.ketidaksesuaian')),
         subKetidaksesuaian: @json(route('oase.beats-lookup.sub-ketidaksesuaian')),
         quickAction: @json(route('oase.beats-lookup.quick-action')),
+        pic: @json(route('oase.beats-lookup.pic')),
     };
 
     const cache = {};
@@ -487,12 +488,69 @@
         fetchJson(urls.quickAction).then((data) => fillSelect(select, data.options, '— Pilih —'));
     }
 
+    function initPicSearch(panel) {
+        const input = panel.querySelector('.js-oase-pic-search');
+        const hidden = panel.querySelector('.js-oase-pic-value');
+        const results = panel.querySelector('.js-oase-pic-results');
+        if (!input || input.dataset.loaded) return;
+        input.dataset.loaded = '1';
+
+        let timer = null;
+
+        function hideResults() {
+            results.style.display = 'none';
+            results.innerHTML = '';
+        }
+
+        function search(query) {
+            fetch(urls.pic + '?q=' + encodeURIComponent(query), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then((res) => res.json())
+                .catch(() => ({ options: [] }))
+                .then((data) => {
+                    const options = data.options || [];
+                    results.innerHTML = '';
+                    if (!options.length) {
+                        hideResults();
+                        return;
+                    }
+                    options.forEach((opt) => {
+                        const item = document.createElement('li');
+                        item.className = 'list-group-item list-group-item-action py-1 px-2 small';
+                        item.style.cursor = 'pointer';
+                        item.textContent = opt.label;
+                        item.addEventListener('mousedown', (e) => {
+                            e.preventDefault();
+                            input.value = opt.value;
+                            hidden.value = opt.value;
+                            hideResults();
+                        });
+                        results.appendChild(item);
+                    });
+                    results.style.display = 'block';
+                });
+        }
+
+        input.addEventListener('input', () => {
+            hidden.value = input.value;
+            clearTimeout(timer);
+            const query = input.value.trim();
+            if (query.length < 2) {
+                hideResults();
+                return;
+            }
+            timer = setTimeout(() => search(query), 300);
+        });
+
+        input.addEventListener('blur', () => setTimeout(hideResults, 150));
+    }
+
     document.querySelectorAll('[id^="addHazard"], [id^="addInspeksi"]').forEach((panel) => {
         panel.addEventListener('shown.bs.collapse', () => {
             initToolsPengamatan(panel);
             initLokasi(panel);
             initKetidaksesuaian(panel);
             initQuickAction(panel);
+            initPicSearch(panel);
         });
     });
 })();

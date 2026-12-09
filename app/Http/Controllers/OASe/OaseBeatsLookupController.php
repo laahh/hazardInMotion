@@ -59,6 +59,13 @@ class OaseBeatsLookupController extends Controller
         return response()->json(['options' => $options]);
     }
 
+    public function pic(Request $request): JsonResponse
+    {
+        $query = (string) $request->query('q', '');
+
+        return response()->json(['options' => $this->lookup->picOptions($query)]);
+    }
+
     /**
      * @param  list<array{id: int, value: string}>  $rows
      * @return list<array{id: int, value: string, label: string}>

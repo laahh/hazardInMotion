@@ -23,6 +23,10 @@ use Throwable;
  *  - Ketidaksesuaian/Sub Ketidaksesuaian: obds.ketidaksesuaian_temp.
  *  - Quick Action: obds.indra_car_register_2025 (satu-satunya tabel dengan
  *    teks Quick Action terisi nyata; m_quick_action & vw_car_fil kosong).
+ *  - PIC: bcsid.m_safety_all_karyawan (cari by kode_sid/nama), fallback ke
+ *    bcsid.m_karyawan langsung kalau nihil — tabel pertama TIDAK LENGKAP
+ *    (lihat skill master-data-karyawan: hilang ~150 karyawan AKTIF & 3.726
+ *    BARU dari bcsid.m_karyawan).
  */
 final class OaseBeatsLookupService
 {
@@ -141,6 +145,88 @@ final class OaseBeatsLookupService
                 ->values()
                 ->all();
         });
+    }
+
+    /** @return list<array{id: null, value: string, label: string}> */
+    public function picOptions(string $query): array
+    {
+        $query = trim($query);
+        if (mb_strlen($query) < 2) {
+            return [];
+        }
+
+        $q = RfidClickHouseClient::quote($query);
+
+        try {
+            $rows = $this->clickhouse->select(
+                "SELECT kode_sid AS sid, nama, jabatan_struktural, jabatan_fungsional,
+                        nama_perusahaan AS perusahaan, status_karyawan AS status
+                 FROM bcsid.m_safety_all_karyawan
+                 WHERE kode_sid = {$q} OR positionCaseInsensitive(nama, {$q}) > 0
+                 ORDER BY (kode_sid = {$q}) DESC, nama
+                 LIMIT 20"
+            );
+
+            if (empty($rows)) {
+                // GOTCHA master-data-karyawan: m_safety_all_karyawan tidak
+                // lengkap (hilang 150 AKTIF + 3.726 BARU dkk) — fallback
+                // langsung ke bcsid.m_karyawan kalau pencarian nihil.
+                $rows = $this->clickhouse->select(
+                    "SELECT k.kode_sid AS sid, k.nama AS nama, j.nama AS jabatan_struktural,
+                            p.nama AS perusahaan, s.nama AS status
+                     FROM bcsid.m_karyawan AS k
+                     LEFT JOIN bcsid.m_perusahaan AS p ON p.id = k.id_perusahaan
+                     LEFT JOIN bcsid.m_jabatan AS j ON j.id = k.id_jabatan
+                     LEFT JOIN bcsid.m_status AS s ON s.id = k.id_status
+                     WHERE k.kode_sid = {$q} OR positionCaseInsensitive(k.nama, {$q}) > 0
+                     ORDER BY (k.kode_sid = {$q}) DESC, k.nama
+                     LIMIT 20"
+                );
+            }
+
+            return $this->mapPic($rows);
+        } catch (Throwable $e) {
+            Log::warning('OaseBeatsLookupService (pic): '.$e->getMessage());
+
+            return [];
+        }
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array{id: null, value: string, label: string}>
+     */
+    private function mapPic(array $rows): array
+    {
+        return collect($rows)
+            ->map(function (array $row): ?array {
+                $nama = trim((string) ($row['nama'] ?? ''));
+                if ($nama === '') {
+                    return null;
+                }
+
+                $jabatan = trim((string) ($row['jabatan_struktural'] ?? $row['jabatan_fungsional'] ?? ''));
+                $perusahaan = trim((string) ($row['perusahaan'] ?? ''));
+                $status = trim((string) ($row['status'] ?? ''));
+                $sid = trim((string) ($row['sid'] ?? ''));
+
+                $labelParts = array_filter([
+                    $nama,
+                    $jabatan !== '' ? $jabatan : null,
+                    $perusahaan !== '' ? $perusahaan : null,
+                    $status !== '' ? "status: {$status}" : null,
+                ]);
+
+                return [
+                    'id' => null,
+                    'value' => $nama,
+                    'label' => implode(' · ', $labelParts).($sid !== '' ? " ({$sid})" : ''),
+                ];
+            })
+            ->filter()
+            ->unique('value')
+            ->values()
+            ->all();
     }
 
     /**
