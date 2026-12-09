@@ -177,7 +177,11 @@ class OaseBeatsController extends Controller
         $requiredFields = [
             'company' => 'Perusahaan', 'pic' => 'PIC', 'site' => 'Site',
             'tools_pengamatan' => 'Tools Pengamatan', 'lokasi' => 'Lokasi', 'detail_lokasi' => 'Detail Lokasi',
-            'area_pja_bc' => 'Area PJA BC', 'area_pja_mitra' => 'Area PJA Mitra',
+            // Area PJA Mitra Kerja sengaja TIDAK wajib: data bcbeats.m_pja untuk
+            // id_pja_type=2 (Mitra Kerja) memang sering kosong per site (lihat
+            // komentar OaseBeatsLookupService::areaPjaOptions) — kalau dropdown-nya
+            // kosong, pelapor tidak akan pernah bisa mengisinya.
+            'area_pja_bc' => 'Area PJA BC',
             'ketidaksesuaian' => 'Ketidaksesuaian', 'sub_ketidaksesuaian' => 'Sub Ketidaksesuaian',
             'quick_action' => 'Quick Action', 'deskripsi_temuan' => 'Deskripsi Temuan',
             // Wajib sejak konsep auto-input ke BEATS: tanpa SID pelapor, skrip
