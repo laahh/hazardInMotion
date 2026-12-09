@@ -61,9 +61,9 @@
     </div>
 </div>
 
-<div class="row align-items-start">
+<div class="row">
     <div class="col-xl-7 box-col-7">
-        <div class="card panel-card">
+        <div class="card panel-card h-100">
             <div class="card-header pb-0 d-flex justify-content-between align-items-start flex-wrap gap-2">
                 <div>
                     <h5>Plan vs Execution by Week</h5>
@@ -91,7 +91,7 @@
         </div>
     </div>
     <div class="col-xl-5 box-col-5">
-        <div class="card panel-card">
+        <div class="card panel-card h-100">
             <div class="card-header pb-0">
                 <h5>Execution Compliance</h5>
                 <span class="text-muted small">Status pelaksanaan event</span>
@@ -115,9 +115,9 @@
     </div>
 </div>
 
-<div class="row align-items-start">
+<div class="row">
     <div class="col-xl-6 box-col-6">
-        <div class="card panel-card">
+        <div class="card panel-card h-100">
             <div class="card-header pb-0 d-flex justify-content-between align-items-start">
                 <div>
                     <h5>Execution by Site</h5>
@@ -141,7 +141,7 @@
         </div>
     </div>
     <div class="col-xl-6 box-col-6">
-        <div class="card panel-card">
+        <div class="card panel-card h-100">
             <div class="card-header pb-0 d-flex justify-content-between align-items-start">
                 <div>
                     <h5>Findings &amp; Risk Exposure</h5>
