@@ -2,22 +2,35 @@
 
 @section('title', 'Execution - ' . $event->event_code)
 @section('content')
-<x-oase-page-title title="OASe · Mini CA" pagetitle="Execution Tracker · {{ $event->event_code }}" />
+<div class="page-header">
+    <div class="row align-items-start">
+        <div class="col-sm-8">
+            <div class="eyebrow mb-1">Execution Tracker &middot; Aktualisasi</div>
+            <h3>{{ $event->event_code }}</h3>
+            <p class="text-muted mb-0">{{ $event->theme }} &middot; {{ $event->site }} &middot; {{ $event->company }}</p>
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ route('oase.dashboard') }}">OASe &middot; Mini CA</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('oase.execution.index') }}">Execution Tracker</a></li>
+                <li class="breadcrumb-item active">{{ $event->event_code }}</li>
+            </ol>
+        </div>
+        <div class="col-sm-4 text-sm-end">
+            <a href="{{ route('oase.execution.index') }}" class="btn btn-outline-secondary">&larr; Execution Tracker</a>
+        </div>
+    </div>
+</div>
 
 <form method="POST" action="{{ route('oase.execution.update', $event) }}">
     @csrf
     @method('PUT')
 
-    <div class="card mb-3">
+    <div class="card panel-card mb-3">
         <div class="card-header pb-0">
             <h5>Aktualisasi</h5>
+            <span class="text-muted small">Tanggal pelaksanaan sebenarnya, status stop operation, dan catatan eksekusi</span>
         </div>
         <div class="card-body">
             <div class="row g-3">
-                <div class="col-md-3">
-                    <label class="form-label">Site / Perusahaan / Tema</label>
-                    <input type="text" class="form-control" value="{{ $event->site }} · {{ $event->company }} · {{ $event->theme }}" readonly>
-                </div>
                 <div class="col-md-3">
                     <label class="form-label">Actual Date</label>
                     <input type="date" name="actual_date" class="form-control" value="{{ old('actual_date', optional($event->actual_date)->format('Y-m-d')) }}" required>
@@ -30,28 +43,66 @@
                         <option value="Ya (Parsial)" @selected(old('stop_operation', $event->stop_operation) === 'Ya (Parsial)')>Ya (Parsial)</option>
                     </select>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-6">
                     <label class="form-label">Catatan Eksekusi</label>
-                    <input type="text" name="notes" class="form-control" value="{{ old('notes', $event->notes) }}">
+                    <input type="text" name="notes" class="form-control" value="{{ old('notes', $event->notes) }}" placeholder="Opsional — catatan hasil pelaksanaan">
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="card mb-3">
+    @if(!empty($event->critical_controls))
+    <div class="card panel-card mb-3">
+        <div class="card-header pb-0">
+            <h5>Verifikasi Critical Control</h5>
+            <span class="text-muted small">Reference: {{ collect($event->references)->filter()->implode(' · ') ?: '—' }}</span>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered table-sm align-middle mb-0">
+                    <thead>
+                        <tr><th style="width:48px">No.</th><th>Critical Control</th><th style="width:200px">Hasil</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach($event->critical_controls as $i => $control)
+                        <tr>
+                            <td>{{ $i + 1 }}</td>
+                            <td>{{ $control }}</td>
+                            <td>
+                                @php $currentResult = old("control_results.$i", $event->controlResultFor($control)); @endphp
+                                <select name="control_results[{{ $i }}]" class="form-select form-select-sm">
+                                    @foreach(['Pending', 'Comply', 'Non-Comply', 'N/A'] as $option)
+                                    <option value="{{ $option }}" @selected($currentResult === $option)>{{ $option }}</option>
+                                    @endforeach
+                                </select>
+                            </td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    @endif
+
+    <div class="card panel-card mb-3">
         <div class="card-header pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <h5>Finding</h5>
+            <div>
+                <h5>Finding</h5>
+                <span class="text-muted small">Daftarkan semua temuan hasil assessment ini — disimpan bersamaan dengan aktualisasi</span>
+            </div>
             <button type="button" class="btn btn-sm btn-outline-primary" onclick="addFindingRow()">
                 <i data-feather="plus"></i> Tambah Finding
             </button>
         </div>
         <div class="card-body">
             <div id="findings-wrap" class="d-flex flex-column gap-3"></div>
+            <p class="text-muted small mb-0 mt-2" id="no-finding-hint">Tidak ada temuan? Biarkan daftar finding kosong — seluruh data tetap disimpan sekaligus.</p>
         </div>
     </div>
 
     <div class="d-flex gap-2 mb-4">
-        <button type="submit" class="btn btn-primary">Save Actual &amp; All Findings</button>
+        <button type="submit" class="btn btn-primary">Simpan Aktualisasi &amp; Semua Finding</button>
         <a href="{{ route('oase.execution.index') }}" class="btn btn-outline-secondary">Batal</a>
     </div>
 </form>
@@ -232,10 +283,10 @@
 
     const existingFindings = @json($existingFindingsData);
 
+    // Mengikuti flow resmi OASe (public/theme-viho/index.html ->
+    // openExecutionModal): tabel finding boleh kosong kalau memang tidak ada
+    // temuan — tidak otomatis ditambah 1 baris kosong.
     existingFindings.forEach(f => addFindingRow(f));
-    if (existingFindings.length === 0) {
-        addFindingRow();
-    }
 
     // Finding Critical dicentang -> Stop Operation otomatis "Ya". Dilepas
     // lagi ke kosong hanya kalau tidak ada finding critical lain yang masih

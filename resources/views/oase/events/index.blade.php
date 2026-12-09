@@ -15,7 +15,7 @@
         @if($canManage)
         <div class="col-sm-4 text-sm-end">
             <a href="{{ route('oase.events.create') }}" class="btn btn-primary">
-                <i data-feather="plus"></i> Create Event
+                <i data-feather="plus"></i> Buat Rencana Event
             </a>
         </div>
         @endif

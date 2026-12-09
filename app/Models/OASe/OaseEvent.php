@@ -21,6 +21,7 @@ class OaseEvent extends Model
         'theme',
         'references',
         'critical_controls',
+        'control_results',
         'assessor_user_id',
         'assessor_name',
         'plan_week',
@@ -36,9 +37,22 @@ class OaseEvent extends Model
     protected $casts = [
         'references' => 'array',
         'critical_controls' => 'array',
+        'control_results' => 'array',
         'planned_date' => 'date',
         'actual_date' => 'date',
     ];
+
+    /** Hasil verifikasi (Comply/Non-Comply/N/A/Pending) untuk 1 critical control, by nama control. */
+    public function controlResultFor(string $control): string
+    {
+        foreach ($this->control_results ?? [] as $row) {
+            if (($row['control'] ?? null) === $control) {
+                return $row['result'] ?? 'Pending';
+            }
+        }
+
+        return 'Pending';
+    }
 
     public function findings(): HasMany
     {

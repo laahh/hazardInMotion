@@ -89,6 +89,8 @@ class OaseExecutionController extends Controller
             'actual_date' => ['required', 'date'],
             'stop_operation' => ['nullable', 'string', 'max:30'],
             'notes' => ['nullable', 'string'],
+            'control_results' => ['nullable', 'array'],
+            'control_results.*' => ['nullable', 'string', 'in:Pending,Comply,Non-Comply,N/A'],
             'findings' => ['nullable', 'array'],
             // Input hidden kosong untuk finding baru: '' bukan null, jadi
             // sengaja tidak divalidasi integer di sini (lihat sanitasi di bawah).
@@ -109,12 +111,22 @@ class OaseExecutionController extends Controller
         DB::transaction(function () use ($data, $event, $codes) {
             $actualDate = Carbon::parse($data['actual_date']);
 
+            $criticalControls = $event->critical_controls ?? [];
+            $controlResults = [];
+            foreach ($data['control_results'] ?? [] as $i => $result) {
+                if (!isset($criticalControls[$i])) {
+                    continue;
+                }
+                $controlResults[] = ['control' => $criticalControls[$i], 'result' => $result];
+            }
+
             $event->fill([
                 'actual_date' => $actualDate,
                 'actual_week' => (int) $actualDate->format('W'),
                 'status' => OaseEventStatus::Done->value,
                 'stop_operation' => $data['stop_operation'] ?? null,
                 'notes' => $data['notes'] ?? null,
+                'control_results' => $controlResults,
             ])->save();
 
             foreach ($data['findings'] ?? [] as $row) {
