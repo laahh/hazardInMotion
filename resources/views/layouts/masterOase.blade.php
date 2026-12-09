@@ -10,12 +10,6 @@
     <link rel="icon" href="{{ asset('theme-viho/images/favicon.png') }}" type="image/x-icon">
     <link rel="shortcut icon" href="{{ asset('theme-viho/images/favicon.png') }}" type="image/x-icon">
 
-    <!-- Google font (sama seperti template Viho asli) -->
-    <link rel="preconnect" href="https://fonts.gstatic.com">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
-
     <!-- Theme: Viho (pixelstrap) -->
     <link rel="stylesheet" type="text/css" href="{{ asset('theme-viho/css/fontawesome.css') }}">
     <link rel="stylesheet" type="text/css" href="{{ asset('theme-viho/css/icofont.css') }}">
@@ -42,8 +36,13 @@
             --oase-bg: #f2f3f3; --oase-ink: #151b1f; --oase-muted: #626a70; --oase-stroke: #d8dcde;
             --oase-brand: #805000; --oase-brand2: #f4a313; --oase-red: #ff262b;
             display: flex; min-height: 100vh; background: var(--oase-bg); color: var(--oase-ink);
-            font-family: Arial, "Segoe UI", sans-serif; font-size: 13px;
+            font-family: Arial, "Segoe UI", sans-serif; font-size: 12px; line-height: 1.4;
         }
+        .shell h1, .shell h2, .shell h3, .shell h4, .shell h5, .shell h6 { font-family: inherit; }
+        .shell .page-header h3 { font-size: 20px; font-weight: 790; letter-spacing: -.3px; margin: 0 0 2px; color: var(--oase-ink); }
+        .shell .page-header p.text-muted { font-size: 11px; color: #596773; margin: 0 0 12px; }
+        .shell .card-header h5 { font-size: 12px; font-weight: 700; margin: 0; color: var(--oase-ink); }
+        .shell .card-header .text-muted.small { font-size: 10px; color: #596773; }
 
         .shell .sidebar {
             width: 240px; flex-shrink: 0; background: #151b1f; color: #d6dce0;
