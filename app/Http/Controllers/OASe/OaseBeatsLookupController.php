@@ -66,6 +66,20 @@ class OaseBeatsLookupController extends Controller
         return response()->json(['options' => $this->lookup->picOptions($query)]);
     }
 
+    public function areaPjaBc(Request $request): JsonResponse
+    {
+        $site = (string) $request->query('site', '');
+
+        return response()->json(['options' => $this->toOptions($this->lookup->areaPjaBcOptions($site))]);
+    }
+
+    public function areaPjaMitra(Request $request): JsonResponse
+    {
+        $site = (string) $request->query('site', '');
+
+        return response()->json(['options' => $this->toOptions($this->lookup->areaPjaMitraOptions($site))]);
+    }
+
     /**
      * @param  list<array{id: int, value: string}>  $rows
      * @return list<array{id: int, value: string, label: string}>

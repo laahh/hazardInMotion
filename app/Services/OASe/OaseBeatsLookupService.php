@@ -27,6 +27,11 @@ use Throwable;
  *    bcsid.m_karyawan langsung kalau nihil — tabel pertama TIDAK LENGKAP
  *    (lihat skill master-data-karyawan: hilang ~150 karyawan AKTIF & 3.726
  *    BARU dari bcsid.m_karyawan).
+ *  - Area PJA BC/Mitra Kerja: bcbeats.m_pja (id_pja_type 1=BC, 2=Mitra Kerja,
+ *    3=Non PJA, 4=Inspektor — lihat bcbeats.m_pja_type), diskop per site lewat
+ *    id_site → bcbeats.m_lokasi (id_tipe=100), sama seperti Lokasi di atas.
+ *    Data Mitra Kerja di master ini memang jarang terisi per site (kebanyakan
+ *    hanya tipe BC) — bukan bug lookup, itu kondisi data aslinya.
  */
 final class OaseBeatsLookupService
 {
@@ -71,6 +76,42 @@ final class OaseBeatsLookupService
                   AND site.id_tipe = 100
                   AND upper(trim(site.nama)) = upper('.RfidClickHouseClient::quote($site).')
                 ORDER BY child.nama';
+
+            return $this->mapIdNama($this->clickhouse->select($sql));
+        });
+    }
+
+    /** @return list<array{id: int, value: string}> */
+    public function areaPjaBcOptions(string $site): array
+    {
+        return $this->areaPjaOptions($site, 1);
+    }
+
+    /** @return list<array{id: int, value: string}> */
+    public function areaPjaMitraOptions(string $site): array
+    {
+        return $this->areaPjaOptions($site, 2);
+    }
+
+    /** @return list<array{id: int, value: string}> */
+    private function areaPjaOptions(string $site, int $pjaTypeId): array
+    {
+        $site = trim($site);
+        if ($site === '') {
+            return [];
+        }
+
+        $key = 'oase:beats:area-pja:'.$pjaTypeId.':'.mb_strtolower($site);
+
+        return $this->remember($key, self::CACHE_TTL_MASTER, function () use ($site, $pjaTypeId): array {
+            $sql = 'SELECT p.id AS id, p.name AS nama
+                FROM bcbeats.m_pja AS p
+                INNER JOIN bcbeats.m_lokasi AS site ON site.id = p.id_site
+                WHERE p.id_pja_type = '.$pjaTypeId.'
+                  AND p.is_active = 1
+                  AND site.id_tipe = 100
+                  AND upper(trim(site.nama)) = upper('.RfidClickHouseClient::quote($site).')
+                ORDER BY p.name';
 
             return $this->mapIdNama($this->clickhouse->select($sql));
         });

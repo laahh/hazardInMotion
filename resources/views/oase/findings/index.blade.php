@@ -398,6 +398,8 @@
         subKetidaksesuaian: @json(route('oase.beats-lookup.sub-ketidaksesuaian')),
         quickAction: @json(route('oase.beats-lookup.quick-action')),
         pic: @json(route('oase.beats-lookup.pic')),
+        areaPjaBc: @json(route('oase.beats-lookup.area-pja-bc')),
+        areaPjaMitra: @json(route('oase.beats-lookup.area-pja-mitra')),
     };
 
     const cache = {};
@@ -488,6 +490,24 @@
         fetchJson(urls.quickAction).then((data) => fillSelect(select, data.options, '— Pilih —'));
     }
 
+    function initAreaPjaBc(panel) {
+        const select = panel.querySelector('.js-oase-area-pja-bc');
+        if (!select || select.dataset.loaded) return;
+        select.dataset.loaded = '1';
+
+        fetchJson(urls.areaPjaBc + '?site=' + encodeURIComponent(select.dataset.site || ''))
+            .then((data) => fillSelect(select, data.options, '— Pilih —'));
+    }
+
+    function initAreaPjaMitra(panel) {
+        const select = panel.querySelector('.js-oase-area-pja-mitra');
+        if (!select || select.dataset.loaded) return;
+        select.dataset.loaded = '1';
+
+        fetchJson(urls.areaPjaMitra + '?site=' + encodeURIComponent(select.dataset.site || ''))
+            .then((data) => fillSelect(select, data.options, '— Pilih —'));
+    }
+
     function initPicSearch(panel) {
         const input = panel.querySelector('.js-oase-pic-search');
         const hidden = panel.querySelector('.js-oase-pic-value');
@@ -551,6 +571,8 @@
             initKetidaksesuaian(panel);
             initQuickAction(panel);
             initPicSearch(panel);
+            initAreaPjaBc(panel);
+            initAreaPjaMitra(panel);
         });
     });
 })();

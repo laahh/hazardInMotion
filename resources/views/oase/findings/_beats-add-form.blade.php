@@ -59,11 +59,15 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small mb-1">Area PJA BC</label>
-                    <input type="text" name="area_pja_bc" class="form-control form-control-sm" maxlength="255">
+                    <select name="area_pja_bc" class="form-select form-select-sm js-oase-area-pja-bc" data-site="{{ $finding->site }}">
+                        <option value="">&mdash; Pilih &mdash;</option>
+                    </select>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small mb-1">Area PJA Mitra Kerja</label>
-                    <input type="text" name="area_pja_mitra" class="form-control form-control-sm" maxlength="255">
+                    <select name="area_pja_mitra" class="form-select form-select-sm js-oase-area-pja-mitra" data-site="{{ $finding->site }}">
+                        <option value="">&mdash; Pilih &mdash;</option>
+                    </select>
                 </div>
             </div>
 
