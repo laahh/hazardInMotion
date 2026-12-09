@@ -144,7 +144,7 @@
         @media (max-width: 1100px) { .shell .metrics { grid-template-columns: repeat(3,1fr); } .shell .metric { border-bottom: 1px solid var(--oase-stroke); } }
         @media (max-width: 650px) { .shell .metrics { grid-template-columns: repeat(2,1fr); } }
 
-        .shell .panel-card { background: #fff; border: 1px solid var(--oase-stroke); border-radius: 3px; box-shadow: none; }
+        .shell .panel-card { background: #fff; border: 1px solid var(--oase-stroke); border-radius: 3px; box-shadow: none; margin-bottom: 20px; }
 
         .shell .status-pill { display: inline-flex; gap: 4px; align-items: center; border-radius: 2px; padding: 2px 5px;
             font-size: 10px; font-weight: 600; background: #f3f6fa; color: #6b7990; white-space: nowrap; }
