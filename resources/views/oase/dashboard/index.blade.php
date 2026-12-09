@@ -41,7 +41,7 @@
     </div>
     <div class="metric">
         <div class="tag">Executed</div>
-        <div class="big positive">{{ $metrics['executed'] }}</div>
+        <div class="big">{{ $metrics['executed'] }}</div>
         <div class="mini">{{ $metrics['execution_rate'] }}% dari plan</div>
     </div>
     <div class="metric">
@@ -64,12 +64,29 @@
 <div class="row">
     <div class="col-xl-7 box-col-7">
         <div class="card panel-card">
-            <div class="card-header pb-0">
-                <h5>Plan vs Execution by Week</h5>
-                <span class="text-muted small">Distribusi rencana dan realisasi event (nomor minggu)</span>
+            <div class="card-header pb-0 d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <div>
+                    <h5>Plan vs Execution by Week</h5>
+                    <span class="text-muted small">Distribusi rencana dan realisasi event (nomor minggu)</span>
+                </div>
+                <div class="d-flex gap-3 small text-muted">
+                    <span><span style="display:inline-block;width:9px;height:9px;background:#c6c9ca;border-radius:2px;margin-right:4px"></span>Plan</span>
+                    <span><span style="display:inline-block;width:9px;height:9px;background:#f4a313;border-radius:2px;margin-right:4px"></span>Actual</span>
+                </div>
             </div>
             <div class="card-body">
                 <canvas id="planVsActualChart" height="110"></canvas>
+                <div class="d-flex mt-2">
+                    @foreach($planVsActual as $row)
+                    <div class="flex-fill text-center">
+                        <div class="fw-bold small">W{{ $row['week'] }}</div>
+                        <div class="text-muted" style="font-size:10px">
+                            {{ $row['actual'] }}/{{ $row['plan'] }} &middot;
+                            {{ $row['plan'] > 0 ? round($row['actual'] / $row['plan'] * 100) . '%' : 'N/A' }}
+                        </div>
+                    </div>
+                    @endforeach
+                </div>
             </div>
         </div>
     </div>
@@ -86,7 +103,7 @@
                     <b>{{ $value }}%</b>
                 </div>
                 <div class="progress mb-3" style="height:8px">
-                    <div class="progress-bar {{ ['on_schedule' => 'bg-success', 'off_schedule' => 'bg-warning', 'pending' => 'bg-secondary'][$label] }}" style="width:{{ $value }}%"></div>
+                    <div class="progress-bar" style="width:{{ $value }}%;background:var(--oase-brand2)"></div>
                 </div>
                 @endforeach
                 <div class="text-muted small mt-2">
@@ -115,7 +132,7 @@
                     <b>{{ $row['done'] }} / {{ $row['total'] }} &middot; {{ $row['pct'] }}%</b>
                 </div>
                 <div class="progress mb-3" style="height:8px">
-                    <div class="progress-bar bg-primary" style="width:{{ $row['pct'] }}%"></div>
+                    <div class="progress-bar" style="width:{{ $row['pct'] }}%;background:#15836d"></div>
                 </div>
                 @empty
                 <p class="text-muted mb-0">Belum ada data.</p>
@@ -133,7 +150,16 @@
                 <a href="{{ route('oase.findings.index', array_filter(['site' => $siteFilter])) }}" class="btn btn-sm btn-outline-primary">View findings &rarr;</a>
             </div>
             <div class="card-body">
-                <canvas id="riskExposureChart" height="110"></canvas>
+                @php $riskMax = max(1, $riskExposure->max() ?? 1); @endphp
+                @foreach(['Red' => '#c54c50', 'Yellow' => '#d6a33b', 'Blue' => '#5685b6', 'Green' => '#218b7d', 'Other' => '#87949b'] as $risk => $color)
+                <div class="d-flex justify-content-between small mb-1">
+                    <span>{{ $risk }}</span>
+                    <b>{{ $riskExposure[$risk] ?? 0 }}</b>
+                </div>
+                <div class="progress mb-3" style="height:8px">
+                    <div class="progress-bar" style="width:{{ ($riskExposure[$risk] ?? 0) / $riskMax * 100 }}%;background:{{ $color }}"></div>
+                </div>
+                @endforeach
             </div>
         </div>
     </div>
@@ -308,17 +334,30 @@
 @endsection
 
 @section('scripts')
-@php
-    // @json() Blade meledak kalau ada koma mentah di dalam ekspresinya (lihat
-    // Illuminate\View\Compilers\Concerns\CompilesJson::compileJson, yang
-    // explode(',') tanpa sadar nesting) — jadi warna dihitung dulu di sini,
-    // bukan lewat match() langsung di dalam @json().
-    // Warna disamakan persis dengan peta warna di prototype Mini CA OASe.
-    $riskColorMap = ['Red' => '#c54c50', 'Yellow' => '#d6a33b', 'Blue' => '#5685b6', 'Green' => '#218b7d'];
-    $riskColors = $riskExposure->keys()->map(fn ($risk) => $riskColorMap[$risk] ?? '#87949b');
-@endphp
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
 <script>
+    // Plugin kecil untuk menampilkan angka di atas tiap bar, meniru gaya
+    // "value label" pada chart Plan vs Execution di prototype Mini CA OASe.
+    const barValueLabels = {
+        id: 'barValueLabels',
+        afterDatasetsDraw(chart) {
+            const { ctx } = chart;
+            ctx.save();
+            ctx.font = '600 10px Poppins, sans-serif';
+            ctx.fillStyle = '#394953';
+            ctx.textAlign = 'center';
+            chart.data.datasets.forEach((dataset, i) => {
+                chart.getDatasetMeta(i).data.forEach((bar, j) => {
+                    const value = dataset.data[j];
+                    if (value > 0) {
+                        ctx.fillText(value, bar.x, bar.y - 4);
+                    }
+                });
+            });
+            ctx.restore();
+        },
+    };
+
     new Chart(document.getElementById('planVsActualChart'), {
         type: 'bar',
         data: {
@@ -328,19 +367,12 @@
                 { label: 'Actual', data: @json($planVsActual->pluck('actual')), backgroundColor: '#f4a313' },
             ],
         },
-        options: { responsive: true, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
-    });
-
-    new Chart(document.getElementById('riskExposureChart'), {
-        type: 'doughnut',
-        data: {
-            labels: @json($riskExposure->keys()),
-            datasets: [{
-                data: @json($riskExposure->values()),
-                backgroundColor: @json($riskColors),
-            }],
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
         },
-        options: { responsive: true },
+        plugins: [barValueLabels],
     });
 </script>
 @endsection
