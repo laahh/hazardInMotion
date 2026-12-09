@@ -96,6 +96,7 @@ class OaseBeatsController extends Controller
     public function report(OaseBeatsReport $beats): RedirectResponse
     {
         abort_if($beats->isLocked(), 422, 'BEATS ini sudah dilaporkan.');
+        $this->assertComplete(collect([$beats]));
 
         $beats->fill([
             'status' => OaseBeatsStatus::Reported->value,
@@ -109,16 +110,50 @@ class OaseBeatsController extends Controller
 
     public function reportAll(OaseFinding $finding): RedirectResponse
     {
-        $finding->beatsReports()
-            ->where('status', OaseBeatsStatus::Draft->value)
-            ->get()
-            ->each(fn (OaseBeatsReport $beats) => $beats->fill([
-                'status' => OaseBeatsStatus::Reported->value,
-                'reported_at' => now(),
-            ])->save());
+        $drafts = $finding->beatsReports()->where('status', OaseBeatsStatus::Draft->value)->get();
+
+        abort_if($drafts->isEmpty(), 422, 'Tidak ada draft untuk dilaporkan.');
+        $this->assertComplete($drafts);
+
+        $drafts->each(fn (OaseBeatsReport $beats) => $beats->fill([
+            'status' => OaseBeatsStatus::Reported->value,
+            'reported_at' => now(),
+        ])->save());
 
         return redirect()->back()
             ->with('success', 'Seluruh draft BEATS finding ini berhasil dilaporkan.')
             ->with('expand_finding', $finding->id);
+    }
+
+    /**
+     * Sesuai alur resmi OASe (prototipe public/theme-viho/index.html,
+     * reportAllBeats()): "Laporkan" mengunci laporan, jadi semua field wajib
+     * harus terisi dulu — bukan sekadar validasi "ada baris draft".
+     *
+     * @param  \Illuminate\Support\Collection<int, OaseBeatsReport>  $drafts
+     */
+    private function assertComplete(\Illuminate\Support\Collection $drafts): void
+    {
+        $requiredFields = [
+            'company', 'pic', 'site', 'tools_pengamatan', 'lokasi', 'detail_lokasi',
+            'area_pja_bc', 'area_pja_mitra', 'ketidaksesuaian', 'sub_ketidaksesuaian',
+            'quick_action', 'deskripsi_temuan',
+        ];
+
+        $incomplete = $drafts->filter(function (OaseBeatsReport $beats) use ($requiredFields) {
+            foreach ($requiredFields as $field) {
+                if (trim((string) $beats->{$field}) === '') {
+                    return true;
+                }
+            }
+
+            return false;
+        });
+
+        abort_if(
+            $incomplete->isNotEmpty(),
+            422,
+            'Lengkapi field wajib pada draft: '.$incomplete->pluck('report_code')->implode(', ')
+        );
     }
 }

@@ -9,6 +9,27 @@
     tr.beats-panel-row > td, tr.capa-panel-row > td { padding: 0 !important; border-top: none; }
     .beats-panel-body { background: #f8f9fa; border-top: 1px solid #e9ecef; border-bottom: 1px solid #e9ecef; }
     .capa-panel-body { background: #fff; border-top: 1px solid #e9ecef; border-bottom: 1px solid #e9ecef; }
+
+    /* Gaya form Tambah Laporan Hazard/Inspeksi — mengikuti .beats-grid pada
+       prototipe resmi OASe (public/theme-viho/index.html). */
+    .beats-form-card { border: 1px solid #cbd6da; background: #fff; padding: 10px; border-radius: 4px; }
+    .beats-form-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; }
+    .beats-form-grid { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 9px; }
+    .beats-form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: #344953; }
+    .beats-form-grid input, .beats-form-grid select, .beats-form-grid textarea {
+        width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid #cbd6da; border-radius: 3px;
+        font: inherit; font-weight: 400; font-size: 12px; color: #253650; background: #fff;
+    }
+    .beats-form-grid textarea { min-height: 42px; resize: vertical; }
+    .beats-form-grid input[readonly] { background: #edf1f2; color: #475569; cursor: not-allowed; }
+    .beats-form-grid .beats-wide { grid-column: span 3; }
+    .beats-form-grid .beats-checkbox { flex-direction: row; align-items: center; gap: 6px; }
+    .beats-form-grid .beats-checkbox input[type=checkbox] { width: auto; }
+    .beats-form-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 8px; border-top: 1px solid #e9ecef; }
+    @media (max-width: 900px) {
+        .beats-form-grid { grid-template-columns: repeat(2, minmax(130px, 1fr)); }
+        .beats-form-grid .beats-wide { grid-column: span 2; }
+    }
 </style>
 @endsection
 
