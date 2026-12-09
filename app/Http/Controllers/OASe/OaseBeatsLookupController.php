@@ -67,6 +67,17 @@ class OaseBeatsLookupController extends Controller
     }
 
     /**
+     * PIC BEATS (SID-based) — dipakai form Tambah Laporan Hazard/Inspeksi,
+     * beda dari pic() di atas yang value-nya nama bebas (Execution Tracker).
+     */
+    public function picIdentity(Request $request): JsonResponse
+    {
+        $query = (string) $request->query('q', '');
+
+        return response()->json(['options' => $this->lookup->picIdentityOptions($query)]);
+    }
+
+    /**
      * Pencarian pelapor BEATS by SID/nama — untuk auto-input (lihat
      * OaseBeatsLookupService::pelaporOptions). TIDAK pernah mengembalikan
      * username/password ke browser.

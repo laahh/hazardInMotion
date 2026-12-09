@@ -6,24 +6,20 @@ namespace Database\Seeders;
 
 use App\Models\Permission;
 use App\Models\Role;
+use App\Services\OASe\OasePermissionCatalog;
 use Illuminate\Database\Seeder;
 
 /**
  * Role & permission modul OASe (PDF hlm. 4 "Role and access control").
  * Idempotent: aman dijalankan ulang (updateOrCreate).
+ *
+ * Sejak akses OASe jadi permission-based (lihat OaseAccessScope,
+ * EnsureOasePermission), 3 role bawaan ini cuma "preset" — Super Admin bisa
+ * menambah role OASe baru lewat /oase/access dengan kombinasi permission
+ * bebas lewat OaseAccessController::storeRole().
  */
 class OaseRolesSeeder extends Seeder
 {
-    private const PERMISSIONS = [
-        'oase.plan.manage' => 'Create/edit Event Planner (OASe)',
-        'oase.execution.input' => 'Input actual & finding (OASe)',
-        'oase.beats.manage' => 'Register & report BEATS (OASe)',
-        'oase.capa.manage' => 'Update/close CAPA (OASe)',
-        'oase.analytics.view' => 'View Overview & Analytics (OASe)',
-        'oase.leaderboard.view' => 'View Leaderboard (OASe)',
-        'oase.access.manage' => 'Manage user/role/site assignment (OASe)',
-    ];
-
     /** @var array<string, list<string>> */
     private const ROLE_PERMISSIONS = [
         'oase-super-admin' => [
@@ -34,17 +30,25 @@ class OaseRolesSeeder extends Seeder
             'oase.analytics.view',
             'oase.leaderboard.view',
             'oase.access.manage',
+            'oase.events.view-all',
+            'oase.sites.all',
         ],
         'oase-assessor' => [
             'oase.execution.input',
             'oase.beats.manage',
             'oase.analytics.view',
             'oase.leaderboard.view',
+            // Sites tidak dibatasi, tapi TANPA 'oase.events.view-all' —
+            // dikombinasikan dengan 'oase.execution.input' di OaseAccessScope,
+            // ini berarti dibatasi ke event yang assessor_user_id-nya dirinya sendiri.
+            'oase.sites.all',
         ],
         'oase-safety-operation' => [
             'oase.capa.manage',
             'oase.analytics.view',
             'oase.leaderboard.view',
+            // Sengaja TANPA 'oase.sites.all' -> dibatasi ke site yang
+            // ditugaskan lewat oase_user_sites (lihat OaseAccessScope::allowedSites()).
         ],
     ];
 
@@ -56,10 +60,10 @@ class OaseRolesSeeder extends Seeder
 
     public function run(): void
     {
-        foreach (self::PERMISSIONS as $slug => $description) {
+        foreach (OasePermissionCatalog::PERMISSIONS as $slug => $label) {
             Permission::query()->updateOrCreate(
                 ['slug' => $slug],
-                ['name' => $description, 'description' => $description]
+                ['name' => $label, 'description' => $label]
             );
         }
 

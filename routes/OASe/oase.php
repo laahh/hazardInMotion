@@ -19,14 +19,16 @@ use Illuminate\Support\Facades\Route;
  */
 Route::prefix('oase')
     ->name('oase.')
-    ->middleware('oase.role:oase-super-admin,oase-assessor,oase-safety-operation')
+    ->middleware('oase.permission')
     ->group(function () {
-        Route::get('/', [OaseDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/', [OaseDashboardController::class, 'index'])
+            ->middleware('oase.permission:oase.analytics.view')
+            ->name('dashboard');
 
         Route::prefix('events')->name('events.')->group(function () {
             Route::get('/', [OaseEventController::class, 'index'])->name('index');
 
-            Route::middleware('oase.role:oase-super-admin')->group(function () {
+            Route::middleware('oase.permission:oase.plan.manage')->group(function () {
                 Route::get('/create', [OaseEventController::class, 'create'])->name('create');
                 Route::post('/', [OaseEventController::class, 'store'])->name('store');
                 Route::get('/{event}/edit', [OaseEventController::class, 'edit'])->name('edit');
@@ -36,7 +38,7 @@ Route::prefix('oase')
 
         Route::prefix('execution')
             ->name('execution.')
-            ->middleware('oase.role:oase-super-admin,oase-assessor')
+            ->middleware('oase.permission:oase.execution.input')
             ->group(function () {
                 Route::get('/', [OaseExecutionController::class, 'index'])->name('index');
                 Route::get('/{event}', [OaseExecutionController::class, 'edit'])->name('edit');
@@ -47,14 +49,14 @@ Route::prefix('oase')
             Route::get('/', [OaseFindingController::class, 'index'])->name('index');
             Route::get('/{finding}', [OaseFindingController::class, 'show'])->name('show');
 
-            Route::middleware('oase.role:oase-super-admin,oase-safety-operation')->group(function () {
+            Route::middleware('oase.permission:oase.capa.manage')->group(function () {
                 Route::put('/{finding}', [OaseFindingController::class, 'update'])->name('update');
             });
         });
 
         Route::prefix('beats')
             ->name('beats.')
-            ->middleware('oase.role:oase-super-admin,oase-assessor')
+            ->middleware('oase.permission:oase.beats.manage')
             ->group(function () {
                 Route::post('/finding/{finding}', [OaseBeatsController::class, 'store'])->name('store');
                 Route::put('/{beats}', [OaseBeatsController::class, 'update'])->name('update');
@@ -71,19 +73,28 @@ Route::prefix('oase')
             Route::get('/sub-ketidaksesuaian', [OaseBeatsLookupController::class, 'subKetidaksesuaian'])->name('sub-ketidaksesuaian');
             Route::get('/quick-action', [OaseBeatsLookupController::class, 'quickAction'])->name('quick-action');
             Route::get('/pic', [OaseBeatsLookupController::class, 'pic'])->name('pic');
+            Route::get('/pic-identity', [OaseBeatsLookupController::class, 'picIdentity'])->name('pic-identity');
             Route::get('/pelapor', [OaseBeatsLookupController::class, 'pelapor'])->name('pelapor');
             Route::get('/area-pja-bc', [OaseBeatsLookupController::class, 'areaPjaBc'])->name('area-pja-bc');
             Route::get('/area-pja-mitra', [OaseBeatsLookupController::class, 'areaPjaMitra'])->name('area-pja-mitra');
         });
 
-        Route::get('/leaderboard', [OaseLeaderboardController::class, 'index'])->name('leaderboard');
+        Route::get('/leaderboard', [OaseLeaderboardController::class, 'index'])
+            ->middleware('oase.permission:oase.leaderboard.view')
+            ->name('leaderboard');
 
         Route::prefix('access')
             ->name('access.')
-            ->middleware('oase.role:oase-super-admin')
+            ->middleware('oase.permission:oase.access.manage')
             ->group(function () {
                 Route::get('/', [OaseAccessController::class, 'index'])->name('index');
                 Route::post('/', [OaseAccessController::class, 'store'])->name('store');
                 Route::delete('/{userSite}', [OaseAccessController::class, 'destroy'])->name('destroy');
+
+                Route::prefix('roles')->name('roles.')->group(function () {
+                    Route::post('/', [OaseAccessController::class, 'storeRole'])->name('store');
+                    Route::put('/{role}', [OaseAccessController::class, 'updateRole'])->name('update');
+                    Route::delete('/{role}', [OaseAccessController::class, 'destroyRole'])->name('destroy');
+                });
             });
     });

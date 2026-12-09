@@ -245,8 +245,67 @@ final class OaseBeatsLookupService
         });
     }
 
-    /** @return list<array{id: null, value: string, label: string}> */
+    /**
+     * Dipakai Finding PIC (free-text "owner" di Execution Tracker) — value
+     * tetap NAMA, bukan SID, supaya tidak mengubah arti kolom
+     * oase_findings.owner yang sudah ada.
+     *
+     * @return list<array{id: null, value: string, label: string}>
+     */
     public function picOptions(string $query): array
+    {
+        return $this->mapPicByName($this->searchEmployees($query));
+    }
+
+    /**
+     * Dipakai PIC BEATS (oase_beats_reports.pic_sid/pic_npk/pic_nama/
+     * pic_jabatan) — value SID, supaya server bisa resolve identitas lengkap
+     * server-side lewat findPicBySid(), sama pola dengan pelaporOptions().
+     *
+     * @return list<array{id: null, value: string, label: string}>
+     */
+    public function picIdentityOptions(string $query): array
+    {
+        return $this->mapPicBySid($this->searchEmployees($query));
+    }
+
+    /**
+     * Resolve identitas PIC by SID — dipakai server-side saat simpan BEATS
+     * (lihat OaseBeatsController::resolvePic()).
+     *
+     * @return array{sid:string,npk:?string,nama:?string,jabatan:?string}|null
+     */
+    public function findPicBySid(string $sid): ?array
+    {
+        $sid = trim($sid);
+        if ($sid === '') {
+            return null;
+        }
+
+        $rows = $this->searchEmployees($sid);
+        foreach ($rows as $row) {
+            if (strtoupper(trim((string) ($row['sid'] ?? ''))) === strtoupper($sid)) {
+                return [
+                    'sid' => strtoupper(trim((string) $row['sid'])),
+                    'npk' => $this->nullableString($row['npk'] ?? null),
+                    'nama' => $this->nullableString($row['nama'] ?? null),
+                    'jabatan' => $this->nullableString($row['jabatan_struktural'] ?? $row['jabatan_fungsional'] ?? null),
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Query mentah karyawan dari bcsid.m_safety_all_karyawan (fallback ke
+     * bcsid.m_karyawan kalau nihil — lihat gotcha master-data-karyawan: tabel
+     * pertama hilang ~150 AKTIF & 3.726 BARU) — sumber bersama buat PIC
+     * (nama-based) dan PIC BEATS (SID-based).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function searchEmployees(string $query): array
     {
         $query = trim($query);
         if (mb_strlen($query) < 2) {
@@ -257,7 +316,7 @@ final class OaseBeatsLookupService
 
         try {
             $rows = $this->clickhouse->select(
-                "SELECT kode_sid AS sid, nama, jabatan_struktural, jabatan_fungsional,
+                "SELECT kode_sid AS sid, nik AS npk, nama, jabatan_struktural, jabatan_fungsional,
                         nama_perusahaan AS perusahaan, status_karyawan AS status
                  FROM bcsid.m_safety_all_karyawan
                  WHERE kode_sid = {$q} OR positionCaseInsensitive(nama, {$q}) > 0
@@ -266,11 +325,8 @@ final class OaseBeatsLookupService
             );
 
             if (empty($rows)) {
-                // GOTCHA master-data-karyawan: m_safety_all_karyawan tidak
-                // lengkap (hilang 150 AKTIF + 3.726 BARU dkk) — fallback
-                // langsung ke bcsid.m_karyawan kalau pencarian nihil.
                 $rows = $this->clickhouse->select(
-                    "SELECT k.kode_sid AS sid, k.nama AS nama, j.nama AS jabatan_struktural,
+                    "SELECT k.kode_sid AS sid, k.nik AS npk, k.nama AS nama, j.nama AS jabatan_struktural,
                             p.nama AS perusahaan, s.nama AS status
                      FROM bcsid.m_karyawan AS k
                      LEFT JOIN bcsid.m_perusahaan AS p ON p.id = k.id_perusahaan
@@ -282,7 +338,7 @@ final class OaseBeatsLookupService
                 );
             }
 
-            return $this->mapPic($rows);
+            return $rows;
         } catch (Throwable $e) {
             Log::warning('OaseBeatsLookupService (pic): '.$e->getMessage());
 
@@ -294,7 +350,7 @@ final class OaseBeatsLookupService
      * @param  list<array<string, mixed>>  $rows
      * @return list<array{id: null, value: string, label: string}>
      */
-    private function mapPic(array $rows): array
+    private function mapPicByName(array $rows): array
     {
         return collect($rows)
             ->map(function (array $row): ?array {
@@ -303,28 +359,59 @@ final class OaseBeatsLookupService
                     return null;
                 }
 
-                $jabatan = trim((string) ($row['jabatan_struktural'] ?? $row['jabatan_fungsional'] ?? ''));
-                $perusahaan = trim((string) ($row['perusahaan'] ?? ''));
-                $status = trim((string) ($row['status'] ?? ''));
-                $sid = trim((string) ($row['sid'] ?? ''));
-
-                $labelParts = array_filter([
-                    $nama,
-                    $jabatan !== '' ? $jabatan : null,
-                    $perusahaan !== '' ? $perusahaan : null,
-                    $status !== '' ? "status: {$status}" : null,
-                ]);
-
                 return [
                     'id' => null,
                     'value' => $nama,
-                    'label' => implode(' · ', $labelParts).($sid !== '' ? " ({$sid})" : ''),
+                    'label' => $this->picLabel($row),
                 ];
             })
             ->filter()
             ->unique('value')
             ->values()
             ->all();
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array{id: null, value: string, label: string}>
+     */
+    private function mapPicBySid(array $rows): array
+    {
+        return collect($rows)
+            ->map(function (array $row): ?array {
+                $sid = trim((string) ($row['sid'] ?? ''));
+                if ($sid === '') {
+                    return null;
+                }
+
+                return [
+                    'id' => null,
+                    'value' => $sid,
+                    'label' => $this->picLabel($row),
+                ];
+            })
+            ->filter()
+            ->unique('value')
+            ->values()
+            ->all();
+    }
+
+    /** @param  array<string, mixed>  $row */
+    private function picLabel(array $row): string
+    {
+        $jabatan = trim((string) ($row['jabatan_struktural'] ?? $row['jabatan_fungsional'] ?? ''));
+        $perusahaan = trim((string) ($row['perusahaan'] ?? ''));
+        $status = trim((string) ($row['status'] ?? ''));
+        $sid = trim((string) ($row['sid'] ?? ''));
+
+        $labelParts = array_filter([
+            trim((string) ($row['nama'] ?? '')) ?: null,
+            $jabatan !== '' ? $jabatan : null,
+            $perusahaan !== '' ? $perusahaan : null,
+            $status !== '' ? "status: {$status}" : null,
+        ]);
+
+        return implode(' · ', $labelParts).($sid !== '' ? " ({$sid})" : '');
     }
 
     /**

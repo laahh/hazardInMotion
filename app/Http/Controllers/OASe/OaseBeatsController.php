@@ -37,7 +37,7 @@ class OaseBeatsController extends Controller
         // pelapor otomatis dari finding & user login, sisanya diisi pelapor.
         $data = $request->validate([
             'report_type' => ['required', 'string', 'in:hazard,inspeksi'],
-            'pic' => ['nullable', 'string', 'max:150'],
+            'pic_sid' => ['nullable', 'string', 'max:64'],
             'sid_pelapor' => ['nullable', 'string', 'max:64'],
             'tools_pengamatan' => ['nullable', 'string', 'max:50'],
             'lokasi' => ['nullable', 'string', 'max:255'],
@@ -59,16 +59,17 @@ class OaseBeatsController extends Controller
         }
 
         $pelapor = $this->resolvePelapor($data['sid_pelapor'] ?? null);
+        $pic = $this->resolvePic($data['pic_sid'] ?? null, $finding);
 
         $finding->beatsReports()->create([
             'report_code' => $codes->nextBeatsCode(),
             'report_type' => $data['report_type'],
             'company' => $finding->company,
             'site' => $finding->site,
-            'pic' => $data['pic'] ?? $finding->owner ?: $finding->assessor_name,
             'pelapor_user_id' => $request->user()->getKey(),
             'pelapor_name' => $request->user()->name,
             ...$pelapor,
+            ...$pic,
             'tools_pengamatan' => $data['tools_pengamatan'] ?? null,
             'deskripsi_temuan' => $data['deskripsi_temuan'] ?? $finding->description,
             'lokasi' => $data['lokasi'] ?? null,
@@ -98,10 +99,15 @@ class OaseBeatsController extends Controller
             'klasifikasi' => ['nullable', 'string', 'max:150'],
             'lokasi' => ['nullable', 'string', 'max:255'],
             'sid_pelapor' => ['nullable', 'string', 'max:64'],
+            'pic_sid' => ['nullable', 'string', 'max:64'],
         ]);
 
         if (array_key_exists('sid_pelapor', $data)) {
             $data = [...$data, ...$this->resolvePelapor($data['sid_pelapor'])];
+        }
+
+        if (array_key_exists('pic_sid', $data)) {
+            $data = [...$data, ...$this->resolvePic($data['pic_sid'], $beats->finding)];
         }
 
         $beats->fill($data)->save();
@@ -175,7 +181,7 @@ class OaseBeatsController extends Controller
     private function assertComplete(\Illuminate\Support\Collection $drafts): void
     {
         $requiredFields = [
-            'company' => 'Perusahaan', 'pic' => 'PIC', 'site' => 'Site',
+            'company' => 'Perusahaan', 'pic_nama' => 'PIC', 'site' => 'Site',
             'tools_pengamatan' => 'Tools Pengamatan', 'lokasi' => 'Lokasi', 'detail_lokasi' => 'Detail Lokasi',
             // Area PJA Mitra Kerja sengaja TIDAK wajib: data bcbeats.m_pja untuk
             // id_pja_type=2 (Mitra Kerja) memang sering kosong per site (lihat
@@ -226,6 +232,29 @@ class OaseBeatsController extends Controller
             'npk_pelapor' => $found['npk'] ?? null,
             'username' => $found['username'] ?? null,
             'password' => $found['password'] ?? null,
+        ];
+    }
+
+    /**
+     * Resolve identitas PIC by SID — pecah jadi pic_sid/pic_npk/pic_nama/
+     * pic_jabatan (pola sama dengan isc_hazard_reports, lihat
+     * IscHazardReportStoreAction::resolvePerson()) supaya skrip auto-input
+     * ke BEATS bisa mengenali PIC lewat SID, bukan cuma nama bebas.
+     * Kalau SID tidak diisi/tidak ketemu, pic_nama tetap diisi dari
+     * owner/assessor finding supaya kolom PIC tidak kosong sama sekali.
+     *
+     * @return array{pic_sid: ?string, pic_npk: ?string, pic_nama: ?string, pic_jabatan: ?string}
+     */
+    private function resolvePic(?string $sid, OaseFinding $finding): array
+    {
+        $sid = trim((string) $sid);
+        $found = $sid !== '' ? $this->lookup->findPicBySid($sid) : null;
+
+        return [
+            'pic_sid' => $found['sid'] ?? ($sid !== '' ? strtoupper($sid) : null),
+            'pic_npk' => $found['npk'] ?? null,
+            'pic_nama' => $found['nama'] ?? ($finding->owner ?: $finding->assessor_name),
+            'pic_jabatan' => $found['jabatan'] ?? null,
         ];
     }
 }

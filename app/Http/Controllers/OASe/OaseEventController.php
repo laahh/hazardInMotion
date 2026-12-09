@@ -43,7 +43,7 @@ class OaseEventController extends Controller
             'events' => $events,
             'sites' => OaseSiteCode::options(),
             'statuses' => OaseEventStatus::cases(),
-            'canManage' => $scope->isSuperAdmin(),
+            'canManage' => $request->user()->hasPermission('oase.plan.manage'),
         ]);
     }
 

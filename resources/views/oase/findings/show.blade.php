@@ -135,7 +135,8 @@
                     @if($beats->isLocked())
                         <p class="small mb-0 mt-1">{{ $beats->deskripsi_temuan }}</p>
                         <p class="text-muted small mb-0 mt-1">
-                            Pelapor: {{ $beats->sid_pelapor ?: '—' }}
+                            PIC: {{ $beats->pic_nama ?: '—' }}{{ $beats->pic_sid ? " ({$beats->pic_sid})" : '' }}
+                            &middot; Pelapor: {{ $beats->sid_pelapor ?: '—' }}
                             &middot; Auto-input BEATS:
                             <span class="status-pill {{ match($beats->auto_input_status) { 'success' => 'closed', 'failed' => 'open', default => 'in_progress' } }}">
                                 {{ match($beats->auto_input_status) { 'success' => 'Berhasil', 'failed' => 'Gagal', default => 'Menunggu' } }}
@@ -148,6 +149,7 @@
                             <textarea name="deskripsi_temuan" class="form-control form-control-sm mb-2" rows="2">{{ $beats->deskripsi_temuan }}</textarea>
                             <input type="text" name="klasifikasi" class="form-control form-control-sm mb-2" value="{{ $beats->klasifikasi }}" placeholder="Klasifikasi">
                             <input type="text" name="lokasi" class="form-control form-control-sm mb-2" value="{{ $beats->lokasi }}" placeholder="Lokasi">
+                            <input type="text" name="pic_sid" class="form-control form-control-sm mb-2" value="{{ $beats->pic_sid }}" placeholder="SID PIC{{ $beats->pic_nama ? " ({$beats->pic_nama})" : '' }}">
                             <input type="text" name="sid_pelapor" class="form-control form-control-sm mb-2" value="{{ $beats->sid_pelapor }}" placeholder="SID Pelapor BEATS (wajib sebelum Laporkan)">
                             <div class="d-flex gap-2">
                                 <button type="submit" class="btn btn-sm btn-outline-primary">Simpan Draft</button>

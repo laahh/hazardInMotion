@@ -384,7 +384,7 @@
         ketidaksesuaian: @json(route('oase.beats-lookup.ketidaksesuaian')),
         subKetidaksesuaian: @json(route('oase.beats-lookup.sub-ketidaksesuaian')),
         quickAction: @json(route('oase.beats-lookup.quick-action')),
-        pic: @json(route('oase.beats-lookup.pic')),
+        picIdentity: @json(route('oase.beats-lookup.pic-identity')),
         pelapor: @json(route('oase.beats-lookup.pelapor')),
         areaPjaBc: @json(route('oase.beats-lookup.area-pja-bc')),
         areaPjaMitra: @json(route('oase.beats-lookup.area-pja-mitra')),
@@ -554,12 +554,16 @@
         input.addEventListener('blur', () => setTimeout(hideResults, 150));
     }
 
-    function initPicSearch(panel) {
+    // PIC khusus form BEATS: value SID (bukan nama bebas seperti PIC CAPA di
+    // Execution Tracker), supaya bisa di-resolve server-side ke
+    // pic_sid/pic_npk/pic_nama/pic_jabatan (lihat OaseBeatsController::resolvePic()).
+    function initPicIdentitySearch(panel) {
         initAutocomplete(panel, {
-            inputClass: 'js-oase-pic-search',
-            hiddenClass: 'js-oase-pic-value',
-            resultsClass: 'js-oase-pic-results',
-            url: urls.pic,
+            inputClass: 'js-oase-pic-identity-search',
+            hiddenClass: 'js-oase-pic-identity-value',
+            resultsClass: 'js-oase-pic-identity-results',
+            url: urls.picIdentity,
+            displayField: 'label',
         });
     }
 
@@ -579,7 +583,7 @@
             initLokasi(panel);
             initKetidaksesuaian(panel);
             initQuickAction(panel);
-            initPicSearch(panel);
+            initPicIdentitySearch(panel);
             initPelaporSearch(panel);
             initAreaPjaBc(panel);
             initAreaPjaMitra(panel);
