@@ -2,8 +2,15 @@
 
 namespace App\Services\OhsIntelligence;
 
+use App\Services\OhsIntelligence\Domain\BeArcBuilder;
+use App\Services\OhsIntelligence\Domain\CoverageBuilder;
+use App\Services\OhsIntelligence\Domain\DmsFatigueBuilder;
+use App\Services\OhsIntelligence\Domain\IkkBuilder;
 use App\Services\OhsIntelligence\Domain\LineUpBuilder;
+use App\Services\OhsIntelligence\Domain\ProjectTrackerBuilder;
+use App\Services\OhsIntelligence\Domain\RecommendationBuilder;
 use App\Services\SportEvaluation\RfidClickHouseClient;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -17,6 +24,16 @@ class OhsIntelligenceSnapshotBuilder
         $window ??= $slot['window'];
         $shiftStartLocal = $slot['shift_start_local'];
         $shiftEndLocal = $slot['shift_end_local'];
+
+        $nowLocal = Carbon::now('Asia/Makassar');
+        $cutoffLocal = $nowLocal->format('Y-m-d H:i:s');
+        $dayStartLocal = $workDate.' 00:00:00';
+        $dayEndLocal = Carbon::parse($workDate)->addDay()->format('Y-m-d').' 00:00:00';
+        $weekStartLocal = Carbon::parse($workDate)->startOfWeek(Carbon::MONDAY)->format('Y-m-d').' 00:00:00';
+
+        $shiftEndForUtc = $nowLocal->lt(Carbon::parse($shiftEndLocal, 'Asia/Makassar')) ? $cutoffLocal : $shiftEndLocal;
+        $shiftStartUtc = Carbon::parse($shiftStartLocal, 'Asia/Makassar')->timezone('UTC')->format('Y-m-d H:i:s');
+        $shiftEndUtc = Carbon::parse($shiftEndForUtc, 'Asia/Makassar')->timezone('UTC')->format('Y-m-d H:i:s');
 
         $revision = 1 + (int) DB::table('ohsic_snapshots')
             ->where('work_date', $workDate)->where('shift', $shift)->where('window', $window)
@@ -38,6 +55,12 @@ class OhsIntelligenceSnapshotBuilder
 
         $domains = [
             'line' => fn () => (new LineUpBuilder())->build($ch, $snapshotId, $workDate, $shift, $shiftStartLocal, $shiftEndLocal),
+            'ban' => fn () => (new BeArcBuilder())->build($ch, $snapshotId, $workDate, $weekStartLocal),
+            'project' => fn () => (new ProjectTrackerBuilder())->build($ch, $snapshotId, $workDate),
+            'coverage' => fn () => (new CoverageBuilder())->build($ch, $snapshotId, $weekStartLocal, $cutoffLocal, $dayStartLocal, $dayEndLocal),
+            'ikk' => fn () => (new IkkBuilder())->build($ch, $snapshotId, $cutoffLocal, $dayStartLocal),
+            'rec' => fn () => (new RecommendationBuilder())->build($ch, $snapshotId, $workDate),
+            'dms' => fn () => (new DmsFatigueBuilder())->build($ch, $snapshotId, $shiftStartUtc, $shiftEndUtc, $shift),
         ];
 
         foreach ($domains as $domain => $callback) {
@@ -50,7 +73,7 @@ class OhsIntelligenceSnapshotBuilder
                     'detail_complete' => true,
                     'population_count' => $summary['population_count'] ?? null,
                     'gap_count' => $summary['gap_count'] ?? null,
-                    'note' => null,
+                    'note' => $summary['note'] ?? null,
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
