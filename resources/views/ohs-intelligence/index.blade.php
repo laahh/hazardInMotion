@@ -661,6 +661,7 @@
     });
 
     function boot() {
+        $('#main').innerHTML = '<div class="note">Menarik data langsung dari ClickHouse untuk seluruh domain&hellip; proses ini bisa memakan waktu beberapa detik.</div>';
         loadAll().then(render).catch(function () { $('#main').innerHTML = '<div class="note">Gagal memuat data dari server. Coba muat ulang halaman.</div>'; });
     }
     boot();
