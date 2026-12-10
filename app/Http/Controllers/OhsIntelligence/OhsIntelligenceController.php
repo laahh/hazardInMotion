@@ -58,9 +58,14 @@ class OhsIntelligenceController extends Controller
         $metricRows = DB::table('ohsic_metrics')
             ->where('snapshot_id', $snapshot->id)->where('domain', $domain)->get();
 
+        // ohsic_metrics.value is a DECIMAL column: the query builder returns it as a PHP
+        // string (e.g. "10.00"), which json_encode would then quote. Left unconverted, the
+        // Blade view's `a + b` metric arithmetic silently becomes string concatenation
+        // ("10.00" + "20.00" = "10.0020.00") instead of addition, surfacing as NaN% once a
+        // later step tries to parse the garbled multi-decimal string as a number.
         $metrics = [];
         foreach ($metricRows as $row) {
-            $metrics[$row->site][$row->metric_key] = $row->value;
+            $metrics[$row->site][$row->metric_key] = $row->value !== null ? (float) $row->value : null;
         }
 
         $records = DB::table('ohsic_records')

@@ -65,6 +65,46 @@ class OhsIntelligencePageTest extends TestCase
         $this->get('/ohs-intelligence-center/data/not-a-real-domain')->assertNotFound();
     }
 
+    public function test_metric_values_are_returned_as_json_numbers_not_decimal_strings(): void
+    {
+        if (! extension_loaded('pdo_sqlite')) {
+            $this->markTestSkipped('pdo_sqlite tidak tersedia.');
+        }
+
+        $koneksiAsal = (string) config('database.default');
+        config(['database.connections.uji_ohsic_page' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+        DB::setDefaultConnection('uji_ohsic_page');
+        (require base_path('database/migrations/2026_12_10_110000_create_ohsic_snapshots_table.php'))->up();
+        (require base_path('database/migrations/2026_12_10_110100_create_ohsic_domain_status_table.php'))->up();
+        (require base_path('database/migrations/2026_12_10_110200_create_ohsic_metrics_table.php'))->up();
+        (require base_path('database/migrations/2026_12_10_110300_create_ohsic_records_table.php'))->up();
+
+        try {
+            $snapshotId = DB::table('ohsic_snapshots')->insertGetId([
+                'work_date' => '2026-12-10', 'shift' => 1, 'window' => 'awal', 'revision' => 1,
+                'status' => 'complete', 'captured_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('ohsic_metrics')->insert([
+                'snapshot_id' => $snapshotId, 'domain' => 'coverage', 'site' => 'ALL',
+                'metric_key' => 'coverage_critical_total', 'value' => 10, 'label' => null,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+
+            $response = $this->get('/ohs-intelligence-center/data/coverage?snapshot_id='.$snapshotId)->assertOk();
+            $value = $response->json('metrics.ALL.coverage_critical_total');
+
+            // A DECIMAL column comes back from the query builder as the PHP string "10.00";
+            // if the controller forwards that unconverted, json_encode quotes it, and the
+            // Blade view's `a + b` metric arithmetic then does string concatenation
+            // ("10.00" + "20.00" = "10.0020.00") instead of addition, which later shows up
+            // as NaN% once that garbled multi-decimal string fails a numeric parse.
+            $this->assertTrue(is_int($value) || is_float($value), 'metric value must decode as a JSON number, got '.gettype($value));
+        } finally {
+            DB::purge('uji_ohsic_page');
+            DB::setDefaultConnection($koneksiAsal);
+        }
+    }
+
     public function test_refresh_endpoint_builds_a_fresh_snapshot_from_clickhouse_and_returns_its_id(): void
     {
         if (! Schema::hasTable('ohsic_snapshots')) {
