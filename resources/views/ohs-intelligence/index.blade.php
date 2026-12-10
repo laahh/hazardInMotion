@@ -70,6 +70,33 @@
         .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 20px; padding: 6px 13px; font-size: 12px; cursor: pointer; color: var(--ink); }
         .chip.active { background: var(--nav); color: #fff; border-color: var(--nav); }
 
+        .sectiontitle { font-size: 18px; font-weight: 700; margin: 26px 0 4px; }
+        .sectionsub { color: var(--muted); font-size: 12px; margin: 0 0 14px; }
+
+        .matrixcell { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+        .matrixcell .heat { white-space: nowrap; }
+
+        .insightgrid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; margin-bottom: 20px; }
+        .insightcard { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+        .insightcard .ihead { display: flex; justify-content: space-between; align-items: center; }
+        .insightcard .ihead h4 { margin: 0; font-size: 15px; }
+        .ibadge { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 3px 9px; border-radius: 20px; }
+        .ibadge.p1 { background: var(--redbg); color: var(--red); }
+        .ibadge.p2 { background: var(--amberbg); color: var(--amber); }
+        .insightcard .finding { font-size: 12.5px; font-weight: 650; }
+        .insightcard .action { font-size: 12px; color: var(--muted); }
+        .insightcard .more { background: none; border: 0; color: var(--teal); font-size: 11px; cursor: pointer; padding: 0; text-align: left; }
+        .insightcard .morelist { display: none; flex-direction: column; gap: 8px; }
+        .insightcard .morelist.show { display: flex; }
+        .insightcard .gobtn { margin-top: auto; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 9px; padding: 8px; font-size: 12px; cursor: pointer; }
+
+        .detailtools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+        .searchbox { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--ink); margin-bottom: 12px; }
+
+        @media (max-width: 900px) {
+            .insightgrid { grid-template-columns: 1fr; }
+        }
+
         table { width: 100%; border-collapse: collapse; background: var(--panel); font-size: 12px; }
         th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
         th { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; font-weight: 750; background: var(--bg); color: var(--muted); }
@@ -224,25 +251,58 @@
         var BASE = '/ohs-intelligence-center';
 
         // Module order per notifwa.md §12.3: DMS -> IKK -> Coverage -> Project -> Rekomendasi -> Insiden -> BeARC -> Line Up
+        // siteField: the record key holding the site, used by the matrix/insight builders to
+        // group records per site. filters: chip definitions [key, label, predicate(record)] for
+        // the per-domain detail section; 'all' must always be filters[0].
         var DOMAINS = {
             dms:      { label: 'DMS Fatigue',      order: 1, endpoint: BASE + '/data/dms',      kpiKey: 'dms_alert_count',            kpiLabel: 'Alert Fatigue',            kpiFmt: 'num',
-                        columns: [['driver_name','Driver'],['site','Site'],['vehicle_no','Unit'],['alert_name','Alert'],['event_wita','Waktu'],['is_fallback','Histori']] },
+                        siteField: 'site',
+                        columns: [['driver_name','Driver'],['site','Site'],['vehicle_no','Unit'],['alert_name','Alert'],['event_wita','Waktu'],['is_fallback','Histori']],
+                        filters: [['all','Semua',function(){return true;}],['fallback','Histori',function(r){return !!r.is_fallback;}],['current','Shift berjalan',function(r){return !r.is_fallback;}]] },
             ikk:      { label: 'IKK / IPK / OKK',   order: 2, endpoint: BASE + '/data/ikk',      kpiKey: 'ikk_gap_verifikasi',          kpiLabel: 'Gap Verifikasi IKK',       kpiFmt: 'num',
-                        columns: [['permit_code','Permit'],['site','Site'],['job','Job'],['ipk_count','IPK'],['okk_count','OKK'],['complete','Lengkap']] },
+                        siteField: 'site',
+                        columns: [['permit_code','Permit'],['site','Site'],['job','Job'],['ipk_count','IPK'],['okk_count','OKK'],['complete','Lengkap']],
+                        filters: [['all','Semua',function(){return true;}],['running','Running',function(r){return r.running_count > 0;}],['complete','Lengkap OKK',function(r){return !!r.complete;}],['gap','Gap verifikasi',function(r){return !r.complete;}]] },
             coverage: { label: 'Coverage Area',     order: 3, endpoint: BASE + '/data/coverage', kpiKey: 'coverage_gap_critical_daily', kpiLabel: 'Gap Kritis Harian',        kpiFmt: 'num',
-                        columns: [['detail','Lokasi'],['site','Site'],['critical','Kritis'],['sap_wtd','SAP WTD'],['sap_daily','SAP Daily'],['wgap','Gap WTD'],['dgap','Gap Daily']] },
+                        siteField: 'site',
+                        columns: [['detail','Lokasi'],['site','Site'],['critical','Kritis'],['sap_wtd','SAP WTD'],['sap_daily','SAP Daily'],['wgap','Gap WTD'],['dgap','Gap Daily']],
+                        filters: [['all','Semua',function(){return true;}],['critwtd','Kritis WTD',function(r){return r.critical && r.wgap;}],['critdaily','Kritis Daily',function(r){return r.critical && r.dgap;}],['noncritwtd','Non Kritis WTD',function(r){return !r.critical && r.wgap;}],['noncritdaily','Non Kritis Daily',function(r){return !r.critical && r.dgap;}]] },
             project:  { label: 'Project Tracker',   order: 4, endpoint: BASE + '/data/project',  kpiKey: 'project_overdue',            kpiLabel: 'Project Overdue',          kpiFmt: 'num',
-                        columns: [['title','Project'],['site','Site'],['pic','PIC'],['state','Status'],['progress','Progress'],['due_date','Due']] },
+                        siteField: 'site',
+                        columns: [['title','Project'],['site','Site'],['pic','PIC'],['state','Status'],['progress','Progress'],['due_date','Due']],
+                        filters: [['all','Semua',function(){return true;}],['overdue','Overdue',function(r){return r.state === 'overdue';}],['due_lt3','Due <3 hari',function(r){return r.state === 'due_lt3';}],['ongoing','Ongoing',function(r){return r.state === 'ongoing';}],['closed','Closed',function(r){return !!r.closed;}]] },
             rec:      { label: 'Rekomendasi',       order: 5, endpoint: BASE + '/data/rec',      kpiKey: 'rec_due',                    kpiLabel: 'Rekomendasi Due',          kpiFmt: 'num',
-                        columns: [['description','Temuan'],['site','Site'],['pic','PIC'],['status','Status'],['due_date','Due']] },
+                        siteField: 'site',
+                        columns: [['description','Temuan'],['site','Site'],['pic','PIC'],['status','Status'],['due_date','Due']],
+                        filters: [['all','Semua',function(){return true;}],['due','Due',function(r){return !!r.is_due;}],['pending','Pending DONE',function(r){return !!r.is_pending_verify;}]] },
             inc:      { label: 'Insiden Rekomendasi', order: 6, endpoint: BASE + '/data/inc',    kpiKey: 'inc_open_overdue',            kpiLabel: 'Insiden OPEN Overdue',     kpiFmt: 'num',
-                        columns: [['no_kecelakaan','No Kecelakaan'],['site','Site'],['pic','PIC'],['classification','Klasifikasi'],['target_waktu','Target'],['status','Status Sumber']] },
+                        siteField: 'site',
+                        columns: [['no_kecelakaan','No Kecelakaan'],['site','Site'],['pic','PIC'],['classification','Klasifikasi'],['target_waktu','Target'],['status','Status Sumber']],
+                        filters: [['all','Semua',function(){return true;}],['overdue','Overdue',function(r){return !!r.is_overdue;}],['open','OPEN',function(r){return r.status === 'OPEN';}],['pending_approval','Pending Approval',function(r){return r.status === 'PENDING APPROVAL';}],['reject','Reject',function(r){return r.status === 'REJECT';}]] },
             ban:      { label: 'Potential Banned',  order: 7, endpoint: BASE + '/data/ban',      kpiKey: 'bearc_daily_count',           kpiLabel: 'Potensi Banned Harian',    kpiFmt: 'num',
-                        columns: [['sid','SID'],['nama','Nama'],['source_site','Site'],['daily','Daily'],['weekly','Weekly'],['repeat','Repeat']] },
+                        siteField: 'source_site',
+                        columns: [['sid','SID'],['nama','Nama'],['source_site','Site'],['daily','Daily'],['weekly','Weekly'],['repeat','Repeat']],
+                        filters: [['all','Semua',function(){return true;}],['daily','Daily',function(r){return !!r.daily;}],['weekly','Weekly',function(r){return !!r.weekly;}],['repeat','Repeat',function(r){return !!r.repeat;}]] },
             line:     { label: 'Line Up',           order: 8, endpoint: BASE + '/data/line',     kpiKey: 'attendance_pct',              kpiLabel: 'Attendance % Roster',      kpiFmt: 'pct',
-                        columns: [['sid','SID'],['nama','Nama'],['site_evaluasi','Site'],['effective_roster','Roster Efektif'],['status','Status'],['transit','Transit'],['verify','Perlu Verifikasi']] },
+                        siteField: 'site_evaluasi',
+                        columns: [['sid','SID'],['nama','Nama'],['site_final','Site Roster'],['effective_roster','Roster'],['checkin_time','Check-in'],['rfid_site','RFID Site'],['offsite_reason','Offsite'],['status','Status']],
+                        filters: [
+                            ['all','Semua personel',function(){return true;}],
+                            ['aligned','Hadir sesuai roster',function(r){return r.status === 'aligned';}],
+                            ['belum_sesuai','Belum sesuai roster',function(r){return ['missing','mismatch','uncertain'].indexOf(r.status) >= 0;}],
+                            ['missing','Belum check-in',function(r){return r.status === 'missing';}],
+                            ['mismatch','Beda site',function(r){return r.status === 'mismatch';}],
+                            ['outside','Di luar roster',function(r){return r.status === 'outside';}],
+                            ['ric_att','Hadir RIC',function(r){return !!r.ric_att;}],
+                            ['transit','Transit HO',function(r){return !!r.transit;}],
+                            ['other_shift','Aktual shift berbeda',function(r){return !!r.other_shift;}],
+                            ['verify','Perlu verifikasi',function(r){return !!r.verify;}],
+                            ['not_scheduled','Tidak terjadwal',function(r){return r.status === 'not_scheduled';}],
+                            ['unknown','Roster belum tersedia',function(r){return r.status === 'unknown';}],
+                        ] },
         };
         var DOMAIN_ORDER = Object.keys(DOMAINS).sort(function (a, b) { return DOMAINS[a].order - DOMAINS[b].order; });
+        var MATRIX_SITES = ['BMO1', 'BMO2', 'BMO3', 'GMO', 'LMO', 'SMO', 'MARINE', 'HO', 'EKS'];
 
         // Action & Gap: title/requirement/priority per domain. Line Up is intentionally excluded here —
         // its per-SID status already lives in the Line Up detail table; folding it into a flat Action
@@ -293,7 +353,13 @@
             },
         };
 
-        var STATE = { mode: 'executive', activeDomain: 'line', data: {}, snapshotId: '', snapshots: [] };
+        var STATE = { mode: 'executive', activeDomain: 'line', data: {}, snapshotId: '', snapshots: [], detailFilter: {}, detailSearch: {}, expandedInsight: {} };
+
+        var LINE_STATUS_LABELS = {
+            aligned: 'Hadir sesuai roster', mismatch: 'Beda site', missing: 'Belum check-in',
+            outside: 'Di luar roster', unknown: 'Roster belum tersedia', uncertain: 'Perlu verifikasi',
+            not_scheduled: 'Tidak dijadwalkan',
+        };
 
         var MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'];
 
@@ -339,8 +405,11 @@
 
         function cellHtml(domain, key, value) {
             if (key === 'status' && domain === 'line') {
-                var cls = value === 'aligned' ? 'heat' : (value === 'mismatch' || value === 'outside' || value === 'uncertain' ? 'heat warn' : 'heat bad');
-                return '<span class="' + cls + '">' + (value || '-') + '</span>';
+                var cls = value === 'aligned' ? 'heat' : (value === 'mismatch' || value === 'outside' || value === 'uncertain' ? 'heat warn' : (value === 'not_scheduled' ? 'heat na' : 'heat bad'));
+                return '<span class="' + cls + '">' + (LINE_STATUS_LABELS[value] || value || '-') + '</span>';
+            }
+            if (key === 'checkin_time' && domain === 'line') {
+                return value ? (fmtDate(value) + ' ' + fmtTime(value)) : '<span class="heat na">Belum check-in</span>';
             }
             if (key === 'state') {
                 var m = { closed: 'heat', ongoing: 'heat', due_lt3: 'heat warn', overdue: 'heat bad', unknown_due: 'heat na' };
@@ -388,6 +457,324 @@
             document.getElementById('snapshotCaption').textContent = fmtDate(snap.work_date) + ' · Shift ' + snap.shift + ' (' + snap.window + ') · captured ' + fmtTime(snap.captured_at) + ' WITA';
         }
 
+        function groupBySite(domainKey, site) {
+            var records = (STATE.data[domainKey] && STATE.data[domainKey].records) || [];
+            var field = DOMAINS[domainKey].siteField;
+            return records.filter(function (r) { return r[field] === site; });
+        }
+
+        function pctOf(num, den) {
+            if (!den) return null;
+            return Math.round((num / den) * 1000) / 10;
+        }
+
+        function badgeSpan(cls, text) {
+            return '<span class="heat' + (cls ? ' ' + cls : '') + '">' + text + '</span>';
+        }
+
+        function matrixCellLine(site) {
+            var group = groupBySite('line', site);
+            var plannedCount = group.filter(function (r) { return r.planned; }).length;
+            var aligned = group.filter(function (r) { return r.status === 'aligned'; }).length;
+            var belum = group.filter(function (r) { return ['missing', 'mismatch', 'uncertain'].indexOf(r.status) >= 0; }).length;
+            var outside = group.filter(function (r) { return r.status === 'outside'; }).length;
+            var checkin = group.filter(function (r) { return !!r.checkin_time; }).length;
+            var alignedPct = pctOf(aligned, plannedCount);
+            var belumPct = pctOf(belum, plannedCount);
+            return '<div class="matrixcell">' +
+                badgeSpan('', 'Check-in RFID ' + checkin) +
+                badgeSpan('warn', 'Hadir sesuai roster ' + aligned + '/' + plannedCount + (alignedPct !== null ? ' (' + alignedPct + '%)' : '')) +
+                badgeSpan(belum > 0 ? 'bad' : '', 'Belum sesuai ' + belum + '/' + plannedCount + (belumPct !== null ? ' (' + belumPct + '%)' : '')) +
+                badgeSpan('na', 'Di luar roster ' + outside) +
+                '</div>';
+        }
+
+        function matrixCellBan(site) {
+            var group = groupBySite('ban', site);
+            var weekly = group.filter(function (r) { return r.weekly; }).length;
+            var daily = group.filter(function (r) { return r.daily; }).length;
+            var repeat = group.filter(function (r) { return r.repeat; }).length;
+            return '<div class="matrixcell">' +
+                badgeSpan(weekly > 0 ? 'warn' : '', 'Weekly ' + weekly) +
+                badgeSpan(daily > 0 ? 'bad' : '', 'Daily ' + daily) +
+                badgeSpan(repeat > 0 ? 'bad' : '', 'Repeat ' + repeat) +
+                '</div>';
+        }
+
+        function matrixCellCoverage(site) {
+            var group = groupBySite('coverage', site);
+            var kritis = group.filter(function (r) { return r.critical; });
+            var nonkritis = group.filter(function (r) { return !r.critical; });
+            var kritisWtdCovered = kritis.filter(function (r) { return !r.wgap; }).length;
+            var nonkritisWtdCovered = nonkritis.filter(function (r) { return !r.wgap; }).length;
+            var kritisDailyCovered = kritis.filter(function (r) { return !r.dgap; }).length;
+            var kWtdPct = pctOf(kritisWtdCovered, kritis.length);
+            var nkWtdPct = pctOf(nonkritisWtdCovered, nonkritis.length);
+            var kDailyPct = pctOf(kritisDailyCovered, kritis.length);
+            return '<div class="matrixcell">' +
+                badgeSpan('', 'Kritis WTD ' + (kWtdPct === null ? 'N/A' : kWtdPct + '%') + ' ' + kritisWtdCovered + '/' + kritis.length) +
+                badgeSpan('warn', 'Nonkritis WTD ' + (nkWtdPct === null ? 'N/A' : nkWtdPct + '%') + ' ' + nonkritisWtdCovered + '/' + nonkritis.length) +
+                badgeSpan(kDailyPct !== null && kDailyPct < 100 ? 'bad' : '', 'Kritis Daily ' + (kDailyPct === null ? 'N/A' : kDailyPct + '%') + ' ' + kritisDailyCovered + '/' + kritis.length) +
+                '</div>';
+        }
+
+        function matrixCellIkk(site) {
+            var group = groupBySite('ikk', site);
+            var complete = group.filter(function (r) { return r.complete; }).length;
+            var pct = pctOf(complete, group.length);
+            return '<div class="matrixcell">' +
+                badgeSpan(group.length === 0 ? 'na' : (pct < 100 ? 'warn' : ''), (pct === null ? 'N/A' : pct + '%') + ' &middot; ' + group.length + ' IKK &middot; OKK ' + complete + '/' + group.length) +
+                '</div>';
+        }
+
+        function matrixCellRec(site) {
+            var group = groupBySite('rec', site);
+            var due = group.filter(function (r) { return r.is_due; }).length;
+            return '<div class="matrixcell">' + badgeSpan(due > 0 ? 'bad' : '', due) + '</div>';
+        }
+
+        function renderMatrix() {
+            var html = '<div class="sectiontitle">Integrated Site Performance</div>' +
+                '<p class="sectionsub">Perbandingan semua parameter per site dalam satu matrix.</p>' +
+                '<div class="tablewrap"><table><thead><tr><th>Site</th><th>Line Up Personnel</th><th>Potential Banned</th><th>Coverage Area</th><th>IKK Aktivitas &amp; OKK tercatat</th><th>Rekomendasi Due</th></tr></thead><tbody>';
+            MATRIX_SITES.forEach(function (site) {
+                html += '<tr><td><b>' + site + '</b></td>' +
+                    '<td>' + matrixCellLine(site) + '</td>' +
+                    '<td>' + matrixCellBan(site) + '</td>' +
+                    '<td>' + matrixCellCoverage(site) + '</td>' +
+                    '<td>' + matrixCellIkk(site) + '</td>' +
+                    '<td>' + matrixCellRec(site) + '</td>' +
+                    '</tr>';
+            });
+            html += '</tbody></table></div>';
+            return html;
+        }
+
+        // Auto-generated per-site findings, ranked by priority (1 = most urgent). Not a port of
+        // any legacy text generator — templated from the same metrics the matrix already shows.
+        function siteFindings(site) {
+            var findings = [];
+
+            var cov = groupBySite('coverage', site);
+            var kritis = cov.filter(function (r) { return r.critical; });
+            var nonkritis = cov.filter(function (r) { return !r.critical; });
+            var kDailyGap = kritis.filter(function (r) { return r.dgap; }).length;
+            var kWtdGap = kritis.filter(function (r) { return r.wgap; }).length;
+            var nkDailyGap = nonkritis.filter(function (r) { return r.dgap; }).length;
+            var nkWtdGap = nonkritis.filter(function (r) { return r.wgap; }).length;
+            if (kDailyGap > 0) {
+                findings.push({ p: 1, text: kDailyGap + ' detail lokasi kritis belum tercover Daily' + (kWtdGap > 0 ? '; ' + kWtdGap + ' juga belum tercover WTD' : ''), action: 'Prioritaskan coverage SAP valid pada detail lokasi kritis aktif hari ini.' });
+            } else if (kWtdGap > 0) {
+                findings.push({ p: 1, text: kWtdGap + ' detail lokasi kritis belum tercover WTD', action: 'Prioritaskan coverage SAP valid pada detail lokasi kritis aktif hari ini.' });
+            } else if (nkDailyGap + nkWtdGap > 0) {
+                findings.push({ p: 2, text: nkDailyGap + ' detail lokasi nonkritis belum tercover Daily' + (nkWtdGap > 0 ? '; ' + nkWtdGap + ' belum tercover WTD' : ''), action: 'Lengkapi coverage nonkritis sebelum akhir minggu.' });
+            }
+
+            var line = groupBySite('line', site);
+            var missing = line.filter(function (r) { return r.status === 'missing'; }).length;
+            var mismatch = line.filter(function (r) { return r.status === 'mismatch'; }).length;
+            var outside = line.filter(function (r) { return r.status === 'outside'; }).length;
+            if (missing + mismatch + outside > 0) {
+                findings.push({ p: 2, text: missing + ' belum check-in valid; ' + mismatch + ' beda site; ' + outside + ' di luar roster', action: 'Rekonsiliasi roster, RFID, offsite dan penugasan.' });
+            }
+
+            var ikk = groupBySite('ikk', site);
+            var ikkGap = ikk.filter(function (r) { return !r.complete; }).length;
+            if (ikkGap > 0) {
+                findings.push({ p: 2, text: ikkGap + ' dari ' + ikk.length + ' IKK tanpa record OKK pada IPK terkait', action: 'Verifikasi kewajiban dan rekaman OKK sesuai tahapan pekerjaan.' });
+            }
+
+            var ban = groupBySite('ban', site);
+            var weekly = ban.filter(function (r) { return r.weekly; }).length;
+            var daily = ban.filter(function (r) { return r.daily; }).length;
+            if (weekly + daily > 0) {
+                findings.push({ p: 3, text: weekly + ' potential banned Weekly, ' + daily + ' Daily', action: 'Penuhi kekurangan SAP Daily dan target Weekly sebelum cut-off.' });
+            }
+
+            var rec = groupBySite('rec', site);
+            var due = rec.filter(function (r) { return r.is_due; }).length;
+            if (due > 0) {
+                findings.push({ p: 3, text: due + ' rekomendasi due &lt;3 hari', action: 'Follow-up seluruh PIC berdasarkan due date.' });
+            }
+
+            findings.sort(function (a, b) { return a.p - b.p; });
+            return findings;
+        }
+
+        function renderInsights() {
+            var html = '<div class="sectiontitle">Actionable Insight per Site</div>' +
+                '<p class="sectionsub">Temuan utama dan rekomendasi tindakan berdasarkan gap pada snapshot.</p>' +
+                '<div class="insightgrid">';
+            MATRIX_SITES.forEach(function (site) {
+                var findings = siteFindings(site);
+                if (findings.length === 0) return;
+                var badgeCls = findings[0].p === 1 ? 'p1' : 'p2';
+                var badgeText = findings[0].p === 1 ? 'Prioritas' : 'Perlu follow-up';
+                var expanded = !!STATE.expandedInsight[site];
+                html += '<div class="insightcard">' +
+                    '<div class="ihead"><h4>' + site + '</h4><span class="ibadge ' + badgeCls + '">' + badgeText + '</span></div>' +
+                    '<div class="finding">' + findings[0].text + '</div>' +
+                    '<div class="action">&rarr; ' + findings[0].action + '</div>';
+                if (findings.length > 1) {
+                    html += '<button type="button" class="more" data-toggle-insight="' + site + '">' + (expanded ? '&#9650; Sembunyikan' : '&#9660; ' + (findings.length - 1) + ' insight lainnya') + '</button>';
+                    html += '<div class="morelist' + (expanded ? ' show' : '') + '">';
+                    findings.slice(1).forEach(function (f) {
+                        html += '<div><div class="finding">' + f.text + '</div><div class="action">&rarr; ' + f.action + '</div></div>';
+                    });
+                    html += '</div>';
+                }
+                html += '<button type="button" class="gobtn" data-goto-action="' + site + '">Lihat kebutuhan tindakan &rarr;</button>';
+                html += '</div>';
+            });
+            html += '</div>';
+            return html;
+        }
+
+        function renderProjectAccountability() {
+            var records = (STATE.data.project && STATE.data.project.records) || [];
+            var byPic = {};
+            records.forEach(function (r) {
+                var pic = r.pic || 'Belum ditentukan';
+                if (!byPic[pic]) byPic[pic] = { overdue: 0, due: 0, open: 0 };
+                if (r.state === 'overdue') byPic[pic].overdue++;
+                if (r.state === 'due_lt3') byPic[pic].due++;
+                if (!r.closed) byPic[pic].open++;
+            });
+            var rows = Object.keys(byPic).map(function (pic) { return { pic: pic, overdue: byPic[pic].overdue, due: byPic[pic].due, open: byPic[pic].open }; });
+            rows.sort(function (a, b) { return (b.overdue - a.overdue) || (b.due - a.due) || (b.open - a.open); });
+
+            var html = '<div class="sectiontitle">Project Accountability</div>' +
+                '<p class="sectionsub">Detail PIC untuk item belum closed.</p>' +
+                '<div class="tablewrap"><table><thead><tr><th>PIC</th><th>Overdue</th><th>Due &lt;3 hari</th><th>Open items</th></tr></thead><tbody>';
+            if (rows.length === 0) html += '<tr><td colspan="4">Tidak ada data project.</td></tr>';
+            rows.forEach(function (r) {
+                html += '<tr><td>' + r.pic + '</td>' +
+                    '<td>' + badgeSpan(r.overdue > 0 ? 'bad' : '', r.overdue) + '</td>' +
+                    '<td>' + badgeSpan(r.due > 0 ? 'warn' : '', r.due) + '</td>' +
+                    '<td>' + r.open + '</td></tr>';
+            });
+            html += '</tbody></table></div>';
+            return html;
+        }
+
+        function domainDetailFilteredRows(domainKey) {
+            var d = DOMAINS[domainKey];
+            var records = (STATE.data[domainKey] && STATE.data[domainKey].records) || [];
+            var filters = d.filters || [['all', 'Semua', function () { return true; }]];
+            var activeKey = STATE.detailFilter[domainKey] || filters[0][0];
+            var activeDef = filters.filter(function (f) { return f[0] === activeKey; })[0] || filters[0];
+            var rows = records.filter(activeDef[2]);
+            var search = (STATE.detailSearch[domainKey] || '').trim().toLowerCase();
+            if (search) {
+                rows = rows.filter(function (r) {
+                    return d.columns.some(function (c) {
+                        var v = r[c[0]];
+                        return v !== null && v !== undefined && String(v).toLowerCase().indexOf(search) >= 0;
+                    });
+                });
+            }
+            return rows;
+        }
+
+        function renderDomainDetailTable(domainKey) {
+            var container = document.getElementById('domainDetailTable-' + domainKey);
+            if (!container) return;
+            var d = DOMAINS[domainKey];
+            var rows = domainDetailFilteredRows(domainKey);
+            var html = '<div class="tablewrap"><table class="recordtable"><thead><tr>';
+            d.columns.forEach(function (c) { html += '<th>' + c[1] + '</th>'; });
+            html += '</tr></thead><tbody>';
+            if (rows.length === 0) {
+                html += '<tr><td colspan="' + d.columns.length + '" data-label="">Tidak ada data pada filter/pencarian ini.</td></tr>';
+            }
+            rows.forEach(function (r) {
+                html += '<tr>';
+                d.columns.forEach(function (c) { html += '<td data-label="' + c[1] + '">' + cellHtml(domainKey, c[0], r[c[0]]) + '</td>'; });
+                html += '</tr>';
+            });
+            html += '</tbody></table></div>';
+            container.innerHTML = html;
+        }
+
+        function renderDomainDetailShell(domainKey) {
+            var d = DOMAINS[domainKey];
+            var records = (STATE.data[domainKey] && STATE.data[domainKey].records) || [];
+            var filters = d.filters || [['all', 'Semua', function () { return true; }]];
+            var activeKey = STATE.detailFilter[domainKey] || filters[0][0];
+
+            var html = '<div class="panel" style="margin-bottom:20px;">';
+            html += '<div class="detailtools"><h3 style="margin:0;">' + d.label + ' &middot; Detail data</h3>' +
+                '<button type="button" class="chip" data-csv-domain="' + domainKey + '">CSV &darr;</button></div>';
+            html += '<div class="chips">';
+            filters.forEach(function (f) {
+                var count = records.filter(f[2]).length;
+                html += '<button type="button" class="chip' + (activeKey === f[0] ? ' active' : '') + '" data-detail-filter-domain="' + domainKey + '" data-filter-key="' + f[0] + '">' + f[1] + ' ' + count + '</button>';
+            });
+            html += '</div>';
+            html += '<input type="text" class="searchbox" placeholder="Cari di tabel ' + d.label + '..." data-detail-search-domain="' + domainKey + '" value="' + (STATE.detailSearch[domainKey] || '').replace(/"/g, '&quot;') + '">';
+            html += '<div id="domainDetailTable-' + domainKey + '"></div>';
+            html += '</div>';
+            return html;
+        }
+
+        function downloadCsv(domainKey) {
+            var d = DOMAINS[domainKey];
+            var rows = domainDetailFilteredRows(domainKey);
+            var lines = [d.columns.map(function (c) { return c[1]; }).join(',')];
+            rows.forEach(function (r) {
+                lines.push(d.columns.map(function (c) {
+                    var v = r[c[0]];
+                    if (v === null || v === undefined) v = '';
+                    if (Array.isArray(v)) v = v.join('; ');
+                    return '"' + String(v).replace(/"/g, '""') + '"';
+                }).join(','));
+            });
+            var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = d.label.replace(/[^a-z0-9]+/gi, '_') + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function wireExecutiveEvents() {
+            var main = document.getElementById('main');
+            main.querySelectorAll('[data-domain]').forEach(function (el) {
+                el.addEventListener('click', function () {
+                    STATE.activeDomain = el.getAttribute('data-domain');
+                    renderExecutive();
+                });
+            });
+            main.querySelectorAll('[data-detail-filter-domain]').forEach(function (el) {
+                el.addEventListener('click', function () {
+                    STATE.detailFilter[el.getAttribute('data-detail-filter-domain')] = el.getAttribute('data-filter-key');
+                    renderExecutive();
+                });
+            });
+            main.querySelectorAll('[data-detail-search-domain]').forEach(function (el) {
+                el.addEventListener('input', function () {
+                    STATE.detailSearch[el.getAttribute('data-detail-search-domain')] = el.value;
+                    renderDomainDetailTable(el.getAttribute('data-detail-search-domain'));
+                });
+            });
+            main.querySelectorAll('[data-csv-domain]').forEach(function (el) {
+                el.addEventListener('click', function () { downloadCsv(el.getAttribute('data-csv-domain')); });
+            });
+            main.querySelectorAll('[data-toggle-insight]').forEach(function (el) {
+                el.addEventListener('click', function () {
+                    var site = el.getAttribute('data-toggle-insight');
+                    STATE.expandedInsight[site] = !STATE.expandedInsight[site];
+                    renderExecutive();
+                });
+            });
+            main.querySelectorAll('[data-goto-action]').forEach(function (el) {
+                el.addEventListener('click', function () { setMode('action'); });
+            });
+        }
+
         function renderExecutive() {
             var main = document.getElementById('main');
             var html = '<h2 class="intro">Executive Summary</h2><p class="introsub">Ringkasan KPI lintas 8 domain pada snapshot aktif.</p>';
@@ -404,43 +791,27 @@
                     '<span class="label">' + d.label + '</span>' +
                     '<span class="num ' + valClass + '">' + val + '</span>' +
                     '<span class="desc">' + d.kpiLabel + '</span>' +
-                    (!available ? '<span class="linkline">' + (res.status && res.status.note ? res.status.note : 'belum tersedia') + '</span>' : '') +
+                    '<span class="linkline">' + (!available ? (res.status && res.status.note ? res.status.note : 'belum tersedia') : 'Lihat detail ↗') + '</span>' +
                     '</button>';
             });
             html += '</div>';
 
+            html += renderMatrix();
+            html += renderInsights();
+            html += renderProjectAccountability();
+
+            html += '<div class="sectiontitle">Detail per Domain</div>';
             html += '<div class="chips">';
             DOMAIN_ORDER.forEach(function (key) {
                 html += '<button type="button" class="chip' + (STATE.activeDomain === key ? ' active' : '') + '" data-domain="' + key + '">' + DOMAINS[key].label + '</button>';
             });
             html += '</div>';
 
-            var active = DOMAINS[STATE.activeDomain];
-            var activeRes = STATE.data[STATE.activeDomain] || {};
-            var records = activeRes.records || [];
-            html += '<div class="tablewrap"><table class="recordtable"><thead><tr>';
-            active.columns.forEach(function (c) { html += '<th>' + c[1] + '</th>'; });
-            html += '</tr></thead><tbody>';
-            if (records.length === 0) {
-                html += '<tr><td colspan="' + active.columns.length + '" data-label="">Tidak ada data pada snapshot ini.</td></tr>';
-            }
-            records.forEach(function (r) {
-                html += '<tr>';
-                active.columns.forEach(function (c) {
-                    html += '<td data-label="' + c[1] + '">' + cellHtml(STATE.activeDomain, c[0], r[c[0]]) + '</td>';
-                });
-                html += '</tr>';
-            });
-            html += '</tbody></table></div>';
+            html += renderDomainDetailShell(STATE.activeDomain);
 
             main.innerHTML = html;
-
-            main.querySelectorAll('[data-domain]').forEach(function (el) {
-                el.addEventListener('click', function () {
-                    STATE.activeDomain = el.getAttribute('data-domain');
-                    renderExecutive();
-                });
-            });
+            renderDomainDetailTable(STATE.activeDomain);
+            wireExecutiveEvents();
         }
 
         function collectActionItems() {
