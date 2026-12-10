@@ -422,9 +422,10 @@
         var defs = FILTER_DEFS[m] || [['all', 'Semua', function () { return true; }]];
         var rows = scope(m);
         var active = action ? STATE.gapFilter : STATE.detailFilter;
-        return '<div class="chips" style="margin:12px 0">' + defs.map(function (f) {
-            return '<button class="chip ' + (active === f[0] ? 'active' : '') + '" data-category="' + m + ':' + f[0] + ':' + (action ? 'action' : 'exec') + '">' + esc(f[1]) + '<em>' + cnt(rows, f[2]) + '</em></button>';
-        }).join('') + '</div>';
+        var opts = defs.map(function (f) {
+            return '<option value="' + f[0] + '"' + (active === f[0] ? ' selected' : '') + '>' + esc(f[1]) + ' (' + cnt(rows, f[2]) + ')</option>';
+        }).join('');
+        return '<div class="field" style="max-width:320px;margin:12px 0"><label>Filter detail status</label><select style="width:100%" data-category-select="' + m + ':' + (action ? 'action' : 'exec') + '">' + opts + '</select></div>';
     }
     function moduleSummary(m) {
         return (m === 'line' ? lineSummary() : m === 'coverage' ? coverageBoxes(calc('coverage')) : m === 'inc' ? incSummary() : '') + '<div class="note">' + esc(SCOPE_NOTES[m] || '') + '</div>' + ('<div id="moduleCategory">' + categoryChips(m) + '</div>');
@@ -635,33 +636,33 @@
         var siteSel = $('#siteSel'); if (siteSel) siteSel.addEventListener('change', function () { STATE.site = siteSel.value; STATE.page = 0; STATE.pic = 'all'; render(); });
         var searchInput = $('#search'); if (searchInput) searchInput.addEventListener('input', function () { STATE.search = searchInput.value; STATE.page = 0; STATE.mode === 'executive' ? renderRecords() : renderQueue(); });
         var picSel = $('#pic'); if (picSel) picSel.addEventListener('change', function () { STATE.pic = picSel.value; STATE.page = 0; render(); });
-        // The Action & Gap toolbar's own [data-category] row (#actionToolbarCategory, shown
+        // The Action & Gap toolbar's own [data-category-select] row (#actionToolbarCategory, shown
         // when a single module is selected) is only ever (re)created by a full renderAction()
         // call, so it's bound once here, not by wireRecordControls() (which would otherwise
         // re-bind it on every renderQueue()-only update — e.g. each search keystroke — stacking
         // up duplicate listeners).
         var toolbarCategory = $('#actionToolbarCategory');
-        if (toolbarCategory) toolbarCategory.querySelectorAll('[data-category]').forEach(categoryChipHandler);
+        if (toolbarCategory) toolbarCategory.querySelectorAll('[data-category-select]').forEach(categorySelectHandler);
         // renderExecutive()/renderAction() (called just before this, from render()) always end
         // with renderRecords()/renderQueue(), which already call wireRecordControls()
         // themselves — calling it again here would double-bind listeners onto those same,
         // still-fresh nodes.
     }
 
-    function categoryChipHandler(el) {
+    function categorySelectHandler(el) {
         if (!el) return;
-        el.addEventListener('click', function () { var parts = el.getAttribute('data-category').split(':'); STATE.page = 0; if (parts[2] === 'action') { STATE.amod = parts[0]; STATE.gapFilter = parts[1]; render(); } else { STATE.detailFilter = parts[1]; renderRecords(); } });
+        el.addEventListener('change', function () { var parts = el.getAttribute('data-category-select').split(':'); STATE.page = 0; if (parts[1] === 'action') { STATE.amod = parts[0]; STATE.gapFilter = el.value; render(); } else { STATE.detailFilter = el.value; renderRecords(); } });
     }
 
-    // [data-category] chips inside #moduleCategory/#queue, the #pagesize select and [data-page]
-    // prev/next buttons are all regenerated (fresh DOM nodes) on every renderRecords()/
-    // renderQueue() call, not just on a full render() — re-querying and re-binding here each
-    // time is therefore always correct and never double-attaches, unlike calling the full
-    // wireEvents() would for elements (like #search) that persist unchanged across a partial
-    // re-render. The Action & Gap toolbar's OWN [data-category] row (outside #queue) is bound
-    // once by wireEvents() instead — see there for why.
+    // [data-category-select] dropdowns inside #moduleCategory/#queue, the #pagesize select and
+    // [data-page] prev/next buttons are all regenerated (fresh DOM nodes) on every
+    // renderRecords()/renderQueue() call, not just on a full render() — re-querying and
+    // re-binding here each time is therefore always correct and never double-attaches, unlike
+    // calling the full wireEvents() would for elements (like #search) that persist unchanged
+    // across a partial re-render. The Action & Gap toolbar's OWN [data-category-select] row
+    // (outside #queue) is bound once by wireEvents() instead — see there for why.
     function wireRecordControls() {
-        document.querySelectorAll('#moduleCategory [data-category], #queue [data-category]').forEach(categoryChipHandler);
+        document.querySelectorAll('#moduleCategory [data-category-select], #queue [data-category-select]').forEach(categorySelectHandler);
         var pagesizeSel = $('#pagesize'); if (pagesizeSel) pagesizeSel.addEventListener('change', function () { STATE.pageSize = Number(pagesizeSel.value); STATE.page = 0; renderRecords(); });
         $('#main').querySelectorAll('[data-page]').forEach(function (el) { el.addEventListener('click', function () { STATE.page += el.getAttribute('data-page') === 'next' ? 1 : -1; STATE.mode === 'executive' ? renderRecords() : renderQueue(); }); });
     }
