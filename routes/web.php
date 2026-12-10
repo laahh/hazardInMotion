@@ -145,6 +145,9 @@ require __DIR__ . '/Hsecm/hsecm.php';
 // ISC MOI immersive site: publik, tanpa login
 require __DIR__ . '/Isc/isc-public.php';
 
+// OHS Intelligence Center: tanpa login
+require __DIR__.'/OhsIntelligence/ohs_intelligence_public.php';
+
 // Define a group of routes with 'auth' middleware applied
 Route::middleware(['auth', 'evaluasi-well.mitra-only'])->group(function () {
     // Define a GET route for the root URL ('/')
