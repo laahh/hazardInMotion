@@ -1,6 +1,47 @@
 @extends('layouts.masterOase')
 
 @section('title', 'Execution - ' . $event->event_code)
+
+@section('css')
+<style>
+    .oase-checklist-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.25rem;
+        align-items: flex-end;
+        justify-content: space-between;
+        padding-bottom: 1rem;
+        margin-bottom: 1rem;
+        border-bottom: 1px solid var(--oase-stroke, #e5e7eb);
+    }
+    .oase-checklist-toolbar__select { min-width: 240px; flex: 0 0 auto; }
+    .oase-checklist-toolbar__meta { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+    .oase-meta-item__label { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; color: #6c757d; margin-bottom: 2px; }
+    .oase-meta-item__value { display: block; font-weight: 600; font-size: 13.5px; }
+    .oase-meta-item--stat .oase-meta-item__value { font-size: 20px; font-weight: 700; line-height: 1; }
+
+    .oase-level-legend { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+    .oase-level-pill {
+        display: inline-flex; align-items: center; gap: .35rem;
+        padding: .35rem .75rem; border-radius: 999px; color: #fff;
+        font-size: 12.5px; font-weight: 600;
+    }
+    .oase-level-pill b { font-weight: 700; }
+    .oase-level-pill--red { background: #ef4444; }
+    .oase-level-pill--yellow { background: #f59e0b; }
+    .oase-level-pill--blue { background: #3b82f6; }
+    .oase-level-pill--green { background: #22c55e; }
+
+    .oase-checklist-table thead th { background: #f8f9fb; font-size: 11.5px; text-transform: uppercase; letter-spacing: .02em; color: #6c757d; }
+    .oase-checklist-table tbody tr.table-light td { background: #f1f3f6; font-size: 12.5px; }
+
+    .oase-checklist-empty { display: none; text-align: center; padding: 2.5rem 1rem; color: #9ca3af; }
+    .oase-checklist-empty svg { width: 30px; height: 30px; opacity: .5; }
+
+    .oase-stepper-nav .step-nav-btn { min-width: 140px; }
+</style>
+@endsection
+
 @section('content')
 <div class="page-header">
     <div class="row align-items-start">
@@ -44,9 +85,9 @@
                 <span class="text-muted small">Formulir Operasional Assessment &amp; Spesifik Observation — isi dulu sebelum mendaftarkan Finding</span>
             </div>
             <div class="card-body">
-                <div class="row g-3 mb-3">
-                    <div class="col-md-4">
-                        <label class="form-label small">Master Checklist</label>
+                <div class="oase-checklist-toolbar">
+                    <div class="oase-checklist-toolbar__select">
+                        <label class="form-label small mb-1">Master Checklist</label>
                         <select id="checklist-select" name="checklist_id" class="form-select">
                             <option value="">— Tidak pakai checklist —</option>
                             @foreach($checklists as $c)
@@ -54,31 +95,35 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label small d-block mb-1">Assessor</label>
-                        <span class="fw-semibold">{{ $event->assessor_name }}</span>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small d-block mb-1">Tanggal</label>
-                        <span class="fw-semibold">{{ optional($event->actual_date)->format('d/m/Y') ?: '—' }}</span>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small d-block mb-1">Lokasi</label>
-                        <span class="fw-semibold">{{ $event->site }} &middot; {{ $event->company }}</span>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small d-block mb-1">Hasil</label>
-                        <span class="fw-semibold" id="checklist-hasil-pct">&mdash;</span>
+                    <div class="oase-checklist-toolbar__meta">
+                        <div class="oase-meta-item">
+                            <span class="oase-meta-item__label">Assessor</span>
+                            <span class="oase-meta-item__value">{{ $event->assessor_name }}</span>
+                        </div>
+                        <div class="oase-meta-item">
+                            <span class="oase-meta-item__label">Tanggal</span>
+                            <span class="oase-meta-item__value">{{ optional($event->actual_date)->format('d/m/Y') ?: '—' }}</span>
+                        </div>
+                        <div class="oase-meta-item">
+                            <span class="oase-meta-item__label">Lokasi</span>
+                            <span class="oase-meta-item__value">{{ $event->site }} &middot; {{ $event->company }}</span>
+                        </div>
+                        <div class="oase-meta-item oase-meta-item--stat">
+                            <span class="oase-meta-item__label">Hasil</span>
+                            <span class="oase-meta-item__value" id="checklist-hasil-pct">&mdash;</span>
+                        </div>
                     </div>
                 </div>
-                <div class="d-flex gap-2 mb-3 flex-wrap">
-                    <span class="badge" style="background:#ef4444" id="count-red">Red: 0</span>
-                    <span class="badge" style="background:#f59e0b" id="count-yellow">Yellow: 0</span>
-                    <span class="badge" style="background:#3b82f6" id="count-blue">Blue: 0</span>
-                    <span class="badge" style="background:#22c55e" id="count-green">Green: 0</span>
+
+                <div class="oase-level-legend">
+                    <span class="oase-level-pill oase-level-pill--red" id="count-red">Red <b>0</b></span>
+                    <span class="oase-level-pill oase-level-pill--yellow" id="count-yellow">Yellow <b>0</b></span>
+                    <span class="oase-level-pill oase-level-pill--blue" id="count-blue">Blue <b>0</b></span>
+                    <span class="oase-level-pill oase-level-pill--green" id="count-green">Green <b>0</b></span>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-bordered table-sm align-middle mb-0">
+
+                <div class="table-responsive" id="checklist-table-wrap">
+                    <table class="table table-bordered table-sm align-middle mb-0 oase-checklist-table">
                         <thead>
                             <tr>
                                 <th style="width:48px">No.</th>
@@ -93,7 +138,10 @@
                         <tbody id="checklist-answer-body"></tbody>
                     </table>
                 </div>
-                <p class="text-muted small mb-0 mt-2" id="checklist-empty-hint">Pilih Master Checklist untuk menampilkan daftar pertanyaan.</p>
+                <div class="oase-checklist-empty" id="checklist-empty-hint">
+                    <i data-feather="clipboard"></i>
+                    <p class="mb-0 mt-2 small" id="checklist-empty-hint-text">Pilih Master Checklist untuk menampilkan daftar pertanyaan.</p>
+                </div>
             </div>
         </div>
     </div>
@@ -117,6 +165,43 @@
     </div>
 
     <div class="step-pane" data-step-pane="3" style="display:none">
+        <div class="card panel-card mb-3">
+            <div class="card-header pb-0">
+                <h5>Ringkasan</h5>
+                <span class="text-muted small">Rekap Checklist &amp; Finding yang sudah diisi — cek lagi sebelum Simpan</span>
+            </div>
+            <div class="card-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label small d-block mb-1">Master Checklist</label>
+                        <span class="fw-semibold" id="summary-checklist-name">&mdash;</span>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small d-block mb-1">Hasil Checklist</label>
+                        <span class="fw-semibold" id="summary-checklist-hasil">&mdash;</span>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small d-block mb-1">Sebaran Level</label>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <span class="badge" style="background:#ef4444" id="summary-count-red">Red: 0</span>
+                            <span class="badge" style="background:#f59e0b" id="summary-count-yellow">Yellow: 0</span>
+                            <span class="badge" style="background:#3b82f6" id="summary-count-blue">Blue: 0</span>
+                            <span class="badge" style="background:#22c55e" id="summary-count-green">Green: 0</span>
+                        </div>
+                    </div>
+                </div>
+                <label class="form-label small d-block mb-1">Daftar Finding (<span id="summary-findings-count">0</span>)</label>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm align-middle mb-0">
+                        <thead>
+                            <tr><th style="width:48px">No.</th><th>Deskripsi Temuan</th><th style="width:140px">PEEPO</th><th style="width:140px">Risk</th></tr>
+                        </thead>
+                        <tbody id="summary-findings-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
         <div class="card panel-card mb-3">
             <div class="card-header pb-0">
                 <h5>Aktualisasi</h5>
@@ -379,10 +464,10 @@
             });
         });
 
-        document.getElementById('count-red').textContent = 'Red: ' + counts.Red;
-        document.getElementById('count-yellow').textContent = 'Yellow: ' + counts.Yellow;
-        document.getElementById('count-blue').textContent = 'Blue: ' + counts.Blue;
-        document.getElementById('count-green').textContent = 'Green: ' + counts.Green;
+        document.querySelector('#count-red b').textContent = counts.Red;
+        document.querySelector('#count-yellow b').textContent = counts.Yellow;
+        document.querySelector('#count-blue b').textContent = counts.Blue;
+        document.querySelector('#count-green b').textContent = counts.Green;
 
         const pct = hasilCount > 0 ? Math.round((hasilSum / hasilCount) * 100) : null;
         document.getElementById('checklist-hasil-pct').textContent = pct === null ? '—' : pct + '%';
@@ -424,21 +509,28 @@
         return row;
     }
 
+    function showChecklistEmptyState(message) {
+        document.getElementById('checklist-table-wrap').style.display = 'none';
+        const hint = document.getElementById('checklist-empty-hint');
+        hint.style.display = '';
+        document.getElementById('checklist-empty-hint-text').textContent = message;
+    }
+
     function renderChecklist(checklistId) {
         const body = document.getElementById('checklist-answer-body');
-        const hint = document.getElementById('checklist-empty-hint');
         body.innerHTML = '';
 
         const checklist = allChecklists.find((c) => String(c.id) === String(checklistId));
         if (!checklist) {
-            hint.style.display = '';
+            showChecklistEmptyState('Pilih Master Checklist untuk menampilkan daftar pertanyaan.');
             updateChecklistSummary();
             return;
         }
-        hint.style.display = 'none';
 
+        let totalItems = 0;
         Object.keys(peepoLabels).forEach((peepo) => {
             const items = checklist.items[peepo] || [];
+            totalItems += items.length;
             if (!items.length) return;
 
             const headerRow = document.createElement('tr');
@@ -448,6 +540,13 @@
 
             items.forEach((item, i) => body.appendChild(buildAnswerRow(item, i + 1)));
         });
+
+        if (totalItems === 0) {
+            showChecklistEmptyState('Master Checklist "' + checklist.name + '" belum punya pertanyaan. Tambahkan dulu di halaman Master Checklist.');
+        } else {
+            document.getElementById('checklist-table-wrap').style.display = '';
+            document.getElementById('checklist-empty-hint').style.display = 'none';
+        }
 
         window.oaseSelect2(body);
         updateChecklistSummary();
@@ -480,6 +579,50 @@
         document.getElementById('btn-step-prev').style.display = step > 1 ? '' : 'none';
         document.getElementById('btn-step-next').style.display = step < totalSteps ? '' : 'none';
         document.getElementById('btn-step-submit').style.display = step === totalSteps ? '' : 'none';
+
+        if (step === totalSteps) renderSummary();
+    }
+
+    function escapeHtml(value) {
+        const div = document.createElement('div');
+        div.textContent = value ?? '';
+        return div.innerHTML;
+    }
+
+    // Ringkasan dihitung ULANG dari isi form saat ini (bukan disimpan
+    // terpisah) tiap kali masuk step 3 — supaya selalu mencerminkan hasil
+    // edit terbaru di step Checklist & Finding, termasuk baris yang baru
+    // ditambah/dihapus.
+    function renderSummary() {
+        const checklistSelect = document.getElementById('checklist-select');
+        const checklistOption = checklistSelect.selectedOptions[0];
+        document.getElementById('summary-checklist-name').textContent = checklistOption && checklistOption.value ? checklistOption.textContent : 'Tidak pakai checklist';
+        document.getElementById('summary-checklist-hasil').textContent = document.getElementById('checklist-hasil-pct').textContent;
+        document.getElementById('summary-count-red').textContent = document.getElementById('count-red').textContent;
+        document.getElementById('summary-count-yellow').textContent = document.getElementById('count-yellow').textContent;
+        document.getElementById('summary-count-blue').textContent = document.getElementById('count-blue').textContent;
+        document.getElementById('summary-count-green').textContent = document.getElementById('count-green').textContent;
+
+        const findingRows = document.querySelectorAll('#findings-wrap .finding-row');
+        document.getElementById('summary-findings-count').textContent = findingRows.length;
+
+        const body = document.getElementById('summary-findings-body');
+        body.innerHTML = '';
+        if (!findingRows.length) {
+            body.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Belum ada finding</td></tr>';
+            return;
+        }
+
+        findingRows.forEach((row, i) => {
+            const description = row.querySelector('textarea[name$="[description]"]')?.value || '—';
+            const peepo = row.querySelector('select[name$="[peepo]"]')?.value || '—';
+            const risk = row.querySelector('select[name$="[risk]"]')?.value || '—';
+            const isCritical = row.querySelector('input[name$="[critical_flag]"]')?.checked;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${i + 1}</td><td>${escapeHtml(description)}</td><td>${escapeHtml(peepo)}</td><td>${escapeHtml(risk)}${isCritical ? ' <span class="badge bg-danger">Critical</span>' : ''}</td>`;
+            body.appendChild(tr);
+        });
     }
 
     document.querySelectorAll('.step-nav-btn').forEach((btn) => {

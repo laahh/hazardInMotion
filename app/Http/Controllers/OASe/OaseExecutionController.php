@@ -83,10 +83,18 @@ class OaseExecutionController extends Controller
             ->map(fn (OaseMasterChecklist $c) => [
                 'id' => $c->id,
                 'name' => $c->name,
-                'items' => $c->items->groupBy('peepo')->map(fn ($items) => $items->map(fn ($i) => [
-                    'id' => $i->id,
-                    'pertanyaan' => $i->pertanyaan,
-                ])->values()),
+                // Kunci peepo SENGAJA disamakan terhadap seluruh kategori
+                // OasePeepoCategory (bukan cuma groupBy('peepo') apa adanya),
+                // supaya checklist yang belum punya pertanyaan sama sekali
+                // tetap serialize jadi JSON object (bukan array kosong []
+                // yang bikin akses checklist.items['People'] di JS gagal diam-diam).
+                'items' => collect(\App\Enums\OasePeepoCategory::cases())->mapWithKeys(
+                    fn ($cat) => [$cat->value => $c->items->where('peepo', $cat->value)->map(fn ($i) => [
+                        'id' => $i->id,
+                        'pertanyaan' => $i->pertanyaan,
+                    ])->values()]
+                ),
+                'item_count' => $c->items->count(),
             ]);
 
         $existingAnswers = $event->checklistAnswers->keyBy('master_checklist_item_id')->map(fn (OaseChecklistAnswer $a) => [
