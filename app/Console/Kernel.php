@@ -53,6 +53,12 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping(120)
             ->appendOutputTo(storage_path('logs/peta-risiko-sync.log'));
 
+        $schedule->command('ohs-intelligence:sync')
+            ->timezone('Asia/Makassar')
+            ->everyFifteenMinutes()
+            ->withoutOverlapping(120)
+            ->appendOutputTo(storage_path('logs/ohs-intelligence-sync.log'));
+
         // Supervisory alert log: perbarui data alert 3x sehari (pagi, siang, sore) timezone Asia/Makassar
         $schedule->command('supervisory:update-alert-log')
             ->timezone('Asia/Makassar')
