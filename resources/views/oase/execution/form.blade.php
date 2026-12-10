@@ -523,6 +523,12 @@
         body.innerHTML = '';
 
         const checklist = allChecklists.find((c) => String(c.id) === String(checklistId));
+        // DEBUG SEMENTARA — hapus setelah ketemu akar masalahnya.
+        console.log('[debug checklist]', {
+            checklistId,
+            found: !!checklist,
+            allChecklists: allChecklists.map((c) => ({ id: c.id, name: c.name, item_count: c.item_count })),
+        });
         if (!checklist) {
             showChecklistEmptyState('Pilih Master Checklist untuk menampilkan daftar pertanyaan.');
             updateChecklistSummary();
