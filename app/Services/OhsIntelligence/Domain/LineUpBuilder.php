@@ -392,6 +392,7 @@ class LineUpBuilder
                     'checkin_time' => $r['checkin_time'],
                     'rfid_site' => $r['rfid_site'],
                     'offsite_reason' => $r['offsite_reason'],
+                    'planned' => $r['planned'],
                     'note' => null,
                 ]),
                 'created_at' => $now,

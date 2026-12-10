@@ -305,6 +305,7 @@ class LineUpBuilderTest extends TestCase
         $this->assertSame('2026-12-10 07:22:00', $record['checkin_time']);
         $this->assertSame('PMO', $record['rfid_site']);
         $this->assertSame('Sakit', $record['offsite_reason']);
+        $this->assertTrue($record['planned']);
     }
 
     public function test_l15_payload_offsite_reason_is_null_when_no_offsite_row(): void
