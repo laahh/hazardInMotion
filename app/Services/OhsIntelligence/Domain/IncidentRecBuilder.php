@@ -202,8 +202,12 @@ class IncidentRecBuilder
     private function aggregateSql(string $refDate): string
     {
         $ref = RfidClickHouseClient::quote($refDate);
-        $scopeStart = RfidClickHouseClient::quote(self::SCOPE_START);
 
+        // Live ClickHouse check (2026-12-10): 270 of 418 real OPEN rows carry a Target_Waktu
+        // before 2026-01-01 — old target dates on items still unresolved today, so already
+        // overdue. A `Target_Waktu >= SCOPE_START` floor here silently dropped every one of
+        // them from the KPI (open_total 418->148, open_overdue 291->21): an item does not
+        // stop being open just because its original target predates this reporting year.
         return <<<SQL
             WITH i AS (
              SELECT No_Kecelakaan,any(site) AS site
@@ -225,7 +229,6 @@ class IncidentRecBuilder
              countIf(Status_Perbaikan='OPEN' AND Target_Waktu IS NULL) AS open_missing_target,
              countIf(Status_Perbaikan IS NULL) AS unknown_status
             FROM a LEFT JOIN i ON a.No_Kecelakaan=i.No_Kecelakaan
-            WHERE Target_Waktu>=toDateTime({$scopeStart}) OR Target_Waktu IS NULL
             GROUP BY site ORDER BY site
             SQL;
     }

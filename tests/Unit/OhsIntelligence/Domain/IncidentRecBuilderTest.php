@@ -165,6 +165,21 @@ class IncidentRecBuilderTest extends TestCase
         $this->assertSame(725, (int) $this->metric('ALL', 'inc_closed_op'));
     }
 
+    public function test_i09_aggregate_sql_does_not_scope_open_counts_by_target_year(): void
+    {
+        // Live ClickHouse validation 2026-12-10: obds.bep_vw_beinvestigasi_tindakan_perbaikan
+        // has 418 Status_Perbaikan='OPEN' rows total; 270 of them carry a Target_Waktu before
+        // 2026-01-01 (old target dates on items still unresolved today, so already overdue).
+        // A `Target_Waktu >= 2026-01-01` floor on the aggregate silently dropped all 270,
+        // undercounting the KPI open_total 418->148 and open_overdue 291->21 — confirmed
+        // against live ClickHouse, not derivable from the fake-HTTP tests above.
+        $method = new \ReflectionMethod(IncidentRecBuilder::class, 'aggregateSql');
+        $method->setAccessible(true);
+        $sql = $method->invoke(new IncidentRecBuilder(), '2026-12-10');
+
+        $this->assertStringNotContainsString('2026-01-01', $sql);
+    }
+
     public function test_i08_dq_unknown_status_is_not_action(): void
     {
         $this->fake(aggregate: [], detail: [
