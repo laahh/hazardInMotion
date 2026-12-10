@@ -38,7 +38,32 @@
     .oase-checklist-empty { display: none; text-align: center; padding: 2.5rem 1rem; color: #9ca3af; }
     .oase-checklist-empty svg { width: 30px; height: 30px; opacity: .5; }
 
-    .oase-stepper-nav .step-nav-btn { min-width: 140px; }
+    .oase-stepper-nav { display: flex; align-items: center; margin-bottom: 1.5rem; }
+    .step-nav-btn {
+        display: flex; align-items: center; gap: .65rem;
+        background: none; border: none; padding: .35rem .5rem .35rem .25rem; cursor: pointer;
+        border-radius: 10px;
+    }
+    .step-nav-btn:hover { background: rgba(0, 0, 0, .035); }
+    .step-nav-btn__circle {
+        display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        width: 32px; height: 32px; border-radius: 50%;
+        border: 2px solid #d7dbe0; background: #fff; color: #9aa0a6;
+        font-weight: 700; font-size: 13.5px; transition: all .15s ease;
+    }
+    .step-nav-btn__text { display: flex; flex-direction: column; line-height: 1.15; text-align: left; }
+    .step-nav-btn__eyebrow { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #9aa0a6; font-weight: 600; }
+    .step-nav-btn__title { font-size: 13.5px; font-weight: 600; color: #9aa0a6; }
+
+    .step-nav-btn.is-active .step-nav-btn__circle { border-color: #d97706; background: #d97706; color: #fff; }
+    .step-nav-btn.is-active .step-nav-btn__eyebrow { color: #d97706; }
+    .step-nav-btn.is-active .step-nav-btn__title { color: #1f2937; }
+
+    .step-nav-btn.is-done .step-nav-btn__circle { border-color: #22c55e; background: #22c55e; color: #fff; }
+    .step-nav-btn.is-done .step-nav-btn__title { color: #1f2937; }
+
+    .step-nav-connector { flex: 1 1 32px; max-width: 72px; height: 2px; background: #d7dbe0; margin: 0 .25rem; transition: background .2s ease; }
+    .step-nav-connector.is-done { background: #22c55e; }
 </style>
 @endsection
 
@@ -68,10 +93,30 @@
     sedang disembunyikan (display:none) otomatis dibebaskan dari constraint
     validation browser, jadi tidak memblokir submit di step lain.
 --}}
-<div class="d-flex gap-2 mb-3 oase-stepper-nav">
-    <button type="button" class="btn btn-outline-primary step-nav-btn active" data-step="1">1. Checklist</button>
-    <button type="button" class="btn btn-outline-primary step-nav-btn" data-step="2">2. Finding</button>
-    <button type="button" class="btn btn-outline-primary step-nav-btn" data-step="3">3. Aktualisasi</button>
+<div class="oase-stepper-nav">
+    <button type="button" class="step-nav-btn" data-step="1">
+        <span class="step-nav-btn__circle">1</span>
+        <span class="step-nav-btn__text">
+            <span class="step-nav-btn__eyebrow">Langkah 1</span>
+            <span class="step-nav-btn__title">Checklist</span>
+        </span>
+    </button>
+    <span class="step-nav-connector" data-connector="1"></span>
+    <button type="button" class="step-nav-btn" data-step="2">
+        <span class="step-nav-btn__circle">2</span>
+        <span class="step-nav-btn__text">
+            <span class="step-nav-btn__eyebrow">Langkah 2</span>
+            <span class="step-nav-btn__title">Finding</span>
+        </span>
+    </button>
+    <span class="step-nav-connector" data-connector="2"></span>
+    <button type="button" class="step-nav-btn" data-step="3">
+        <span class="step-nav-btn__circle">3</span>
+        <span class="step-nav-btn__text">
+            <span class="step-nav-btn__eyebrow">Langkah 3</span>
+            <span class="step-nav-btn__title">Aktualisasi</span>
+        </span>
+    </button>
 </div>
 
 <form method="POST" action="{{ route('oase.execution.update', $event) }}">
@@ -581,9 +626,14 @@
     // tidak ikut constraint validation browser (lihat komentar di atas form).
     const totalSteps = 3;
     let currentStep = 1;
+    // Langkah terjauh yang sudah pernah dibuka — dipakai untuk tanda "selesai"
+    // (centang hijau) di stepper, supaya progres tetap kelihatan walau user
+    // kembali ke langkah sebelumnya (bukan cuma menandai posisi saat ini).
+    let maxStepVisited = 1;
 
     function showStep(step) {
         currentStep = step;
+        maxStepVisited = Math.max(maxStepVisited, step);
 
         document.querySelectorAll('.step-pane').forEach((pane) => {
             const isTarget = Number(pane.dataset.stepPane) === step;
@@ -593,9 +643,21 @@
             // masterOase.blade.php) — re-init begitu pane-nya kelihatan.
             if (isTarget) window.oaseSelect2(pane);
         });
+
         document.querySelectorAll('.step-nav-btn').forEach((btn) => {
-            btn.classList.toggle('active', Number(btn.dataset.step) === step);
+            const btnStep = Number(btn.dataset.step);
+            const isDone = btnStep < maxStepVisited;
+            const isActive = btnStep === step;
+            btn.classList.toggle('is-active', isActive);
+            btn.classList.toggle('is-done', isDone && !isActive);
+            btn.querySelector('.step-nav-btn__circle').innerHTML = (isDone && !isActive)
+                ? '<i data-feather="check" style="width:15px;height:15px"></i>'
+                : String(btnStep);
         });
+        document.querySelectorAll('.step-nav-connector').forEach((line) => {
+            line.classList.toggle('is-done', Number(line.dataset.connector) < maxStepVisited);
+        });
+        if (window.feather) feather.replace();
 
         document.getElementById('btn-step-prev').style.display = step > 1 ? '' : 'none';
         document.getElementById('btn-step-next').style.display = step < totalSteps ? '' : 'none';
@@ -651,6 +713,7 @@
     });
     document.getElementById('btn-step-prev').addEventListener('click', () => showStep(Math.max(1, currentStep - 1)));
     document.getElementById('btn-step-next').addEventListener('click', () => showStep(Math.min(totalSteps, currentStep + 1)));
+    showStep(1);
 
     let findingIndex = 0;
 
