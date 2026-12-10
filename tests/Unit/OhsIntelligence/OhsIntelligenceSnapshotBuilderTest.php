@@ -72,4 +72,26 @@ class OhsIntelligenceSnapshotBuilderTest extends TestCase
         $this->assertSame(1, $rows[0]->revision);
         $this->assertSame(2, $rows[1]->revision);
     }
+
+    public function test_week_start_for_thursday_work_date_resolves_to_preceding_sunday(): void
+    {
+        $bodies = [];
+        Http::fake(function ($request) use (&$bodies) {
+            $bodies[] = $request->body();
+
+            return Http::response('', 200);
+        });
+
+        // 2026-12-10 is a Thursday; notifwa.md §6.3/§6.1 defines the week as
+        // Sunday-start (toStartOfWeek(date,0)), so W50 must resolve to 2026-12-06,
+        // not the ISO Monday 2026-12-07.
+        (new OhsIntelligenceSnapshotBuilder())->build('2026-12-10', 1, 'awal');
+
+        $weeklyBodies = array_filter($bodies, fn ($body) => str_contains($body, 'minggu mulai'));
+        $this->assertNotEmpty($weeklyBodies, 'expected at least one BeARC weekly query to be sent');
+        foreach ($weeklyBodies as $body) {
+            $this->assertStringContainsString('2026-12-06', $body);
+            $this->assertStringNotContainsString('2026-12-07', $body);
+        }
+    }
 }

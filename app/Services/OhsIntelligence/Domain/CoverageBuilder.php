@@ -34,7 +34,7 @@ class CoverageBuilder
                 'sap_daily' => $sapDaily,
                 'last_sap' => $row['last_sap'] ?? null,
                 'wgap' => $sapWtd === 0,
-                'dgap' => $critical && $sapDaily === 0,
+                'dgap' => $sapDaily === 0,
             ];
         }, $rows);
 
@@ -85,6 +85,10 @@ class CoverageBuilder
             $noncriticalTotal = count(array_filter($group, fn ($l) => ! $l['critical']));
             $noncriticalCoveredWtd = count(array_filter($group, fn ($l) => ! $l['critical'] && $l['sap_wtd'] > 0));
             $criticalCoveredDaily = count(array_filter($group, fn ($l) => $l['critical'] && $l['sap_daily'] > 0));
+            $noncriticalCoveredDaily = count(array_filter($group, fn ($l) => ! $l['critical'] && $l['sap_daily'] > 0));
+            $totalLocations = $criticalTotal + $noncriticalTotal;
+            $overallWtd = $criticalCoveredWtd + $noncriticalCoveredWtd;
+            $overallDaily = $criticalCoveredDaily + $noncriticalCoveredDaily;
 
             $metrics = [
                 'coverage_critical_total' => $criticalTotal,
@@ -95,9 +99,17 @@ class CoverageBuilder
                 'coverage_gap_noncritical_wtd' => $noncriticalTotal - $noncriticalCoveredWtd,
                 'coverage_critical_covered_daily' => $criticalCoveredDaily,
                 'coverage_gap_critical_daily' => $criticalTotal - $criticalCoveredDaily,
+                'coverage_noncritical_covered_daily' => $noncriticalCoveredDaily,
+                'coverage_gap_noncritical_daily' => $noncriticalTotal - $noncriticalCoveredDaily,
                 'coverage_critical_wtd_pct' => $criticalTotal > 0 ? round($criticalCoveredWtd / $criticalTotal * 100, 2) : null,
                 'coverage_noncritical_wtd_pct' => $noncriticalTotal > 0 ? round($noncriticalCoveredWtd / $noncriticalTotal * 100, 2) : null,
                 'coverage_critical_daily_pct' => $criticalTotal > 0 ? round($criticalCoveredDaily / $criticalTotal * 100, 2) : null,
+                'coverage_noncritical_daily_pct' => $noncriticalTotal > 0 ? round($noncriticalCoveredDaily / $noncriticalTotal * 100, 2) : null,
+                'coverage_total_locations' => $totalLocations,
+                'coverage_overall_wtd' => $overallWtd,
+                'coverage_overall_daily' => $overallDaily,
+                'coverage_overall_wtd_pct' => $totalLocations > 0 ? round($overallWtd / $totalLocations * 100, 2) : null,
+                'coverage_overall_daily_pct' => $totalLocations > 0 ? round($overallDaily / $totalLocations * 100, 2) : null,
             ];
 
             $rows = [];

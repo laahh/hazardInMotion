@@ -30,7 +30,7 @@ class OhsIntelligenceSnapshotBuilder
         $cutoffLocal = $nowLocal->format('Y-m-d H:i:s');
         $dayStartLocal = $workDate.' 00:00:00';
         $dayEndLocal = Carbon::parse($workDate)->addDay()->format('Y-m-d').' 00:00:00';
-        $weekStartLocal = Carbon::parse($workDate)->startOfWeek(Carbon::MONDAY)->format('Y-m-d').' 00:00:00';
+        $weekStartLocal = Carbon::parse($workDate)->startOfWeek(Carbon::SUNDAY)->format('Y-m-d').' 00:00:00';
 
         $shiftEndForUtc = $nowLocal->lt(Carbon::parse($shiftEndLocal, 'Asia/Makassar')) ? $cutoffLocal : $shiftEndLocal;
         $shiftStartUtc = Carbon::parse($shiftStartLocal, 'Asia/Makassar')->timezone('UTC')->format('Y-m-d H:i:s');

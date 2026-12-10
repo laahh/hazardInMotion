@@ -78,8 +78,11 @@ class CoverageBuilderTest extends TestCase
         $this->assertTrue($record['dgap']);
     }
 
-    public function test_noncritical_has_no_daily_gap_concept(): void
+    public function test_noncritical_daily_gap_is_tracked(): void
     {
+        // notifwa.md §8.3 defines 4 gap categories including
+        // "noncritdaily: Area Non Kritis Tidak Tercover Daily" — dgap must
+        // apply to noncritical locations too, not only critical ones.
         $this->fake([
             ['detail_id' => 4, 'site' => 'GMO', 'detail' => 'Y', 'critical' => 0, 'sap_wtd' => 0, 'sap_daily' => 0],
         ]);
@@ -88,6 +91,41 @@ class CoverageBuilderTest extends TestCase
 
         $record = $this->record('4');
         $this->assertTrue($record['wgap']);
+        $this->assertTrue($record['dgap']);
+    }
+
+    public function test_noncritical_covered_daily_has_no_gap(): void
+    {
+        $this->fake([
+            ['detail_id' => 5, 'site' => 'GMO', 'detail' => 'Z', 'critical' => 0, 'sap_wtd' => 1, 'sap_daily' => 1],
+        ]);
+
+        (new CoverageBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-06 00:00:00', '2026-12-10 10:18:00', '2026-12-10 00:00:00', '2026-12-11 00:00:00');
+
+        $record = $this->record('5');
+        $this->assertFalse($record['wgap']);
         $this->assertFalse($record['dgap']);
+    }
+
+    public function test_metrics_include_noncritical_daily_and_overall_combined(): void
+    {
+        $this->fake([
+            ['detail_id' => 6, 'site' => 'GMO', 'detail' => 'K1', 'critical' => 1, 'sap_wtd' => 1, 'sap_daily' => 1],
+            ['detail_id' => 7, 'site' => 'GMO', 'detail' => 'K2', 'critical' => 1, 'sap_wtd' => 0, 'sap_daily' => 0],
+            ['detail_id' => 8, 'site' => 'GMO', 'detail' => 'N1', 'critical' => 0, 'sap_wtd' => 1, 'sap_daily' => 1],
+            ['detail_id' => 9, 'site' => 'GMO', 'detail' => 'N2', 'critical' => 0, 'sap_wtd' => 1, 'sap_daily' => 0],
+        ]);
+
+        (new CoverageBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-06 00:00:00', '2026-12-10 10:18:00', '2026-12-10 00:00:00', '2026-12-11 00:00:00');
+
+        $metric = fn (string $site, string $key) => DB::table('ohsic_metrics')
+            ->where('snapshot_id', 1)->where('domain', 'coverage')->where('site', $site)->where('metric_key', $key)->value('value');
+
+        $this->assertSame(2, (int) $metric('ALL', 'coverage_noncritical_total'));
+        $this->assertSame(1, (int) $metric('ALL', 'coverage_noncritical_covered_daily'));
+        $this->assertSame(1, (int) $metric('ALL', 'coverage_gap_noncritical_daily'));
+        $this->assertSame(4, (int) $metric('ALL', 'coverage_total_locations'));
+        $this->assertSame(2, (int) $metric('ALL', 'coverage_overall_daily'));
+        $this->assertSame(3, (int) $metric('ALL', 'coverage_overall_wtd'));
     }
 }
