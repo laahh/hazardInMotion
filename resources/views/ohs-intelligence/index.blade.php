@@ -243,6 +243,11 @@
     }
     function available(m, s) {
         s = s === undefined ? STATE.site : s;
+        var raw = RAW[m];
+        // A domain whose live build threw (ClickHouse error, etc.) is marked unavailable by
+        // the backend; treating 'all' as unconditionally available hid that behind a false "0".
+        var domainOk = !raw || !raw.status || raw.status.status === 'available';
+        if (!domainOk) return false;
         if (s === 'all') return true;
         if (m === 'ban' || m === 'dms') return true;
         return siteMetrics(m, s) !== null;
