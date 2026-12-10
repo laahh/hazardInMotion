@@ -511,8 +511,10 @@
 
     function showChecklistEmptyState(message) {
         document.getElementById('checklist-table-wrap').style.display = 'none';
-        const hint = document.getElementById('checklist-empty-hint');
-        hint.style.display = '';
+        // .oase-checklist-empty default-nya display:none lewat CSS (bukan
+        // inline style) — style.display='' cuma menghapus inline style dan
+        // balik ke aturan CSS itu (tetap none), jadi WAJIB set 'block' eksplisit.
+        document.getElementById('checklist-empty-hint').style.display = 'block';
         document.getElementById('checklist-empty-hint-text').textContent = message;
     }
 
