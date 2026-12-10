@@ -88,10 +88,15 @@
                 <div class="oase-checklist-toolbar">
                     <div class="oase-checklist-toolbar__select">
                         <label class="form-label small mb-1">Master Checklist</label>
+                        @php
+                            // Event yang belum pernah pilih checklist default ke checklist
+                            // aktif pertama, supaya pertanyaan langsung tampil.
+                            $defaultChecklistId = $event->master_checklist_id ?? optional($checklists->first())['id'] ?? null;
+                        @endphp
                         <select id="checklist-select" name="checklist_id" class="form-select">
                             <option value="">— Tidak pakai checklist —</option>
                             @foreach($checklists as $c)
-                            <option value="{{ $c['id'] }}" @selected((int) old('checklist_id', $event->master_checklist_id) === $c['id'])>{{ $c['name'] }}</option>
+                            <option value="{{ $c['id'] }}" @selected((int) old('checklist_id', $defaultChecklistId) === $c['id'])>{{ $c['name'] }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -447,7 +452,11 @@
     // terakhir dari sebelum reload (form state restoration) alih-alih memakai
     // atribut `selected` yang baru dikirim server, sehingga tampilan Select2
     // bisa menunjukkan satu checklist padahal value asli elemennya kosong.
-    const initialChecklistId = @json((string) old('checklist_id', $event->master_checklist_id ?? ''));
+    // Kalau event ini belum pernah pilih Master Checklist, default ke
+    // checklist aktif pertama supaya pertanyaan langsung tampil (tidak perlu
+    // pilih manual dulu) — user tetap bisa ganti lewat dropdown. Variabel
+    // $defaultChecklistId sama dengan yang dipakai atribut `selected` di atas.
+    const initialChecklistId = @json((string) old('checklist_id', $defaultChecklistId ?? ''));
 
     // Formula "Hasil %" ini perkiraan (belum ada spesifikasi resmi): rata-rata
     // nilai Hasil 1 & Hasil 2 yang sudah diisi, dikali 100. Gampang diubah
@@ -529,8 +538,6 @@
         body.innerHTML = '';
 
         const checklist = allChecklists.find((c) => String(c.id) === String(checklistId));
-        // DEBUG SEMENTARA — hapus setelah ketemu akar masalahnya.
-        console.log('[debug checklist]', { checklistId, found: !!checklist, checklist, peepoLabels });
         if (!checklist) {
             showChecklistEmptyState('Pilih Master Checklist untuk menampilkan daftar pertanyaan.');
             updateChecklistSummary();
@@ -562,7 +569,10 @@
         updateChecklistSummary();
     }
 
-    document.getElementById('checklist-select').addEventListener('change', (e) => renderChecklist(e.target.value));
+    // Select2 memicu event 'change' lewat jQuery saat user memilih opsi di
+    // widget-nya — addEventListener('change', ...) biasa tidak selalu
+    // menangkap trigger jQuery itu, jadi listener-nya WAJIB lewat jQuery juga.
+    jQuery(document).on('change', '#checklist-select', (e) => renderChecklist(e.target.value));
     document.getElementById('checklist-select').value = initialChecklistId;
     renderChecklist(initialChecklistId);
 
