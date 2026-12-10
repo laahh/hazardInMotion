@@ -243,7 +243,7 @@ class LineUpBuilder
                AND kode_sid_pelapor IN (SELECT sid FROM p)
              GROUP BY sid
             )
-            SELECT p.sid,r.roster,r.roster_status,r.work_flag,a.scans,o.offsite
+            SELECT p.sid AS sid,r.roster,r.roster_status,r.work_flag,a.scans,o.offsite
             FROM p LEFT JOIN r ON p.sid=r.sid LEFT JOIN a ON p.sid=a.sid
             LEFT JOIN o ON p.sid=o.sid ORDER BY p.sid
             SQL;
