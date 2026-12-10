@@ -127,4 +127,65 @@ class BeArcBuilderTest extends TestCase
 
         $this->assertSame(0, DB::table('ohsic_records')->where('snapshot_id', 1)->where('domain', 'ban')->count());
     }
+
+    public function test_b05_hspa_department_excludes_from_repeat_only(): void
+    {
+        $this->fake(
+            daily: [],
+            weekly: [['sid' => 'Z9N1I', 'is_banned' => 1, 'dept' => 'HEALTH & SAFETY PERFORMANCE ASSURANCE (HSPA)']],
+            repeat: [['sid' => 'Z9N1I', 'prior_weekly_bans' => 3]],
+        );
+
+        (new BeArcBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', '2026-12-06');
+
+        $record = $this->record('Z9N1I');
+        $this->assertTrue($record['weekly']);
+        $this->assertTrue($record['repeat_raw']);
+        $this->assertTrue($record['department_excluded']);
+        $this->assertFalse($record['repeat']);
+    }
+
+    public function test_b06_asssurance_typo_spelling_also_excludes(): void
+    {
+        $this->fake(
+            daily: [],
+            weekly: [['sid' => 'Z9N1I', 'is_banned' => 1, 'dept' => 'HEALTH & SAFETY PERFORMANCE ASSSURANCE']],
+            repeat: [['sid' => 'Z9N1I', 'prior_weekly_bans' => 1]],
+        );
+
+        (new BeArcBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', '2026-12-06');
+
+        $this->assertFalse($this->record('Z9N1I')['repeat']);
+    }
+
+    public function test_b07_non_excluded_department_keeps_repeat(): void
+    {
+        $this->fake(
+            daily: [],
+            weekly: [['sid' => 'Z9N1I', 'is_banned' => 1, 'dept' => 'OPERATION']],
+            repeat: [['sid' => 'Z9N1I', 'prior_weekly_bans' => 1]],
+        );
+
+        (new BeArcBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', '2026-12-06');
+
+        $record = $this->record('Z9N1I');
+        $this->assertTrue($record['repeat_raw']);
+        $this->assertFalse($record['department_excluded']);
+        $this->assertTrue($record['repeat']);
+    }
+
+    public function test_b08_scope_uses_full_master_population_not_department_subset(): void
+    {
+        // '6V16Q' (PT Berau Coal, "OPERATIONS COMPLIANCE DEPARTMENT") is outside the old
+        // SAFETY/ER&SS/OHS department-text filter; notifwa.md §6.1 says scope is the full
+        // 101-SID active master population, so it must still be queried/candidate-eligible.
+        $this->fake(
+            daily: [['sid' => '6V16Q', 'is_banned' => 1, 'obs_actual' => null, 'obs_target' => null, 'ins_actual' => null, 'ins_target' => null, 'haz_actual' => null, 'haz_target' => null]],
+            weekly: [],
+        );
+
+        (new BeArcBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', '2026-12-06');
+
+        $this->assertSame(1, DB::table('ohsic_records')->where('snapshot_id', 1)->where('domain', 'ban')->where('record_key', '6V16Q')->count());
+    }
 }

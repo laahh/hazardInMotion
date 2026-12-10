@@ -2,6 +2,7 @@
 
 namespace App\Services\OhsIntelligence\Domain;
 
+use App\Services\OhsIntelligence\OhsIntelligenceMasterPopulation;
 use App\Services\SportEvaluation\RfidClickHouseClient;
 use Illuminate\Support\Facades\DB;
 
@@ -13,6 +14,11 @@ class BeArcBuilder
     private const DAILY_METRICS = ['obs' => 'obs', 'ins' => 'ins', 'haz' => 'haz'];
 
     private const WEEKLY_METRICS = ['coach' => 'coach', 'tbc' => 'tbc', 'rt' => 'real_time', 'pe' => 'post_event'];
+
+    // notifwa.md §6.2: HSPA/SDCER department excludes a SID from `repeat` only, never from
+    // daily/weekly counts. Match by department text, not a hardcoded SID list — the source
+    // spelling includes a known typo ("ASSSURANCE") alongside the correct "ASSURANCE".
+    private const DEPT_EXCLUDED_PATTERN = '/HSPA|SDCER|HEALTH\s*&\s*SAFETY\s*PERFORMANCE\s*AS{2,3}URANCE/i';
 
     public function build(RfidClickHouseClient $ch, int $snapshotId, string $workDate, string $weekStart): array
     {
@@ -51,13 +57,20 @@ class BeArcBuilder
                 $gaps[$key] = $this->gap($w["{$col}_actual"] ?? null, $w["{$col}_target"] ?? null);
             }
 
+            $dept = (string) ($w['dept'] ?? $d['dept'] ?? '');
+            $departmentExcluded = preg_match(self::DEPT_EXCLUDED_PATTERN, $dept) === 1;
+            $repeatRaw = $isWeeklyCandidate && ($repeatBySid[$sid] ?? 0) > 0;
+
             $candidates[] = [
                 'sid' => $sid,
                 'nama' => $d['nama'] ?? $w['nama'] ?? null,
                 'source_site' => $d['source_site'] ?? $w['source_site'] ?? null,
+                'department' => $dept !== '' ? $dept : null,
                 'daily' => $isDailyCandidate,
                 'weekly' => $isWeeklyCandidate,
-                'repeat' => $isWeeklyCandidate && ($repeatBySid[$sid] ?? 0) > 0,
+                'repeat_raw' => $repeatRaw,
+                'department_excluded' => $departmentExcluded,
+                'repeat' => $repeatRaw && ! $departmentExcluded,
                 'gaps' => $gaps,
             ];
         }
@@ -80,24 +93,11 @@ class BeArcBuilder
         return max((int) $target - (int) $actual, 0);
     }
 
+    // notifwa.md §6.1: candidate population = full 101-SID active master population,
+    // intersected with the source view's is_banned=1 flag — not a department subset.
     private function resolveScope(): array
     {
-        $master = json_decode(file_get_contents(base_path('docs/master_ohs_div.json')), true)['Data Karyawan'] ?? [];
-        $sids = [];
-        foreach ($master as $row) {
-            if (($row['Status Karyawan'] ?? null) !== 'AKTIF') {
-                continue;
-            }
-            if (! str_contains((string) ($row['Perusahaan'] ?? ''), 'Berau Coal')) {
-                continue;
-            }
-            if (! preg_match('/SAFETY|ER&SS|ER & SS|OHS/i', (string) ($row['Departemen'] ?? ''))) {
-                continue;
-            }
-            $sids[] = $row['Kode SID'];
-        }
-
-        return $sids;
+        return array_column((new OhsIntelligenceMasterPopulation())->load(), 'sid');
     }
 
     private function write(int $snapshotId, array $candidates): void
@@ -121,8 +121,11 @@ class BeArcBuilder
                     'sid' => $c['sid'],
                     'nama' => $c['nama'],
                     'source_site' => $c['source_site'],
+                    'department' => $c['department'],
                     'daily' => $c['daily'],
                     'weekly' => $c['weekly'],
+                    'repeat_raw' => $c['repeat_raw'],
+                    'department_excluded' => $c['department_excluded'],
                     'repeat' => $c['repeat'],
                     'gaps' => $c['gaps'],
                 ]),
@@ -173,6 +176,7 @@ class BeArcBuilder
         return <<<SQL
             SELECT `sid pelapor all karyawan` AS sid, `pelapor all karyawan` AS nama,
              `site dedicated pelapor all karyawan` AS source_site,
+             `departement pelapor all karyawan` AS dept,
              `status banned` AS status_banned, is_banned,
              `n obs oak` AS obs_actual, `target obs oak` AS obs_target,
              `n ins` AS ins_actual, `target ins` AS ins_target,
@@ -190,6 +194,7 @@ class BeArcBuilder
         return <<<SQL
             SELECT `sid pelapor all karyawan` AS sid, `pelapor all karyawan` AS nama,
              `site dedicated pelapor all karyawan` AS source_site,
+             `departement pelapor all karyawan` AS dept,
              `status banned` AS status_banned, is_banned,
              `n obs oak` AS obs_actual, `target obs oak` AS obs_target,
              `n ins` AS ins_actual, `target ins` AS ins_target,
