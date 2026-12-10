@@ -326,7 +326,7 @@
             '<div class="metricstack two">' + (l[8] ? boxval(l[5], l[5] ? '' : 'warn', 'Check-in RFID') : boxval('—', 'na', 'Check-in RFID')) + (l[1] ? boxval(pct(l[0], l[1]), l[0] === l[1] ? '' : 'warn', 'Hadir sesuai roster', l[0] + '/' + l[1]) : boxval('—', 'na', 'Hadir sesuai roster')) + (l[1] ? boxval(l[2] + '/' + l[1], l[2] ? 'bad' : '', 'Belum sesuai roster', pct(l[2], l[1])) : boxval('—', 'na', 'Belum sesuai roster')) + (l[8] ? gapbox(l[6], true, false, 'Di luar roster') : boxval('—', 'na', 'Di luar roster')) + '</div>',
             '<div class="metricstack three">' + gapbox(b[0], available('ban', st), false, 'Weekly') + gapbox(b[1], available('ban', st), true, 'Daily') + gapbox(b[2], available('ban', st), true, 'Repeat') + '</div>',
             coverageBoxes(c),
-            i[0] ? boxval(pct(i[1], i[0]), i[0] === i[1] ? 'na' : 'warn', '', i[0] + ' IKK · OKK ' + i[1] + '/' + i[0]) : boxval('—'),
+            i[0] ? boxval(pct(i[1], i[0]), i[0] === i[1] ? '' : 'warn', '', i[0] + ' IKK · OKK ' + i[1] + '/' + i[0]) : boxval('—'),
             gapbox(r[0], available('rec', st), false, ''),
             '<div class="metricstack three">' + gapbox(ic[1], true, true, 'OPEN Overdue') + gapbox(ic[2], true, false, 'OPEN Due') + boxval(ic[0], 'na', 'OPEN') + '</div>',
         ];
@@ -476,7 +476,7 @@
         var scoped = allActions().filter(function (r) { return STATE.site === 'all' || r.site === STATE.site; });
         var pp = Array.from(new Set(allActions().filter(function (r) { return (STATE.site === 'all' || r.site === STATE.site) && (STATE.amod === 'all' || r.module === STATE.amod); }).map(function (r) { return r.pic; }))).sort();
         if (STATE.pic !== 'all' && pp.indexOf(STATE.pic) < 0) STATE.pic = 'all';
-        $('#main').innerHTML = '<div class="intro"><div><h2>Action &amp; Gap Monitoring</h2><p>Pilih site untuk melihat kebutuhan tindak lanjut langsung.</p></div></div><section class="panel"><div class="actionheading"><h3>Pilih site</h3><span class="caption">Jumlah detail tersedia</span></div><div class="sitepicker">' + ['all'].concat(SITES).map(function (st) { return '<button class="sitepick ' + (STATE.site === st ? 'active' : '') + '" data-actionsite="' + st + '">' + (st === 'all' ? 'All Site' : st) + '<small>' + cnt(allActions(), function (r) { return st === 'all' || r.site === st; }) + '</small></button>'; }).join('') + '</div></section><div class="prioritystrip">' + picks.map(function (a) { return '<button class="prio ' + (STATE.amod === a[0] && STATE.gapFilter === a[3] ? 'active' : '') + '" data-priority="' + a[0] + ':' + a[3] + '"><b class="' + (a[1] ? '' : 'teal') + '">' + a[1] + '</b><span>' + a[2] + '</span></button>'; }).join('') + '</div><section class="panel"><div class="actionheading"><h3>' + (STATE.site === 'all' ? 'All Site' : esc(STATE.site)) + ' &middot; Kebutuhan tindakan</h3><span class="actioncount">' + scoped.length + ' record</span></div><div class="actiontoolbar"><div class="caption">Pilih parameter jika ingin fokus.</div><div class="toolbarbuttons"><button id="advanced">' + (STATE.advanced ? 'Tutup filter' : 'Filter PIC & pencarian') + '</button><button id="resetAction">Reset filter</button><button id="export">CSV &darr;</button></div></div>' + (STATE.advanced ? ('<div class="actionfilterflat"><div class="field"><label for="pic">PIC</label><select id="pic"><option value="all">All PIC</option>' + pp.map(function (p2) { return '<option ' + (p2 === STATE.pic ? 'selected' : '') + '>' + esc(p2) + '</option>'; }).join('') + '</select></div><div class="field"><label for="search">Cari detail</label><input id="search" placeholder="Nama, PIC, detail lokasi…" value="' + esc(STATE.search) + '"></div></div>') : '') + '<div class="chips">' + ['all'].concat(MODS).map(function (m) { return '<button class="chip ' + (STATE.amod === m ? 'active' : '') + '" data-amod="' + m + '">' + (m === 'all' ? 'Semua parameter' : NAMES[m]) + '<em>' + cnt(scoped, function (r) { return m === 'all' || r.module === m; }) + '</em></button>'; }).join('') + '</div>' + (STATE.pic !== 'all' || STATE.search ? ('<div class="filter-hint">Filter aktif: ' + esc([STATE.pic !== 'all' ? 'PIC ' + STATE.pic : '', STATE.search ? 'Cari ' + STATE.search : ''].filter(Boolean).join(' · ')) + '</div>') : '') + (['coverage', 'ban', 'inc'].indexOf(STATE.amod) >= 0 ? categoryChips(STATE.amod, true) : '') + '</section><div id="queue"></div><div class="note">Satu record dapat memuat beberapa kebutuhan tindak lanjut. Jumlah record = detail yang berhasil diekstrak, bukan total seluruh gap.</div>';
+        $('#main').innerHTML = '<div class="intro"><div><h2>Action &amp; Gap Monitoring</h2><p>Pilih site untuk melihat kebutuhan tindak lanjut langsung.</p></div></div><section class="panel"><div class="actionheading"><h3>Pilih site</h3><span class="caption">Jumlah detail tersedia</span></div><div class="sitepicker">' + ['all'].concat(SITES).map(function (st) { return '<button class="sitepick ' + (STATE.site === st ? 'active' : '') + '" data-actionsite="' + st + '">' + (st === 'all' ? 'All Site' : st) + '<small>' + cnt(allActions(), function (r) { return st === 'all' || r.site === st; }) + '</small></button>'; }).join('') + '</div></section><div class="prioritystrip">' + picks.map(function (a) { return '<button class="prio ' + (STATE.amod === a[0] && STATE.gapFilter === a[3] ? 'active' : '') + '" data-priority="' + a[0] + ':' + a[3] + '"><b class="' + (a[1] ? '' : 'teal') + '">' + a[1] + '</b><span>' + a[2] + '</span></button>'; }).join('') + '</div><section class="panel"><div class="actionheading"><h3>' + (STATE.site === 'all' ? 'All Site' : esc(STATE.site)) + ' &middot; Kebutuhan tindakan</h3><span class="actioncount">' + scoped.length + ' record</span></div><div class="actiontoolbar"><div class="caption">Pilih parameter jika ingin fokus.</div><div class="toolbarbuttons"><button id="advanced">' + (STATE.advanced ? 'Tutup filter' : 'Filter PIC & pencarian') + '</button><button id="resetAction">Reset filter</button><button id="export">CSV &darr;</button></div></div>' + (STATE.advanced ? ('<div class="actionfilterflat"><div class="field"><label for="pic">PIC</label><select id="pic"><option value="all">All PIC</option>' + pp.map(function (p2) { return '<option ' + (p2 === STATE.pic ? 'selected' : '') + '>' + esc(p2) + '</option>'; }).join('') + '</select></div><div class="field"><label for="search">Cari detail</label><input id="search" placeholder="Nama, PIC, detail lokasi…" value="' + esc(STATE.search) + '"></div></div>') : '') + '<div class="chips">' + ['all'].concat(MODS).map(function (m) { return '<button class="chip ' + (STATE.amod === m ? 'active' : '') + '" data-amod="' + m + '">' + (m === 'all' ? 'Semua parameter' : NAMES[m]) + '<em>' + cnt(scoped, function (r) { return m === 'all' || r.module === m; }) + '</em></button>'; }).join('') + '</div>' + (STATE.pic !== 'all' || STATE.search ? ('<div class="filter-hint">Filter aktif: ' + esc([STATE.pic !== 'all' ? 'PIC ' + STATE.pic : '', STATE.search ? 'Cari ' + STATE.search : ''].filter(Boolean).join(' · ')) + '</div>') : '') + (['coverage', 'ban', 'inc'].indexOf(STATE.amod) >= 0 ? ('<div id="actionToolbarCategory">' + categoryChips(STATE.amod, true) + '</div>') : '') + '</section><div id="queue"></div><div class="note">Satu record dapat memuat beberapa kebutuhan tindak lanjut. Jumlah record = detail yang berhasil diekstrak, bukan total seluruh gap.</div>';
         renderQueue();
     }
     var cellSub = function (a, b) { return '<strong>' + esc(a) + '</strong>' + (b ? '<span class="cellnote">' + esc(b) + '</span>' : ''); };
@@ -610,23 +610,36 @@
         var printBtn = $('#print'); if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
         var siteSel = $('#siteSel'); if (siteSel) siteSel.addEventListener('change', function () { STATE.site = siteSel.value; STATE.page = 0; STATE.pic = 'all'; render(); });
         var searchInput = $('#search'); if (searchInput) searchInput.addEventListener('input', function () { STATE.search = searchInput.value; STATE.page = 0; STATE.mode === 'executive' ? renderRecords() : renderQueue(); });
-        var picSel = $('#pic'); if (picSel) picSel.addEventListener('change', function () { STATE.pic = picSel.value; STATE.page = 0; renderAction(); });
+        var picSel = $('#pic'); if (picSel) picSel.addEventListener('change', function () { STATE.pic = picSel.value; STATE.page = 0; render(); });
+        // The Action & Gap toolbar's own [data-category] row (#actionToolbarCategory, shown
+        // when a single module is selected) is only ever (re)created by a full renderAction()
+        // call, so it's bound once here, not by wireRecordControls() (which would otherwise
+        // re-bind it on every renderQueue()-only update — e.g. each search keystroke — stacking
+        // up duplicate listeners).
+        var toolbarCategory = $('#actionToolbarCategory');
+        if (toolbarCategory) toolbarCategory.querySelectorAll('[data-category]').forEach(categoryChipHandler);
         // renderExecutive()/renderAction() (called just before this, from render()) always end
         // with renderRecords()/renderQueue(), which already call wireRecordControls()
         // themselves — calling it again here would double-bind listeners onto those same,
         // still-fresh nodes.
     }
 
-    // [data-category] chips, the #pagesize select and [data-page] prev/next buttons are all
-    // regenerated (fresh DOM nodes) on every renderRecords()/renderQueue() call, not just on a
-    // full render() — re-querying and re-binding here each time is therefore always correct and
-    // never double-attaches, unlike calling the full wireEvents() would for elements (like
-    // #search) that persist unchanged across a partial re-render.
+    function categoryChipHandler(el) {
+        if (!el) return;
+        el.addEventListener('click', function () { var parts = el.getAttribute('data-category').split(':'); STATE.page = 0; if (parts[2] === 'action') { STATE.amod = parts[0]; STATE.gapFilter = parts[1]; render(); } else { STATE.detailFilter = parts[1]; renderRecords(); } });
+    }
+
+    // [data-category] chips inside #moduleCategory/#queue, the #pagesize select and [data-page]
+    // prev/next buttons are all regenerated (fresh DOM nodes) on every renderRecords()/
+    // renderQueue() call, not just on a full render() — re-querying and re-binding here each
+    // time is therefore always correct and never double-attaches, unlike calling the full
+    // wireEvents() would for elements (like #search) that persist unchanged across a partial
+    // re-render. The Action & Gap toolbar's OWN [data-category] row (outside #queue) is bound
+    // once by wireEvents() instead — see there for why.
     function wireRecordControls() {
-        var main = $('#main');
-        main.querySelectorAll('[data-category]').forEach(function (el) { el.addEventListener('click', function () { var parts = el.getAttribute('data-category').split(':'); STATE.page = 0; if (parts[2] === 'action') { STATE.amod = parts[0]; STATE.gapFilter = parts[1]; render(); } else { STATE.detailFilter = parts[1]; renderRecords(); } }); });
+        document.querySelectorAll('#moduleCategory [data-category], #queue [data-category]').forEach(categoryChipHandler);
         var pagesizeSel = $('#pagesize'); if (pagesizeSel) pagesizeSel.addEventListener('change', function () { STATE.pageSize = Number(pagesizeSel.value); STATE.page = 0; renderRecords(); });
-        main.querySelectorAll('[data-page]').forEach(function (el) { el.addEventListener('click', function () { STATE.page += el.getAttribute('data-page') === 'next' ? 1 : -1; STATE.mode === 'executive' ? renderRecords() : renderQueue(); }); });
+        $('#main').querySelectorAll('[data-page]').forEach(function (el) { el.addEventListener('click', function () { STATE.page += el.getAttribute('data-page') === 'next' ? 1 : -1; STATE.mode === 'executive' ? renderRecords() : renderQueue(); }); });
     }
 
     document.querySelectorAll('[data-mode]').forEach(function (b) { b.addEventListener('click', function () { changeMode(b.dataset.mode); }); });
