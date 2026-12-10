@@ -5,6 +5,7 @@ namespace App\Services\OhsIntelligence\Domain;
 use App\Services\OhsIntelligence\OhsIntelligenceMasterPopulation;
 use App\Services\OhsIntelligence\OhsIntelligenceSiteNames;
 use App\Services\SportEvaluation\RfidClickHouseClient;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class LineUpBuilder
@@ -22,7 +23,22 @@ class LineUpBuilder
         'EKS' => ['EKS'],
     ];
 
+    private const KNOWN_SITES = ['BMO1', 'BMO2', 'BMO3', 'GMO', 'LMO', 'SMO', 'HO', 'EKS', 'PMO'];
+
     private const SITES = ['BMO1', 'BMO2', 'BMO3', 'GMO', 'LMO', 'SMO', 'MARINE', 'HO', 'EKS', 'ALL'];
+
+    // notifwa.md §5.1: "no separate offsite fact stored in H; offLabel uses roster codes
+    // OFF/CT/I/S/KG" — off-determination is roster-code-only, not the OFFSITE event table.
+    private const OFF_CODES = ['OFF', 'CT', 'I', 'S', 'KG'];
+
+    // notifwa.md §5.3: boundary = local minute in [05:00,08:00) OR [16:00,19:00).
+    private const BOUNDARY_WINDOWS = [[300, 480], [960, 1140]];
+
+    private const TRANSIT_MAX_MINUTES = 30;
+
+    private const PAIR_MAX_MINUTES = 1200;
+
+    private const RIC_VALID_STATUSES = ['hadir_sesuai_jadwal', 'hadir_menggantikan'];
 
     public function build(
         RfidClickHouseClient $ch,
@@ -30,20 +46,37 @@ class LineUpBuilder
         string $workDate,
         int $shift,
         string $shiftStartLocal,
-        string $shiftEndLocal
+        string $shiftEndLocal,
+        string $cutoffLocal
     ): array {
         $master = (new OhsIntelligenceMasterPopulation())->load();
         $sids = array_column($master, 'sid');
 
-        $rfidEndLocal = $shiftEndLocal;
-        $sql = $this->buildSql($sids, $workDate, $shiftStartLocal, $rfidEndLocal);
+        $lookaheadMinutes = $shift === 1 ? 300 : 420;
+        $ciCut = min(Carbon::parse($shiftEndLocal), Carbon::parse($cutoffLocal))->format('Y-m-d H:i:s');
+        $pairWindowEnd = min(
+            Carbon::parse($shiftEndLocal)->addMinutes($lookaheadMinutes),
+            Carbon::parse($cutoffLocal)
+        )->format('Y-m-d H:i:s');
+        $fetchStart = Carbon::parse($workDate)->subHours(3)->format('Y-m-d H:i:s');
+        $fetchEnd = min(
+            Carbon::parse($workDate)->addDays(1)->addHours(12),
+            Carbon::parse($cutoffLocal)
+        )->format('Y-m-d H:i:s');
+
+        $sql = $this->buildSql($sids, $workDate, $fetchStart, $fetchEnd);
         $chRows = $sids === [] ? [] : $ch->select($sql);
         $chBySid = collect($chRows)->keyBy('sid');
+
+        $ricRows = $ch->select($this->ricSql($workDate));
+        $ricSlots = $this->resolveRicSlots($ricRows, $cutoffLocal);
+
+        $otherShiftNum = $shift === 1 ? 2 : 1;
 
         $results = [];
         foreach ($master as $person) {
             $chRow = $chBySid[$person['sid']] ?? null;
-            $results[] = $this->evaluate($person, $chRow, $shift);
+            $results[] = $this->evaluate($person, $chRow, $shift, $otherShiftNum, $ricSlots, $shiftStartLocal, $ciCut, $pairWindowEnd);
         }
 
         DB::table('ohsic_records')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
@@ -55,68 +88,198 @@ class LineUpBuilder
         return [
             'status' => 'available',
             'population_count' => count($results),
-            'gap_count' => count(array_filter($results, fn ($r) => $r['status'] === 'unknown')),
+            'gap_count' => count(array_filter($results, fn ($r) => in_array($r['status'], ['missing', 'mismatch', 'uncertain'], true))),
         ];
     }
 
-    private function evaluate(array $person, ?array $chRow, int $shift): array
-    {
+    private function evaluate(
+        array $person,
+        ?array $chRow,
+        int $shift,
+        int $otherShiftNum,
+        array $ricSlots,
+        string $shiftStartLocal,
+        string $ciCut,
+        string $pairWindowEnd
+    ): array {
+        $sid = $person['sid'];
+        $siteEvaluasi = $person['site_evaluasi'];
+
         $rosterCodes = array_values(array_filter((array) ($chRow['roster'] ?? [])));
         $rosterConflict = count($rosterCodes) > 1;
-        $unknown = $rosterCodes === [] || $rosterConflict;
+        $rosterMissing = $rosterCodes === [] || $rosterConflict;
+        $rosterCode = $rosterCodes[0] ?? null;
 
-        $validScans = array_values(array_filter((array) ($chRow['scans'] ?? []), fn ($s) => ($s[2] ?? null) === 'PASSED'));
-        $present = count($validScans) > 0;
+        $regularShift = match (true) {
+            $rosterCode === null => 0,
+            str_starts_with($rosterCode, 'D') => 1,
+            str_starts_with($rosterCode, 'N') => 2,
+            default => 0,
+        };
+        $regularOff = $rosterCode !== null && in_array($rosterCode, self::OFF_CODES, true);
 
-        $offsite = array_values(array_filter((array) ($chRow['offsite'] ?? [])));
-        $validOffsite = $offsite !== [];
+        $ricSlotSelected = $ricSlots[$sid][$shift] ?? null;
+        $ricSlotOther = $ricSlots[$sid][$otherShiftNum] ?? null;
+        $ric = $ricSlotSelected !== null;
+        $ricOther = $ricSlotOther !== null;
+        $ricAtt = $ric && $ricSlotSelected['attended'];
 
-        $prefix = $shift === 1 ? 'D' : 'N';
-        $planned = ! $unknown
-            && isset($rosterCodes[0])
-            && str_starts_with($rosterCodes[0], $prefix)
-            && ! $validOffsite;
+        $unknown = $rosterMissing && ! $ric && ! $ricOther;
+        $planned = $ric || (! $ricOther && $regularShift === $shift && ! $regularOff);
 
-        $matched = $this->matchesGate($person['site_evaluasi'], $validScans);
+        $effectiveRoster = match (true) {
+            $ric => "RIC HO S{$shift}",
+            $ricOther => 'RIC HO shift lain',
+            $rosterCode !== null => $rosterCode,
+            default => null,
+        };
 
-        $aligned = $planned && $matched;
-        $mismatch = $planned && $present && ! $matched;
-        $missing = $planned && ! $present;
-        $outside = ! $unknown && ! $planned && $present;
-        $notScheduled = ! $unknown && ! $planned && ! $present;
+        $rawScans = (array) ($chRow['scans'] ?? []);
+        $events = $this->pairScans($rawScans, $shiftStartLocal, $ciCut, $pairWindowEnd, $siteEvaluasi, $ric);
+
+        $present = count($events) > 0;
+        $workEvents = array_values(array_filter($events, fn ($e) => ! $e['transit'] && ! $e['uncertain']));
+        $hasUncertain = count(array_filter($events, fn ($e) => $e['uncertain'])) > 0;
+        $hasTransit = count(array_filter($events, fn ($e) => $e['transit'])) > 0;
+
+        $workMatch = false;
+        foreach ($workEvents as $e) {
+            if ($this->matchesAssignment($e['site'], $siteEvaluasi, $ric)) {
+                $workMatch = true;
+                break;
+            }
+        }
+
+        $workPresent = count($workEvents) > 0 || $ricAtt;
+
+        $aligned = $planned && ($ricAtt || $workMatch);
+        $mismatch = $planned && ! $aligned && $workPresent;
+        $outside = ! $unknown && ! $planned && $workPresent;
+        $uncertainOnly = $planned && ! $aligned && ! $workPresent && $hasUncertain;
+        $missing = $planned && ! $aligned && ! $workPresent && ! $hasUncertain;
 
         $status = match (true) {
             $unknown => 'unknown',
             $aligned => 'aligned',
             $mismatch => 'mismatch',
+            $uncertainOnly => 'uncertain',
             $missing => 'missing',
             $outside => 'outside',
             default => 'not_scheduled',
         };
 
+        $verify = $hasUncertain || $unknown || ($planned && ! $aligned);
+        $otherShiftFlag = $planned && ! $aligned && $this->hasOtherShiftEvidence($rawScans, $shift, $siteEvaluasi);
+
+        $offsite = array_values(array_filter((array) ($chRow['offsite'] ?? [])));
+
         return [
-            'sid' => $person['sid'],
+            'sid' => $sid,
             'nama' => $person['nama'],
             'site_final' => $person['site_final'],
-            'site_evaluasi' => $person['site_evaluasi'],
+            'site_evaluasi' => $siteEvaluasi,
             'roster_codes' => $rosterCodes,
+            'effective_roster' => $effectiveRoster,
             'status' => $status,
             'present' => $present,
             'planned' => $planned,
             'unknown' => $unknown,
+            'ric' => $ric,
+            'ric_other' => $ricOther,
+            'ric_att' => $ricAtt,
+            'transit' => $hasTransit,
+            'verify' => $verify,
+            'other_shift' => $otherShiftFlag,
+            'offsite' => $offsite,
         ];
     }
 
-    private function matchesGate(string $siteEvaluasi, array $validScans): bool
+    /**
+     * Pair raw CHECK IN scans with the nearest same-site CHECK OUT and flag HO-boundary
+     * transit / uncertain sessions per notifwa.md §5.3.
+     *
+     * @return list<array{site: string, time: Carbon, co_time: ?Carbon, transit: bool, uncertain: bool}>
+     */
+    private function pairScans(array $rawScans, string $shiftStartLocal, string $ciCut, string $pairWindowEnd, string $siteEvaluasi, bool $ric): array
     {
-        if ($siteEvaluasi === 'MARINE') {
-            return count($validScans) > 0;
+        $start = Carbon::parse($shiftStartLocal);
+        $ciEnd = Carbon::parse($ciCut);
+        $pairEnd = Carbon::parse($pairWindowEnd);
+
+        $checkIns = [];
+        $checkOuts = [];
+        foreach ($rawScans as $scan) {
+            $site = OhsIntelligenceSiteNames::normalize((string) ($scan[0] ?? ''));
+            $time = Carbon::parse((string) ($scan[1] ?? ''));
+            $direction = (string) ($scan[2] ?? '');
+            $passed = (string) ($scan[3] ?? '');
+
+            if ($passed !== 'PASSED') {
+                continue;
+            }
+
+            if ($direction === 'CHECK IN') {
+                $checkIns[] = ['site' => $site, 'time' => $time];
+            } elseif ($direction === 'CHECK OUT') {
+                $checkOuts[] = ['site' => $site, 'time' => $time];
+            }
         }
 
-        $accepted = self::GATES[$siteEvaluasi] ?? [$siteEvaluasi];
-        foreach ($validScans as $scan) {
-            $normalized = OhsIntelligenceSiteNames::normalize((string) ($scan[0] ?? ''));
-            if (in_array($normalized, $accepted, true)) {
+        usort($checkIns, fn ($a, $b) => $a['time']->lte($b['time']) ? -1 : 1);
+
+        $events = [];
+        foreach ($checkIns as $ci) {
+            if ($ci['time']->lt($start) || $ci['time']->gte($ciEnd)) {
+                continue;
+            }
+
+            $co = null;
+            foreach ($checkOuts as $candidate) {
+                if ($candidate['site'] !== $ci['site']) {
+                    continue;
+                }
+                if ($candidate['time']->lt($ci['time']) || $candidate['time']->gt($pairEnd)) {
+                    continue;
+                }
+                if ($candidate['time']->diffInMinutes($ci['time']) > self::PAIR_MAX_MINUTES) {
+                    continue;
+                }
+                if ($co === null || $candidate['time']->lt($co['time'])) {
+                    $co = $candidate;
+                }
+            }
+
+            $isBoundary = $this->inBoundary($ci['time']);
+            $isHo = $ci['site'] === 'HO';
+            $transit = false;
+            $uncertain = false;
+
+            if ($isHo && $isBoundary && $siteEvaluasi !== 'HO' && ! $ric) {
+                $pairedMinutes = $co !== null ? $co['time']->diffInMinutes($ci['time']) : null;
+                if ($pairedMinutes !== null && $pairedMinutes <= self::TRANSIT_MAX_MINUTES) {
+                    $transit = true;
+                } else {
+                    $uncertain = true;
+                }
+            }
+
+            $events[] = [
+                'site' => $ci['site'],
+                'time' => $ci['time'],
+                'co_time' => $co['time'] ?? null,
+                'transit' => $transit,
+                'uncertain' => $uncertain,
+            ];
+        }
+
+        return $events;
+    }
+
+    private function inBoundary(Carbon $time): bool
+    {
+        $minuteOfDay = $time->hour * 60 + $time->minute;
+        foreach (self::BOUNDARY_WINDOWS as [$from, $to]) {
+            if ($minuteOfDay >= $from && $minuteOfDay < $to) {
                 return true;
             }
         }
@@ -124,11 +287,76 @@ class LineUpBuilder
         return false;
     }
 
+    private function matchesAssignment(string $site, string $siteEvaluasi, bool $ric): bool
+    {
+        if ($ric) {
+            return $site === 'HO';
+        }
+
+        if ($siteEvaluasi === 'MARINE') {
+            return in_array($site, self::KNOWN_SITES, true);
+        }
+
+        $accepted = self::GATES[$siteEvaluasi] ?? [$siteEvaluasi];
+
+        return in_array($site, $accepted, true);
+    }
+
+    private function hasOtherShiftEvidence(array $rawScans, int $shift, string $siteEvaluasi): bool
+    {
+        foreach ($rawScans as $scan) {
+            $direction = (string) ($scan[2] ?? '');
+            $passed = (string) ($scan[3] ?? '');
+            if ($direction !== 'CHECK IN' || $passed !== 'PASSED') {
+                continue;
+            }
+
+            $time = Carbon::parse((string) ($scan[1] ?? ''));
+            $minuteOfDay = $time->hour * 60 + $time->minute;
+            $isShift1Window = $minuteOfDay >= 300 && $minuteOfDay < 1020; // 05:00-17:00
+            $scanShift = $isShift1Window ? 1 : 2;
+
+            if ($scanShift !== $shift) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return array<string, array<int, array{attended: bool}>> keyed by effective SID then shift number
+     */
+    private function resolveRicSlots(array $ricRows, string $cutoffLocal): array
+    {
+        $cutoff = Carbon::parse($cutoffLocal);
+        $slots = [];
+
+        foreach ($ricRows as $row) {
+            $shiftNum = ($row['shift_code'] ?? null) === 'S1' ? 1 : 2;
+            $attendanceStatus = $row['attendance_status'] ?? null;
+            $checkedInAt = $row['checked_in_at'] ?? null;
+            $attended = $attendanceStatus !== null
+                && in_array($attendanceStatus, self::RIC_VALID_STATUSES, true)
+                && $checkedInAt !== null
+                && Carbon::parse($checkedInAt)->lte($cutoff);
+
+            $effectiveSid = $attended ? ($row['actual_sid'] ?? $row['planned_sid'] ?? null) : ($row['planned_sid'] ?? null);
+            if ($effectiveSid === null) {
+                continue;
+            }
+
+            $slots[$effectiveSid][$shiftNum] = ['attended' => $attended];
+        }
+
+        return $slots;
+    }
+
     private function writeRecords(int $snapshotId, array $results): void
     {
         $now = now();
         $rows = array_map(function (array $r) use ($snapshotId, $now) {
-            $isAction = in_array($r['status'], ['missing', 'mismatch', 'outside', 'unknown'], true);
+            $isAction = in_array($r['status'], ['missing', 'mismatch', 'outside', 'unknown', 'uncertain'], true);
 
             return [
                 'snapshot_id' => $snapshotId,
@@ -145,7 +373,14 @@ class LineUpBuilder
                     'site_final' => $r['site_final'],
                     'site_evaluasi' => $r['site_evaluasi'],
                     'roster_codes' => $r['roster_codes'],
+                    'effective_roster' => $r['effective_roster'],
                     'status' => $r['status'],
+                    'ric' => $r['ric'],
+                    'ric_other' => $r['ric_other'],
+                    'ric_att' => $r['ric_att'],
+                    'transit' => $r['transit'],
+                    'verify' => $r['verify'],
+                    'other_shift' => $r['other_shift'],
                     'note' => null,
                 ]),
                 'created_at' => $now,
@@ -173,12 +408,13 @@ class LineUpBuilder
             $aligned = count(array_filter($group, fn ($r) => $r['status'] === 'aligned'));
             $mismatch = count(array_filter($group, fn ($r) => $r['status'] === 'mismatch'));
             $missing = count(array_filter($group, fn ($r) => $r['status'] === 'missing'));
+            $uncertain = count(array_filter($group, fn ($r) => $r['status'] === 'uncertain'));
             $outside = count(array_filter($group, fn ($r) => $r['status'] === 'outside'));
             $unknown = count(array_filter($group, fn ($r) => $r['status'] === 'unknown'));
             $unknownPresent = count(array_filter($group, fn ($r) => $r['status'] === 'unknown' && $r['present']));
             $present = count(array_filter($group, fn ($r) => $r['present']));
 
-            $belumSesuai = $missing + $mismatch;
+            $belumSesuai = $missing + $mismatch + $uncertain;
 
             $metrics = [
                 'master_total' => $masterTotal,
@@ -190,6 +426,7 @@ class LineUpBuilder
                 'checkin_luar_roster' => $outside,
                 'checkin_beda_site' => $mismatch,
                 'belum_checkin_valid' => $missing,
+                'belum_terverifikasi' => $uncertain,
                 'roster_belum_tersedia' => $unknown,
                 'checkin_dengan_roster_belum_tersedia' => $unknownPresent,
                 'total_checkin_rfid' => $present,
@@ -214,7 +451,7 @@ class LineUpBuilder
         }
     }
 
-    private function buildSql(array $sids, string $workDate, string $shiftStartLocal, string $rfidEndLocal): string
+    private function buildSql(array $sids, string $workDate, string $fetchStart, string $fetchEnd): string
     {
         $sidList = implode(',', array_map(fn ($s) => RfidClickHouseClient::quote($s), $sids));
 
@@ -229,11 +466,11 @@ class LineUpBuilder
              GROUP BY sid
             ), a AS (
              SELECT kode_sid_pelapor AS sid,
-               groupUniqArray(tuple(`site RFID`,toString(`date time`),`status_passed RFID`)) AS scans
+               groupUniqArray(tuple(`site RFID`,toString(`date time`),`status_checkin_out RFID`,`status_passed RFID`)) AS scans
              FROM obds.ch_rfid_sap_cuti_all_site
-             WHERE jenis_data='RFID' AND `status_checkin_out RFID`='CHECK IN'
-               AND `date time` >= toDateTime({$this->quoteDate($shiftStartLocal)},'UTC')
-               AND `date time` < toDateTime({$this->quoteDate($rfidEndLocal)},'UTC')
+             WHERE jenis_data='RFID'
+               AND `date time` >= toDateTime({$this->quoteDate($fetchStart)})
+               AND `date time` < toDateTime({$this->quoteDate($fetchEnd)})
                AND kode_sid_pelapor IN (SELECT sid FROM p)
              GROUP BY sid
             ), o AS (
@@ -246,6 +483,23 @@ class LineUpBuilder
             SELECT p.sid AS sid,r.roster,r.roster_status,r.work_flag,a.scans,o.offsite
             FROM p LEFT JOIN r ON p.sid=r.sid LEFT JOIN a ON p.sid=a.sid
             LEFT JOIN o ON p.sid=o.sid ORDER BY p.sid
+            SQL;
+    }
+
+    private function ricSql(string $workDate): string
+    {
+        $date = RfidClickHouseClient::quote($workDate);
+
+        return <<<SQL
+            SELECT p.id AS plan_id,p.date AS work_date,p.site_code,p.shift_code,p.status AS plan_status,
+             p.personnel_source_key AS planned_sid,p.personnel_name_snapshot AS planned_name,
+             a.id AS attendance_id,a.personnel_source_key AS actual_sid,a.replacing_source_key,
+             a.status AS attendance_status,toString(a.checked_in_at) AS checked_in_at,a.personnel_name_snapshot AS actual_name
+            FROM app_mixer_besentry.control_room_schedule_plans p
+            LEFT JOIN app_mixer_besentry.control_room_attendances a ON a.schedule_plan_id=p.id
+            WHERE p.site_code='HO'
+             AND p.date=toDate({$date})
+            ORDER BY p.date,p.shift_code,p.id,a.checked_in_at
             SQL;
     }
 

@@ -55,7 +55,7 @@ class OhsIntelligenceSnapshotBuilder
         $ch = new RfidClickHouseClient();
 
         $domains = [
-            'line' => fn () => (new LineUpBuilder())->build($ch, $snapshotId, $workDate, $shift, $shiftStartLocal, $shiftEndLocal),
+            'line' => fn () => (new LineUpBuilder())->build($ch, $snapshotId, $workDate, $shift, $shiftStartLocal, $shiftEndLocal, $cutoffLocal),
             'ban' => fn () => (new BeArcBuilder())->build($ch, $snapshotId, $workDate, $weekStartLocal),
             'project' => fn () => (new ProjectTrackerBuilder())->build($ch, $snapshotId, $workDate),
             'coverage' => fn () => (new CoverageBuilder())->build($ch, $snapshotId, $weekStartLocal, $cutoffLocal, $dayStartLocal, $dayEndLocal),

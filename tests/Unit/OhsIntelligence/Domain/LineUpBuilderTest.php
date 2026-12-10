@@ -38,21 +38,36 @@ class LineUpBuilderTest extends TestCase
         parent::tearDown();
     }
 
-    private function fakeChRows(array $rows): void
+    /** @param list<array<string, mixed>> $rows */
+    private function fakeChRows(array $rows, array $ricRows = []): void
     {
         $body = implode("\n", array_map(fn ($r) => json_encode($r), $rows));
-        Http::fake(['*' => Http::response($body, 200)]);
+        $ricBody = implode("\n", array_map(fn ($r) => json_encode($r), $ricRows));
+        Http::fake(function ($request) use ($body, $ricBody) {
+            if (str_contains($request->body(), 'control_room_schedule_plans')) {
+                return Http::response($ricBody, 200);
+            }
+
+            return Http::response($body, 200);
+        });
+    }
+
+    private function build(string $workDate = '2026-12-10', int $shift = 1, string $shiftStart = '2026-12-10 05:00:00', string $shiftEnd = '2026-12-10 17:00:00', string $cutoff = '2026-12-10 23:59:00'): array
+    {
+        return (new LineUpBuilder())->build(new RfidClickHouseClient(), 1, $workDate, $shift, $shiftStart, $shiftEnd, $cutoff);
     }
 
     private function recordFor(string $sid): array
     {
         $row = DB::table('ohsic_records')->where('snapshot_id', 1)->where('domain', 'line')->where('record_key', $sid)->first();
+
         return json_decode($row->payload, true);
     }
 
     private function metric(string $site, string $key): mixed
     {
         $row = DB::table('ohsic_metrics')->where('snapshot_id', 1)->where('domain', 'line')->where('site', $site)->where('metric_key', $key)->first();
+
         return $row?->value;
     }
 
@@ -62,7 +77,7 @@ class LineUpBuilderTest extends TestCase
             ['sid' => '6V16Q', 'roster' => null, 'roster_status' => null, 'work_flag' => null, 'scans' => null, 'offsite' => null],
         ]);
 
-        (new LineUpBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', 1, '2026-12-10 05:00:00', '2026-12-10 17:00:00');
+        $this->build();
 
         $this->assertSame('unknown', $this->recordFor('6V16Q')['status']);
     }
@@ -70,10 +85,10 @@ class LineUpBuilderTest extends TestCase
     public function test_l02_day_shift_pmo_gate_passed_master_bmo1_is_aligned(): void
     {
         $this->fakeChRows([
-            ['sid' => '6V16Q', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [['PMO', '2026-12-10 08:15:00', 'PASSED']], 'offsite' => null],
+            ['sid' => '6V16Q', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [['PMO', '2026-12-10 08:15:00', 'CHECK IN', 'PASSED']], 'offsite' => null],
         ]);
 
-        (new LineUpBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', 1, '2026-12-10 05:00:00', '2026-12-10 17:00:00');
+        $this->build();
 
         $this->assertSame('aligned', $this->recordFor('6V16Q')['status']);
     }
@@ -81,10 +96,10 @@ class LineUpBuilderTest extends TestCase
     public function test_l04_mismatch_when_only_bmo2_gate_passed_for_bmo2_master(): void
     {
         $this->fakeChRows([
-            ['sid' => 'EYXTM', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [['BMO2', '2026-12-10 08:15:00', 'PASSED']], 'offsite' => null],
+            ['sid' => 'EYXTM', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [['BMO2', '2026-12-10 08:15:00', 'CHECK IN', 'PASSED']], 'offsite' => null],
         ]);
 
-        (new LineUpBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', 1, '2026-12-10 05:00:00', '2026-12-10 17:00:00');
+        $this->build();
 
         $this->assertSame('mismatch', $this->recordFor('EYXTM')['status']);
     }
@@ -92,35 +107,38 @@ class LineUpBuilderTest extends TestCase
     public function test_l07_offsite_code_with_passed_scan_on_shift1_is_outside(): void
     {
         $this->fakeChRows([
-            ['sid' => 'HUFS5', 'roster' => ['N4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [['GMO', '2026-12-10 08:15:00', 'PASSED']], 'offsite' => ['CT']],
+            ['sid' => 'HUFS5', 'roster' => ['N4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [['GMO', '2026-12-10 08:15:00', 'CHECK IN', 'PASSED']], 'offsite' => ['CT']],
         ]);
 
-        (new LineUpBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', 1, '2026-12-10 05:00:00', '2026-12-10 17:00:00');
+        $this->build();
 
         // not planned (N-roster on shift 1) but present -> outside
         $this->assertSame('outside', $this->recordFor('HUFS5')['status']);
     }
 
-    public function test_l08_valid_offsite_excludes_from_planned_denominator(): void
+    public function test_l08_off_roster_code_excludes_from_planned_not_offsite_table(): void
     {
+        // notifwa.md §5.1: "no separate offsite fact stored in H; offLabel uses roster codes
+        // OFF/CT/I/S/KG" — off-determination is roster-code-only, the OFFSITE event table
+        // does not by itself remove someone from the planned denominator.
         $this->fakeChRows([
-            ['sid' => 'VLLX9', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => null, 'offsite' => ['OFF']],
+            ['sid' => 'VLLX9', 'roster' => ['OFF'], 'roster_status' => ['AKTIF'], 'work_flag' => 0, 'scans' => null, 'offsite' => null],
         ]);
 
-        (new LineUpBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', 1, '2026-12-10 05:00:00', '2026-12-10 17:00:00');
+        $this->build();
 
         $record = $this->recordFor('VLLX9');
-        $this->assertNotSame('missing', $record['status']); // excluded from planned, not a missing-roster gap
+        $this->assertNotSame('missing', $record['status']);
         $this->assertSame('not_scheduled', $record['status']);
     }
 
-    public function test_marine_override_sid_any_gate_is_aligned(): void
+    public function test_marine_override_sid_any_mapped_gate_is_aligned(): void
     {
         $this->fakeChRows([
-            ['sid' => '4FRDF', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [['GMO', '2026-12-10 08:15:00', 'PASSED']], 'offsite' => null],
+            ['sid' => '4FRDF', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [['GMO', '2026-12-10 08:15:00', 'CHECK IN', 'PASSED']], 'offsite' => null],
         ]);
 
-        (new LineUpBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', 1, '2026-12-10 05:00:00', '2026-12-10 17:00:00');
+        $this->build();
 
         $this->assertSame('aligned', $this->recordFor('4FRDF')['status']);
         $this->assertSame('MARINE', $this->recordFor('4FRDF')['site_evaluasi']);
@@ -129,10 +147,10 @@ class LineUpBuilderTest extends TestCase
     public function test_roster_conflict_two_codes_same_date_is_unknown(): void
     {
         $this->fakeChRows([
-            ['sid' => '6V16Q', 'roster' => ['D4', 'N4'], 'roster_status' => ['AKTIF', 'AKTIF'], 'work_flag' => 1, 'scans' => [['BMO1', '2026-12-10 08:15:00', 'PASSED']], 'offsite' => null],
+            ['sid' => '6V16Q', 'roster' => ['D4', 'N4'], 'roster_status' => ['AKTIF', 'AKTIF'], 'work_flag' => 1, 'scans' => [['BMO1', '2026-12-10 08:15:00', 'CHECK IN', 'PASSED']], 'offsite' => null],
         ]);
 
-        (new LineUpBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', 1, '2026-12-10 05:00:00', '2026-12-10 17:00:00');
+        $this->build();
 
         $this->assertSame('unknown', $this->recordFor('6V16Q')['status']);
     }
@@ -140,10 +158,10 @@ class LineUpBuilderTest extends TestCase
     public function test_payload_never_contains_nik(): void
     {
         $this->fakeChRows([
-            ['sid' => '6V16Q', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [['BMO1', '2026-12-10 08:15:00', 'PASSED']], 'offsite' => null],
+            ['sid' => '6V16Q', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [['BMO1', '2026-12-10 08:15:00', 'CHECK IN', 'PASSED']], 'offsite' => null],
         ]);
 
-        (new LineUpBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', 1, '2026-12-10 05:00:00', '2026-12-10 17:00:00');
+        $this->build();
 
         $payloadJson = DB::table('ohsic_records')->where('snapshot_id', 1)->pluck('payload')->implode(' ');
         $this->assertStringNotContainsStringIgnoringCase('"nik"', $payloadJson);
@@ -152,10 +170,10 @@ class LineUpBuilderTest extends TestCase
     public function test_full_master_population_always_present_in_output_even_with_zero_matches(): void
     {
         $this->fakeChRows([
-            ['sid' => '6V16Q', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [['BMO1', '2026-12-10 08:15:00', 'PASSED']], 'offsite' => null],
+            ['sid' => '6V16Q', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [['BMO1', '2026-12-10 08:15:00', 'CHECK IN', 'PASSED']], 'offsite' => null],
         ]);
 
-        (new LineUpBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', 1, '2026-12-10 05:00:00', '2026-12-10 17:00:00');
+        $this->build();
 
         $this->assertSame(101, DB::table('ohsic_records')->where('snapshot_id', 1)->where('domain', 'line')->count());
     }
@@ -163,11 +181,111 @@ class LineUpBuilderTest extends TestCase
     public function test_attendance_pct_is_null_when_planned_is_zero(): void
     {
         $this->fakeChRows([
-            ['sid' => 'VLLX9', 'roster' => null, 'roster_status' => null, 'work_flag' => null, 'scans' => [['BMO3', '2026-12-10 08:15:00', 'PASSED']], 'offsite' => null],
+            ['sid' => 'VLLX9', 'roster' => null, 'roster_status' => null, 'work_flag' => null, 'scans' => [['BMO3', '2026-12-10 08:15:00', 'CHECK IN', 'PASSED']], 'offsite' => null],
         ]);
 
-        (new LineUpBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', 1, '2026-12-10 05:00:00', '2026-12-10 17:00:00');
+        $this->build();
 
         $this->assertNull($this->metric('BMO3', 'attendance_pct'));
+    }
+
+    public function test_l09_ric_ho_replacement_is_aligned_not_mismatch_or_outside(): void
+    {
+        // notifwa.md §13.3 T04: RIC replacement & Hendra — #1242 S2 attendance valid; not
+        // site mismatch/outside; no double slot. Hendra's regular site is GMO, but a valid
+        // RIC HO S2 attendance makes him aligned at HO for the slot he filled.
+        $this->fakeChRows(
+            rows: [
+                ['sid' => 'WGFUL', 'roster' => ['D3'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [['HO', '2026-12-09 18:08:26', 'CHECK IN', 'PASSED']], 'offsite' => null],
+            ],
+            ricRows: [
+                ['plan_id' => 1242, 'work_date' => '2026-12-09', 'site_code' => 'HO', 'shift_code' => 'S2', 'plan_status' => 'draft',
+                    'planned_sid' => 'WGFUL', 'planned_name' => 'HENDRA WIJAYA', 'attendance_id' => 738,
+                    'actual_sid' => 'WGFUL', 'replacing_source_key' => null, 'attendance_status' => 'hadir_sesuai_jadwal',
+                    'checked_in_at' => '2026-12-09 18:11:52', 'actual_name' => 'HENDRA WIJAYA'],
+            ]
+        );
+
+        $this->build(workDate: '2026-12-09', shift: 2, shiftStart: '2026-12-09 17:00:00', shiftEnd: '2026-12-10 05:00:00');
+
+        $record = $this->recordFor('WGFUL');
+        $this->assertSame('aligned', $record['status']);
+        $this->assertTrue($record['ric']);
+        $this->assertTrue($record['ric_att']);
+        $this->assertSame('RIC HO S2', $record['effective_roster']);
+    }
+
+    public function test_l10_short_ho_boundary_session_is_transit_not_the_work_match(): void
+    {
+        // notifwa.md §5.3 T05: short paired HO sessions (<=30 min) in the boundary window are
+        // transit, excluded from "work" — the person's real site CI still determines alignment.
+        $this->fakeChRows([
+            ['sid' => 'ES9HC', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [
+                ['HO', '2026-12-10 06:00:31', 'CHECK IN', 'PASSED'],
+                ['HO', '2026-12-10 06:04:51', 'CHECK OUT', 'PASSED'],
+                ['BMO3', '2026-12-10 07:27:52', 'CHECK IN', 'PASSED'],
+            ], 'offsite' => null],
+        ]);
+
+        $this->build();
+
+        $record = $this->recordFor('ES9HC');
+        $this->assertSame('aligned', $record['status']);
+        $this->assertTrue($record['transit']);
+    }
+
+    public function test_l11_boundary_ho_checkin_without_checkout_is_uncertain(): void
+    {
+        // notifwa.md §5.3 T05: Ferry — CI without CO remains verify (uncertain), not missing.
+        $this->fakeChRows([
+            ['sid' => 'O7IYG', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [
+                ['HO', '2026-12-09 07:00:11', 'CHECK IN', 'PASSED'],
+            ], 'offsite' => null],
+        ]);
+
+        $this->build(workDate: '2026-12-09', shiftStart: '2026-12-09 05:00:00', shiftEnd: '2026-12-09 17:00:00');
+
+        $record = $this->recordFor('O7IYG');
+        $this->assertSame('uncertain', $record['status']);
+        $this->assertTrue($record['verify']);
+    }
+
+    public function test_l12_ric_other_shift_suppresses_regular_roster_for_selected_shift(): void
+    {
+        // notifwa.md §5.2: "If same SID has RIC assignment other shift, regular roster is
+        // suppressed for selected shift in existing logic."
+        $this->fakeChRows(
+            rows: [
+                ['sid' => 'FJAVJ', 'roster' => ['D4'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => null, 'offsite' => null],
+            ],
+            ricRows: [
+                ['plan_id' => 1, 'work_date' => '2026-12-10', 'site_code' => 'HO', 'shift_code' => 'S2', 'plan_status' => 'draft',
+                    'planned_sid' => 'FJAVJ', 'planned_name' => 'AGUNG NUGROHO', 'attendance_id' => null,
+                    'actual_sid' => null, 'replacing_source_key' => null, 'attendance_status' => null,
+                    'checked_in_at' => null, 'actual_name' => null],
+            ]
+        );
+
+        $this->build();
+
+        $record = $this->recordFor('FJAVJ');
+        $this->assertFalse($record['status'] === 'aligned');
+        $this->assertSame('not_scheduled', $record['status']);
+    }
+
+    public function test_l13_check_in_window_does_not_leak_into_next_shift(): void
+    {
+        // Regression: the CI eligibility window must stay [shiftStart, shiftEnd) even though
+        // the CO-pairing lookahead extends past shiftEnd — a lookahead bug previously let a
+        // shift-2 build's raw-CI count swallow the entire next day's shift-1 scans.
+        $this->fakeChRows([
+            ['sid' => 'WGFUL', 'roster' => null, 'roster_status' => null, 'work_flag' => null, 'scans' => [
+                ['GMO', '2026-12-10 07:21:53', 'CHECK IN', 'PASSED'],
+            ], 'offsite' => null],
+        ]);
+
+        $this->build(workDate: '2026-12-09', shift: 2, shiftStart: '2026-12-09 17:00:00', shiftEnd: '2026-12-10 05:00:00');
+
+        $this->assertSame(0, (int) $this->metric('ALL', 'total_checkin_rfid'));
     }
 }
