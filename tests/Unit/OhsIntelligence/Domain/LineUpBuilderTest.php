@@ -288,4 +288,36 @@ class LineUpBuilderTest extends TestCase
 
         $this->assertSame(0, (int) $this->metric('ALL', 'total_checkin_rfid'));
     }
+
+    public function test_l14_payload_includes_checkin_time_rfid_site_and_offsite_reason(): void
+    {
+        // Detail-table UI needs the raw primary check-in evidence (time + site) and any
+        // offsite reason text alongside the computed status, not just the classification.
+        $this->fakeChRows([
+            ['sid' => 'V246G', 'roster' => ['D1'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [
+                ['PMO', '2026-12-10 07:22:00', 'CHECK IN', 'PASSED'],
+            ], 'offsite' => ['Sakit']],
+        ]);
+
+        $this->build();
+
+        $record = $this->recordFor('V246G');
+        $this->assertSame('2026-12-10 07:22:00', $record['checkin_time']);
+        $this->assertSame('PMO', $record['rfid_site']);
+        $this->assertSame('Sakit', $record['offsite_reason']);
+    }
+
+    public function test_l15_payload_offsite_reason_is_null_when_no_offsite_row(): void
+    {
+        $this->fakeChRows([
+            ['sid' => 'V246G', 'roster' => ['D1'], 'roster_status' => ['AKTIF'], 'work_flag' => 1, 'scans' => [], 'offsite' => null],
+        ]);
+
+        $this->build();
+
+        $record = $this->recordFor('V246G');
+        $this->assertNull($record['checkin_time']);
+        $this->assertNull($record['rfid_site']);
+        $this->assertNull($record['offsite_reason']);
+    }
 }

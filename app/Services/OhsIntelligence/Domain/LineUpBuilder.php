@@ -172,6 +172,11 @@ class LineUpBuilder
         $otherShiftFlag = $planned && ! $aligned && $this->hasOtherShiftEvidence($rawScans, $shift, $siteEvaluasi);
 
         $offsite = array_values(array_filter((array) ($chRow['offsite'] ?? [])));
+        $offsiteReason = $offsite !== [] ? implode(', ', $offsite) : null;
+
+        $primaryEvent = $events[0] ?? null;
+        $checkinTime = $primaryEvent !== null ? $primaryEvent['time']->format('Y-m-d H:i:s') : null;
+        $rfidSite = $primaryEvent['site'] ?? null;
 
         return [
             'sid' => $sid,
@@ -191,6 +196,9 @@ class LineUpBuilder
             'verify' => $verify,
             'other_shift' => $otherShiftFlag,
             'offsite' => $offsite,
+            'offsite_reason' => $offsiteReason,
+            'checkin_time' => $checkinTime,
+            'rfid_site' => $rfidSite,
         ];
     }
 
@@ -381,6 +389,9 @@ class LineUpBuilder
                     'transit' => $r['transit'],
                     'verify' => $r['verify'],
                     'other_shift' => $r['other_shift'],
+                    'checkin_time' => $r['checkin_time'],
+                    'rfid_site' => $r['rfid_site'],
+                    'offsite_reason' => $r['offsite_reason'],
                     'note' => null,
                 ]),
                 'created_at' => $now,
