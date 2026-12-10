@@ -10,6 +10,7 @@ use App\Http\Controllers\OASe\OaseEventController;
 use App\Http\Controllers\OASe\OaseExecutionController;
 use App\Http\Controllers\OASe\OaseFindingController;
 use App\Http\Controllers\OASe\OaseLeaderboardController;
+use App\Http\Controllers\OASe\OaseMasterChecklistController;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -96,5 +97,16 @@ Route::prefix('oase')
                     Route::put('/{role}', [OaseAccessController::class, 'updateRole'])->name('update');
                     Route::delete('/{role}', [OaseAccessController::class, 'destroyRole'])->name('destroy');
                 });
+            });
+
+        Route::prefix('master-checklist')
+            ->name('master-checklist.')
+            ->middleware('oase.permission:oase.checklist.manage')
+            ->group(function () {
+                Route::get('/', [OaseMasterChecklistController::class, 'index'])->name('index');
+                Route::post('/', [OaseMasterChecklistController::class, 'store'])->name('store');
+                Route::get('/{checklist}', [OaseMasterChecklistController::class, 'edit'])->name('edit');
+                Route::put('/{checklist}', [OaseMasterChecklistController::class, 'update'])->name('update');
+                Route::delete('/{checklist}', [OaseMasterChecklistController::class, 'destroy'])->name('destroy');
             });
     });

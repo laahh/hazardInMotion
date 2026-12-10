@@ -26,6 +26,7 @@ final class OasePermissionCatalog
         'oase.beats.manage' => 'Registrasi & Laporkan BEATS',
         'oase.leaderboard.view' => 'Lihat Leaderboard',
         'oase.access.manage' => 'Kelola User, Role & Akses',
+        'oase.checklist.manage' => 'Kelola Master Checklist (bank pertanyaan assessment)',
         'oase.events.view-all' => 'Lihat semua event (bukan hanya event miliknya sendiri)',
         'oase.sites.all' => 'Akses semua site (tidak dibatasi per site)',
     ];

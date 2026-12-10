@@ -30,6 +30,7 @@ class OaseRolesSeeder extends Seeder
             'oase.analytics.view',
             'oase.leaderboard.view',
             'oase.access.manage',
+            'oase.checklist.manage',
             'oase.events.view-all',
             'oase.sites.all',
         ],

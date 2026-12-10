@@ -46,10 +46,17 @@
     @endauth
 
     @auth
-    @if(auth()->user()->hasPermission('oase.access.manage'))
+    @if(auth()->user()->hasPermission('oase.access.manage') || auth()->user()->hasPermission('oase.checklist.manage'))
     <div class="navhint">Governance</div>
+    @endif
+    @if(auth()->user()->hasPermission('oase.access.manage'))
     <a href="{{ route('oase.access.index') }}" class="nav {{ request()->routeIs('oase.access.*') ? 'active' : '' }}">
         <i data-feather="shield"></i><span>User &amp; Access</span>
+    </a>
+    @endif
+    @if(auth()->user()->hasPermission('oase.checklist.manage'))
+    <a href="{{ route('oase.master-checklist.index') }}" class="nav {{ request()->routeIs('oase.master-checklist.*') ? 'active' : '' }}">
+        <i data-feather="list"></i><span>Master Checklist</span>
     </a>
     @endif
     @endauth
