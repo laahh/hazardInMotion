@@ -318,7 +318,7 @@
 
     function coverageBoxes(c) {
         var specs = [['Overall Daily', c[1] + c[3] - c[4] - c[5], c[1] + c[3]], ['Kritis Daily', c[1] - c[4], c[1]], ['Non Kritis Daily', c[3] - c[5], c[3]], ['Overall WTD', c[0] + c[2], c[1] + c[3]], ['Kritis WTD', c[0], c[1]], ['Non Kritis WTD', c[2], c[3]]];
-        return '<div class="metricstack three">' + specs.map(function (s) { return s[2] ? boxval(pct(s[1], s[2]), s[1] === s[2] ? '' : 'warn', s[0], s[1] + '/' + s[2]) : boxval('—', 'na', s[0]); }).join('') + '</div>';
+        return '<div class="metricstack three">' + specs.map(function (s) { return s[2] ? boxval(pct(s[1], s[2]), s[1] === s[2] ? '' : 'warn', s[0], s[1] + '/' + s[2] + ' tercover' + (s[2] - s[1] ? ' · ' + (s[2] - s[1]) + ' gap' : '')) : boxval('—', 'na', s[0]); }).join('') + '</div>';
     }
     function siteCells(st) {
         var l = calc('line', st), b = calc('ban', st), c = calc('coverage', st), i = calc('ikk', st), r = calc('rec', st), ic = calc('inc', st);
