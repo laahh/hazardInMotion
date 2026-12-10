@@ -23,7 +23,7 @@ class OhsIntelligenceController extends Controller
             return response()->json(['message' => 'Unknown domain.'], 404);
         }
 
-        $snapshot = DB::table('ohsic_snapshots')->where('status', 'complete')->orderByDesc('id')->first();
+        $snapshot = $this->resolveSnapshot($request);
 
         if (! $snapshot) {
             return response()->json(['snapshot' => null, 'metrics' => [], 'records' => []]);
@@ -59,9 +59,11 @@ class OhsIntelligenceController extends Controller
         return response()->json([
             'domain' => $domain,
             'snapshot' => [
+                'id' => $snapshot->id,
                 'work_date' => $snapshot->work_date,
                 'shift' => $snapshot->shift,
                 'window' => $snapshot->window,
+                'revision' => $snapshot->revision,
                 'captured_at' => $snapshot->captured_at,
             ],
             'status' => $status ? [
@@ -77,7 +79,7 @@ class OhsIntelligenceController extends Controller
 
     public function lineData(Request $request): JsonResponse
     {
-        $snapshot = DB::table('ohsic_snapshots')->where('status', 'complete')->orderByDesc('id')->first();
+        $snapshot = $this->resolveSnapshot($request);
 
         if (! $snapshot) {
             return response()->json(['snapshot' => null, 'metrics' => [], 'records' => []]);
@@ -109,9 +111,11 @@ class OhsIntelligenceController extends Controller
 
         return response()->json([
             'snapshot' => [
+                'id' => $snapshot->id,
                 'work_date' => $snapshot->work_date,
                 'shift' => $snapshot->shift,
                 'window' => $snapshot->window,
+                'revision' => $snapshot->revision,
                 'captured_at' => $snapshot->captured_at,
             ],
             'metrics' => $metrics,
@@ -124,8 +128,28 @@ class OhsIntelligenceController extends Controller
         $rows = DB::table('ohsic_snapshots')
             ->orderByDesc('id')
             ->limit(10)
-            ->get(['id', 'work_date', 'shift', 'window', 'captured_at', 'status']);
+            ->get(['id', 'work_date', 'shift', 'window', 'revision', 'captured_at', 'status']);
 
         return response()->json($rows);
+    }
+
+    /**
+     * Resolve the snapshot to read: an explicit ?snapshot_id= if it names a
+     * complete snapshot, otherwise the latest complete snapshot.
+     */
+    private function resolveSnapshot(Request $request): ?object
+    {
+        $requested = $request->query('snapshot_id');
+
+        if ($requested !== null) {
+            $snapshot = DB::table('ohsic_snapshots')
+                ->where('id', $requested)->where('status', 'complete')->first();
+
+            if ($snapshot) {
+                return $snapshot;
+            }
+        }
+
+        return DB::table('ohsic_snapshots')->where('status', 'complete')->orderByDesc('id')->first();
     }
 }
