@@ -223,7 +223,7 @@
 
         var BASE = '/ohs-intelligence-center';
 
-        // Module order per monitoring.md §12.3: DMS -> IKK -> Coverage -> Project -> Rekomendasi -> BeARC -> Line Up
+        // Module order per notifwa.md §12.3: DMS -> IKK -> Coverage -> Project -> Rekomendasi -> Insiden -> BeARC -> Line Up
         var DOMAINS = {
             dms:      { label: 'DMS Fatigue',      order: 1, endpoint: BASE + '/data/dms',      kpiKey: 'dms_alert_count',            kpiLabel: 'Alert Fatigue',            kpiFmt: 'num',
                         columns: [['driver_name','Driver'],['site','Site'],['vehicle_no','Unit'],['alert_name','Alert'],['event_wita','Waktu'],['is_fallback','Histori']] },
@@ -235,10 +235,12 @@
                         columns: [['title','Project'],['site','Site'],['pic','PIC'],['state','Status'],['progress','Progress'],['due_date','Due']] },
             rec:      { label: 'Rekomendasi',       order: 5, endpoint: BASE + '/data/rec',      kpiKey: 'rec_due',                    kpiLabel: 'Rekomendasi Due',          kpiFmt: 'num',
                         columns: [['description','Temuan'],['site','Site'],['pic','PIC'],['status','Status'],['due_date','Due']] },
-            ban:      { label: 'Potential Banned',  order: 6, endpoint: BASE + '/data/ban',      kpiKey: 'bearc_daily_count',           kpiLabel: 'Potensi Banned Harian',    kpiFmt: 'num',
+            inc:      { label: 'Insiden Rekomendasi', order: 6, endpoint: BASE + '/data/inc',    kpiKey: 'inc_open_overdue',            kpiLabel: 'Insiden OPEN Overdue',     kpiFmt: 'num',
+                        columns: [['no_kecelakaan','No Kecelakaan'],['site','Site'],['pic','PIC'],['classification','Klasifikasi'],['target_waktu','Target'],['status','Status Sumber']] },
+            ban:      { label: 'Potential Banned',  order: 7, endpoint: BASE + '/data/ban',      kpiKey: 'bearc_daily_count',           kpiLabel: 'Potensi Banned Harian',    kpiFmt: 'num',
                         columns: [['sid','SID'],['nama','Nama'],['source_site','Site'],['daily','Daily'],['weekly','Weekly'],['repeat','Repeat']] },
-            line:     { label: 'Line Up',           order: 7, endpoint: BASE + '/data/line',     kpiKey: 'attendance_pct',              kpiLabel: 'Attendance % Roster',      kpiFmt: 'pct',
-                        columns: [['sid','SID'],['nama','Nama'],['site_evaluasi','Site'],['status','Status']] },
+            line:     { label: 'Line Up',           order: 8, endpoint: BASE + '/data/line',     kpiKey: 'attendance_pct',              kpiLabel: 'Attendance % Roster',      kpiFmt: 'pct',
+                        columns: [['sid','SID'],['nama','Nama'],['site_evaluasi','Site'],['effective_roster','Roster Efektif'],['status','Status'],['transit','Transit'],['verify','Perlu Verifikasi']] },
         };
         var DOMAIN_ORDER = Object.keys(DOMAINS).sort(function (a, b) { return DOMAINS[a].order - DOMAINS[b].order; });
 
@@ -283,6 +285,12 @@
                 deadline: function () { return null; },
                 priority: function (r) { return r.daily ? 2 : 3; },
             },
+            inc: {
+                title: function (r) { return r.no_kecelakaan || '-'; },
+                req: function (r) { return (r.classification || '-') + ' · PIC ' + (r.pic || '-'); },
+                deadline: function (r) { return r.target_waktu; },
+                priority: function (r) { return r.is_overdue ? 1 : (r.classification === 'OPEN Due <3 hari' ? 2 : 3); },
+            },
         };
 
         var STATE = { mode: 'executive', activeDomain: 'line', data: {}, snapshotId: '', snapshots: [] };
@@ -321,7 +329,7 @@
         // wgap/dgap) true marks a gap (bad); for "complete" true means fully verified (good); for
         // "critical"/"is_fallback" true is just a classification, not a problem (neutral).
         var BOOL_POSITIVE = ['complete'];
-        var BOOL_NEUTRAL = ['critical', 'is_fallback'];
+        var BOOL_NEUTRAL = ['critical', 'is_fallback', 'transit'];
 
         function boolHeatClass(key, value) {
             if (BOOL_NEUTRAL.indexOf(key) >= 0) return 'heat na';
@@ -331,7 +339,7 @@
 
         function cellHtml(domain, key, value) {
             if (key === 'status' && domain === 'line') {
-                var cls = value === 'aligned' ? 'heat' : (value === 'mismatch' || value === 'outside' ? 'heat warn' : 'heat bad');
+                var cls = value === 'aligned' ? 'heat' : (value === 'mismatch' || value === 'outside' || value === 'uncertain' ? 'heat warn' : 'heat bad');
                 return '<span class="' + cls + '">' + (value || '-') + '</span>';
             }
             if (key === 'state') {
@@ -342,6 +350,12 @@
                 var isDue = ['OPEN', 'PROGRESS', 'REJECT 2', 'REJECT 3'].indexOf(value) >= 0;
                 var cls2 = value === 'DONE' ? 'heat warn' : (isDue ? 'heat bad' : 'heat na');
                 return '<span class="' + cls2 + '">' + (value || '-') + '</span>';
+            }
+            if (key === 'classification' && domain === 'inc') {
+                var cls3 = (value || '').indexOf('Overdue') >= 0 ? 'heat bad'
+                    : ((value === 'OPEN Due <3 hari' || value === 'Reject — Verifikasi' || value === 'OPEN / target missing DQ') ? 'heat warn'
+                    : ((value || '').indexOf('Closed') >= 0 || value === 'OPEN future' ? 'heat' : 'heat na'));
+                return '<span class="' + cls3 + '">' + (value || '-') + '</span>';
             }
             if (typeof value === 'boolean') {
                 return '<span class="' + boolHeatClass(key, value) + '">' + (value ? 'Ya' : 'Tidak') + '</span>';
@@ -376,7 +390,7 @@
 
         function renderExecutive() {
             var main = document.getElementById('main');
-            var html = '<h2 class="intro">Executive Summary</h2><p class="introsub">Ringkasan KPI lintas 7 domain pada snapshot aktif.</p>';
+            var html = '<h2 class="intro">Executive Summary</h2><p class="introsub">Ringkasan KPI lintas 8 domain pada snapshot aktif.</p>';
 
             html += '<div class="kpis">';
             DOMAIN_ORDER.forEach(function (key) {
