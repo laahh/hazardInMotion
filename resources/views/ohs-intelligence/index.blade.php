@@ -405,7 +405,7 @@
     }
 
     function renderExecutive() {
-        $('#main').innerHTML = '<div class="intro"><div><h2>Executive Summary</h2><p>Performance dan actionable insight &middot; ' + (STATE.site === 'all' ? 'All Site' : STATE.site) + '</p></div><div class="filters">' + siteField() + '<button id="print" class="noprint">Print</button></div></div><div class="note">Filter shift/window hanya berlaku pada Line Up dan DMS Fatigue. OKK = record tercatat, bukan compliance final.</div>' + kpis() + matrix() + insights() + projectPIC() + '<section class="panel" id="workspace"><div class="panelhead"><div><h3>' + NAMES[STATE.mod] + ' &middot; Detail data</h3><div class="caption">' + (STATE.site === 'all' ? 'All Site' : STATE.site) + ' &middot; record yang berhasil diekstrak</div></div><button id="goAction">Lihat action &rarr;</button></div>' + moduleSummary(STATE.mod) + '<div id="detailControls"></div><div id="records"></div></section>';
+        $('#main').innerHTML = '<div class="intro"><div><h2>Executive Summary</h2><p>Performance dan actionable insight &middot; ' + (STATE.site === 'all' ? 'All Site' : STATE.site) + '</p></div><div class="filters">' + siteField() + '<button id="print" class="noprint">Print</button></div></div>' + kpis() + matrix() + insights() + projectPIC() + '<section class="panel" id="workspace"><div class="panelhead"><div><h3>' + NAMES[STATE.mod] + ' &middot; Detail data</h3><div class="caption">' + (STATE.site === 'all' ? 'All Site' : STATE.site) + ' &middot; record yang berhasil diekstrak</div></div><button id="goAction">Lihat action &rarr;</button></div>' + moduleSummary(STATE.mod) + '<div id="detailControls"></div><div id="records"></div></section>';
         renderControls();
         renderRecords();
     }
