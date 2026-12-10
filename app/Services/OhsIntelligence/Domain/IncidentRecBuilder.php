@@ -26,7 +26,21 @@ class IncidentRecBuilder
 
     public function build(RfidClickHouseClient $ch, int $snapshotId, string $refDate): array
     {
+        $records = $this->computeRecords($ch, $refDate);
         $aggregateRows = $ch->select($this->aggregateSql($refDate));
+
+        $this->write($snapshotId, $records, $aggregateRows);
+
+        return [
+            'status' => 'available',
+            'population_count' => count($records),
+            'gap_count' => count(array_filter($records, fn ($r) => $r['is_action'])),
+        ];
+    }
+
+    /** Pure ClickHouse-to-records computation (detail rows only), with no MySQL side effect. */
+    public function computeRecords(RfidClickHouseClient $ch, string $refDate): array
+    {
         $detailRows = $ch->select($this->detailSql($refDate));
 
         $counts = [];
@@ -51,13 +65,36 @@ class IncidentRecBuilder
             ];
         }
 
-        $this->write($snapshotId, $records, $aggregateRows);
+        return $records;
+    }
 
-        return [
-            'status' => 'available',
-            'population_count' => count($records),
-            'gap_count' => count(array_filter($records, fn ($r) => $r['is_action'])),
-        ];
+    /** @return array<string, array<string, int|float|null>> prefixed inc_* metric keys, from the separate aggregate query. */
+    public function computeMetrics(array $aggregateRows): array
+    {
+        $totals = array_fill_keys(self::METRIC_KEYS, 0);
+        $metricsBySite = [];
+        foreach ($aggregateRows as $row) {
+            $site = OhsIntelligenceSiteNames::normalize((string) ($row['site'] ?? 'UNMAPPED'));
+            $metricsBySite[$site] = [];
+            foreach (self::METRIC_KEYS as $key) {
+                $value = (int) ($row[$key] ?? 0);
+                $totals[$key] += $value;
+                $metricsBySite[$site]["inc_{$key}"] = $value;
+            }
+        }
+
+        $metricsBySite['ALL'] = [];
+        foreach (self::METRIC_KEYS as $key) {
+            $metricsBySite['ALL']["inc_{$key}"] = $totals[$key];
+        }
+
+        return $metricsBySite;
+    }
+
+    /** The public-facing record shape (already curated at computeRecords() time, no NIK). */
+    public function toPublicRecord(array $r): array
+    {
+        return array_merge($r, ['deadline_date' => $r['target_waktu']]);
     }
 
     /** @return array{classification: string, is_overdue: bool, is_due: bool, is_future: bool, is_missing_target: bool, is_action: bool} */
@@ -143,16 +180,19 @@ class IncidentRecBuilder
         DB::table('ohsic_metrics')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
 
         $rows = array_map(function (array $r) use ($snapshotId, $now) {
+            $public = $this->toPublicRecord($r);
+            $wrapperKeys = ['record_key', 'site', 'pic', 'is_action', 'deadline_date'];
+
             return [
                 'snapshot_id' => $snapshotId,
                 'domain' => self::DOMAIN,
-                'record_key' => $r['record_key'],
-                'site' => $r['site'],
-                'pic' => $r['pic'],
+                'record_key' => $public['record_key'],
+                'site' => $public['site'],
+                'pic' => $public['pic'],
                 'priority' => null,
-                'is_action' => $r['is_action'],
-                'deadline_date' => $r['target_waktu'],
-                'payload' => json_encode($r),
+                'is_action' => $public['is_action'],
+                'deadline_date' => $public['deadline_date'],
+                'payload' => json_encode(array_diff_key($public, array_flip(['deadline_date']))),
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -164,36 +204,20 @@ class IncidentRecBuilder
             }
         }
 
-        $totals = array_fill_keys(self::METRIC_KEYS, 0);
         $metricRows = [];
-        foreach ($aggregateRows as $row) {
-            $site = OhsIntelligenceSiteNames::normalize((string) ($row['site'] ?? 'UNMAPPED'));
-            foreach (self::METRIC_KEYS as $key) {
-                $value = (int) ($row[$key] ?? 0);
-                $totals[$key] += $value;
+        foreach ($this->computeMetrics($aggregateRows) as $site => $metrics) {
+            foreach ($metrics as $key => $value) {
                 $metricRows[] = [
                     'snapshot_id' => $snapshotId,
                     'domain' => self::DOMAIN,
                     'site' => $site,
-                    'metric_key' => "inc_{$key}",
+                    'metric_key' => $key,
                     'value' => $value,
                     'label' => null,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
             }
-        }
-        foreach (self::METRIC_KEYS as $key) {
-            $metricRows[] = [
-                'snapshot_id' => $snapshotId,
-                'domain' => self::DOMAIN,
-                'site' => 'ALL',
-                'metric_key' => "inc_{$key}",
-                'value' => $totals[$key],
-                'label' => null,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ];
         }
 
         DB::table('ohsic_metrics')->insert($metricRows);

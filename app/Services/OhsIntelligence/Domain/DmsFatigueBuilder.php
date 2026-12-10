@@ -12,6 +12,21 @@ class DmsFatigueBuilder
 
     public function build(RfidClickHouseClient $ch, int $snapshotId, string $startUtc, string $endUtc, int $shift, bool $isFallback = false): array
     {
+        $records = $this->computeRecords($ch, $startUtc, $endUtc, $shift, $isFallback);
+
+        $this->write($snapshotId, $records);
+
+        return [
+            'status' => 'available',
+            'population_count' => count($records),
+            'gap_count' => count(array_filter($records, fn ($r) => ! $r['is_fallback'])),
+            'note' => $isFallback ? 'fallback_period: data shift saat ini belum mencakup window, menampilkan histori shift sebelumnya' : null,
+        ];
+    }
+
+    /** Pure ClickHouse-to-records computation, with no MySQL side effect. */
+    public function computeRecords(RfidClickHouseClient $ch, string $startUtc, string $endUtc, int $shift, bool $isFallback = false): array
+    {
         $rows = $ch->select($this->sql($startUtc, $endUtc, $shift));
 
         $sidCounts = [];
@@ -22,7 +37,7 @@ class DmsFatigueBuilder
             }
         }
 
-        $records = array_map(function (array $row) use ($isFallback, $sidCounts) {
+        return array_map(function (array $row) use ($isFallback, $sidCounts) {
             $sid = $row['driver_sid'] ?? null;
             $speed = $row['speed_gps'] ?? null;
             $site = $row['site'] ?? null;
@@ -44,15 +59,40 @@ class DmsFatigueBuilder
                 'is_fallback' => $isFallback,
             ];
         }, $rows);
+    }
 
-        $this->write($snapshotId, $records);
+    /** @return array<string, array<string, int|float|null>> */
+    public function computeMetrics(array $records): array
+    {
+        $metricsBySite = [];
+        $sites = array_unique(array_filter(array_column($records, 'site')));
+        foreach ([...$sites, 'ALL'] as $site) {
+            $group = $site === 'ALL' ? $records : array_values(array_filter($records, fn ($r) => $r['site'] === $site));
 
-        return [
-            'status' => 'available',
-            'population_count' => count($records),
-            'gap_count' => count(array_filter($records, fn ($r) => ! $r['is_fallback'])),
-            'note' => $isFallback ? 'fallback_period: data shift saat ini belum mencakup window, menampilkan histori shift sebelumnya' : null,
-        ];
+            $sids = array_unique(array_filter(array_column($group, 'driver_sid')));
+            $repeatDrivers = array_unique(array_column(array_filter($group, fn ($r) => $r['is_repeat_driver']), 'driver_sid'));
+
+            $metricsBySite[$site] = [
+                'dms_alert_count' => count($group),
+                'dms_driver_count' => count($sids),
+                'dms_moving_count' => count(array_filter($group, fn ($r) => $r['is_moving'] === true)),
+                'dms_repeat_driver_count' => count($repeatDrivers),
+            ];
+        }
+
+        return $metricsBySite;
+    }
+
+    /** The public-facing record shape (driver_sid is an employee SID, not a NIK). */
+    public function toPublicRecord(array $r): array
+    {
+        return array_merge($r, [
+            'record_key' => (string) $r['alert_id'],
+            'site' => $r['site'],
+            'pic' => null,
+            'is_action' => ! $r['is_fallback'],
+            'deadline_date' => null,
+        ]);
     }
 
     private function write(int $snapshotId, array $records): void
@@ -63,16 +103,19 @@ class DmsFatigueBuilder
         DB::table('ohsic_metrics')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
 
         $rows = array_map(function (array $r) use ($snapshotId, $now) {
+            $public = $this->toPublicRecord($r);
+            $wrapperKeys = ['record_key', 'site', 'pic', 'is_action', 'deadline_date'];
+
             return [
                 'snapshot_id' => $snapshotId,
                 'domain' => self::DOMAIN,
-                'record_key' => (string) $r['alert_id'],
-                'site' => $r['site'],
-                'pic' => null,
+                'record_key' => $public['record_key'],
+                'site' => $public['site'],
+                'pic' => $public['pic'],
                 'priority' => null,
-                'is_action' => ! $r['is_fallback'],
-                'deadline_date' => null,
-                'payload' => json_encode($r),
+                'is_action' => $public['is_action'],
+                'deadline_date' => $public['deadline_date'],
+                'payload' => json_encode(array_diff_key($public, array_flip($wrapperKeys))),
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -84,22 +127,8 @@ class DmsFatigueBuilder
             }
         }
 
-        $sites = array_unique(array_filter(array_column($records, 'site')));
-        foreach ([...$sites, 'ALL'] as $site) {
-            $group = $site === 'ALL' ? $records : array_values(array_filter($records, fn ($r) => $r['site'] === $site));
-
-            $sids = array_unique(array_filter(array_column($group, 'driver_sid')));
-            $moving = count(array_filter($group, fn ($r) => $r['is_moving'] === true));
-            $repeatDrivers = array_unique(array_column(array_filter($group, fn ($r) => $r['is_repeat_driver']), 'driver_sid'));
-
-            $metrics = [
-                'dms_alert_count' => count($group),
-                'dms_driver_count' => count($sids),
-                'dms_moving_count' => $moving,
-                'dms_repeat_driver_count' => count($repeatDrivers),
-            ];
-
-            $metricRows = [];
+        $metricRows = [];
+        foreach ($this->computeMetrics($records) as $site => $metrics) {
             foreach ($metrics as $key => $value) {
                 $metricRows[] = [
                     'snapshot_id' => $snapshotId,
@@ -112,8 +141,8 @@ class DmsFatigueBuilder
                     'updated_at' => $now,
                 ];
             }
-            DB::table('ohsic_metrics')->insert($metricRows);
         }
+        DB::table('ohsic_metrics')->insert($metricRows);
     }
 
     private function sql(string $startUtc, string $endUtc, int $shift): string

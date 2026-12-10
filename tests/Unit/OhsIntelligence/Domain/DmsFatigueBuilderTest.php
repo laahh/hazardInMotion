@@ -132,8 +132,8 @@ class DmsFatigueBuilderTest extends TestCase
 
         $this->build();
 
-        $record = json_decode(DB::table('ohsic_records')->where('record_key', '9')->value('payload'), true);
-        $this->assertSame('BMO2', $record['site']);
+        $row = DB::table('ohsic_records')->where('record_key', '9')->first();
+        $this->assertSame('BMO2', $row->site);
         $this->assertSame(1, (int) $this->metric('BMO2', 'dms_alert_count'));
         $this->assertNull($this->metric('BMO 2', 'dms_alert_count'));
     }

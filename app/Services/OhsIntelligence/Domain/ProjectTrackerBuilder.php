@@ -12,13 +12,7 @@ class ProjectTrackerBuilder
 
     public function build(RfidClickHouseClient $ch, int $snapshotId, string $asOfDate): array
     {
-        $rows = $ch->select($this->sql());
-        $latestByTracker = $this->latestPerTracker($rows);
-
-        $projects = [];
-        foreach ($latestByTracker as $row) {
-            $projects[] = $this->evaluate($row, $asOfDate);
-        }
+        $projects = $this->computeProjects($ch, $asOfDate);
 
         $this->write($snapshotId, $projects);
 
@@ -27,6 +21,57 @@ class ProjectTrackerBuilder
             'population_count' => count($projects),
             'gap_count' => count(array_filter($projects, fn ($p) => ! $p['closed'])),
         ];
+    }
+
+    /** Pure ClickHouse-to-projects computation, with no MySQL side effect. */
+    public function computeProjects(RfidClickHouseClient $ch, string $asOfDate): array
+    {
+        $rows = $ch->select($this->sql());
+        $latestByTracker = $this->latestPerTracker($rows);
+
+        $projects = [];
+        foreach ($latestByTracker as $row) {
+            $projects[] = $this->evaluate($row, $asOfDate);
+        }
+
+        return $projects;
+    }
+
+    /** @return array<string, array<string, int|float|null>> */
+    public function computeMetrics(array $projects): array
+    {
+        $metricsBySite = [];
+        $sites = array_unique(array_filter(array_column($projects, 'site')));
+        foreach ([...$sites, 'ALL'] as $site) {
+            $group = $site === 'ALL' ? $projects : array_values(array_filter($projects, fn ($p) => $p['site'] === $site));
+
+            $total = count($group);
+            $closed = count(array_filter($group, fn ($p) => $p['closed']));
+
+            $metricsBySite[$site] = [
+                'project_total' => $total,
+                'project_closed' => $closed,
+                'project_overdue' => count(array_filter($group, fn ($p) => $p['state'] === 'overdue')),
+                'project_due_lt3' => count(array_filter($group, fn ($p) => $p['state'] === 'due_lt3')),
+                'project_ongoing' => count(array_filter($group, fn ($p) => $p['state'] === 'ongoing')),
+                'project_unknown_due' => count(array_filter($group, fn ($p) => $p['state'] === 'unknown_due')),
+                'project_completion_pct' => $total > 0 ? round($closed / $total * 100, 2) : null,
+            ];
+        }
+
+        return $metricsBySite;
+    }
+
+    /** The public-facing record shape (project data has no sensitive/NIK-equivalent field). */
+    public function toPublicRecord(array $p): array
+    {
+        return array_merge($p, [
+            'record_key' => (string) $p['tracker_id'],
+            'site' => $p['site'],
+            'pic' => $p['pic'],
+            'is_action' => ! $p['closed'],
+            'deadline_date' => $p['due_date'],
+        ]);
     }
 
     private function evaluate(array $row, string $asOfDate): array
@@ -100,16 +145,19 @@ class ProjectTrackerBuilder
         DB::table('ohsic_metrics')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
 
         $records = array_map(function (array $p) use ($snapshotId, $now) {
+            $public = $this->toPublicRecord($p);
+            $wrapperKeys = ['record_key', 'site', 'pic', 'is_action', 'deadline_date'];
+
             return [
                 'snapshot_id' => $snapshotId,
                 'domain' => self::DOMAIN,
-                'record_key' => (string) $p['tracker_id'],
-                'site' => $p['site'],
-                'pic' => $p['pic'],
+                'record_key' => $public['record_key'],
+                'site' => $public['site'],
+                'pic' => $public['pic'],
                 'priority' => null,
-                'is_action' => ! $p['closed'],
-                'deadline_date' => $p['due_date'],
-                'payload' => json_encode($p),
+                'is_action' => $public['is_action'],
+                'deadline_date' => $public['deadline_date'],
+                'payload' => json_encode(array_diff_key($public, array_flip($wrapperKeys))),
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -121,28 +169,8 @@ class ProjectTrackerBuilder
             }
         }
 
-        $sites = array_unique(array_filter(array_column($projects, 'site')));
-        foreach ([...$sites, 'ALL'] as $site) {
-            $group = $site === 'ALL' ? $projects : array_values(array_filter($projects, fn ($p) => $p['site'] === $site));
-
-            $total = count($group);
-            $closed = count(array_filter($group, fn ($p) => $p['closed']));
-            $overdue = count(array_filter($group, fn ($p) => $p['state'] === 'overdue'));
-            $dueLt3 = count(array_filter($group, fn ($p) => $p['state'] === 'due_lt3'));
-            $ongoing = count(array_filter($group, fn ($p) => $p['state'] === 'ongoing'));
-            $unknownDue = count(array_filter($group, fn ($p) => $p['state'] === 'unknown_due'));
-
-            $metrics = [
-                'project_total' => $total,
-                'project_closed' => $closed,
-                'project_overdue' => $overdue,
-                'project_due_lt3' => $dueLt3,
-                'project_ongoing' => $ongoing,
-                'project_unknown_due' => $unknownDue,
-                'project_completion_pct' => $total > 0 ? round($closed / $total * 100, 2) : null,
-            ];
-
-            $rows = [];
+        $rows = [];
+        foreach ($this->computeMetrics($projects) as $site => $metrics) {
             foreach ($metrics as $key => $value) {
                 $rows[] = [
                     'snapshot_id' => $snapshotId,
@@ -155,8 +183,8 @@ class ProjectTrackerBuilder
                     'updated_at' => $now,
                 ];
             }
-            DB::table('ohsic_metrics')->insert($rows);
         }
+        DB::table('ohsic_metrics')->insert($rows);
     }
 
     private function sql(): string

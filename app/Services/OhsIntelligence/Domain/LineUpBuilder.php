@@ -49,6 +49,35 @@ class LineUpBuilder
         string $shiftEndLocal,
         string $cutoffLocal
     ): array {
+        $results = $this->computeResults($ch, $workDate, $shift, $shiftStartLocal, $shiftEndLocal, $cutoffLocal);
+
+        DB::table('ohsic_records')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
+        DB::table('ohsic_metrics')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
+
+        $this->writeRecords($snapshotId, $results);
+        $this->writeMetrics($snapshotId, $results);
+
+        return [
+            'status' => 'available',
+            'population_count' => count($results),
+            'gap_count' => count(array_filter($results, fn ($r) => in_array($r['status'], ['missing', 'mismatch', 'uncertain'], true))),
+        ];
+    }
+
+    /**
+     * Pure ClickHouse-to-records computation, with no MySQL side effect — used both by
+     * build() (which persists the result) and by the live, snapshot-less data path.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function computeResults(
+        RfidClickHouseClient $ch,
+        string $workDate,
+        int $shift,
+        string $shiftStartLocal,
+        string $shiftEndLocal,
+        string $cutoffLocal
+    ): array {
         $master = (new OhsIntelligenceMasterPopulation())->load();
         $sids = array_column($master, 'sid');
 
@@ -79,17 +108,54 @@ class LineUpBuilder
             $results[] = $this->evaluate($person, $chRow, $shift, $otherShiftNum, $ricSlots, $shiftStartLocal, $ciCut, $pairWindowEnd);
         }
 
-        DB::table('ohsic_records')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
-        DB::table('ohsic_metrics')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
+        return $results;
+    }
 
-        $this->writeRecords($snapshotId, $results);
-        $this->writeMetrics($snapshotId, $results);
+    /**
+     * Same per-site aggregation writeMetrics() persists, as a pure array — used by the live
+     * data path, which has no snapshot row to attach ohsic_metrics rows to.
+     *
+     * @return array<string, array<string, int|float|null>>
+     */
+    public function computeMetrics(array $results): array
+    {
+        $metricsBySite = [];
+        foreach (self::SITES as $site) {
+            $group = $site === 'ALL'
+                ? $results
+                : array_values(array_filter($results, fn ($r) => $r['site_evaluasi'] === $site));
 
-        return [
-            'status' => 'available',
-            'population_count' => count($results),
-            'gap_count' => count(array_filter($results, fn ($r) => in_array($r['status'], ['missing', 'mismatch', 'uncertain'], true))),
-        ];
+            $masterTotal = count($group);
+            $planned = count(array_filter($group, fn ($r) => $r['planned']));
+            $aligned = count(array_filter($group, fn ($r) => $r['status'] === 'aligned'));
+            $mismatch = count(array_filter($group, fn ($r) => $r['status'] === 'mismatch'));
+            $missing = count(array_filter($group, fn ($r) => $r['status'] === 'missing'));
+            $uncertain = count(array_filter($group, fn ($r) => $r['status'] === 'uncertain'));
+            $outside = count(array_filter($group, fn ($r) => $r['status'] === 'outside'));
+            $unknown = count(array_filter($group, fn ($r) => $r['status'] === 'unknown'));
+            $unknownPresent = count(array_filter($group, fn ($r) => $r['status'] === 'unknown' && $r['present']));
+            $present = count(array_filter($group, fn ($r) => $r['present']));
+
+            $belumSesuai = $missing + $mismatch + $uncertain;
+
+            $metricsBySite[$site] = [
+                'master_total' => $masterTotal,
+                'personel_roster' => $planned,
+                'hadir_sesuai_roster' => $aligned,
+                'attendance_pct' => $planned > 0 ? round($aligned / $planned * 100, 2) : null,
+                'belum_sesuai_roster' => $belumSesuai,
+                'belum_sesuai_roster_pct' => $planned > 0 ? round($belumSesuai / $planned * 100, 2) : null,
+                'checkin_luar_roster' => $outside,
+                'checkin_beda_site' => $mismatch,
+                'belum_checkin_valid' => $missing,
+                'belum_terverifikasi' => $uncertain,
+                'roster_belum_tersedia' => $unknown,
+                'checkin_dengan_roster_belum_tersedia' => $unknownPresent,
+                'total_checkin_rfid' => $present,
+            ];
+        }
+
+        return $metricsBySite;
     }
 
     private function evaluate(
@@ -360,41 +426,58 @@ class LineUpBuilder
         return $slots;
     }
 
+    /**
+     * The public-facing record shape (payload fields merged with the record_key/site/pic/
+     * is_action/deadline_date wrapper domainData() adds for persisted records) — NIK is
+     * deliberately never included. Shared by writeRecords() and the live data path.
+     */
+    public function toPublicRecord(array $r): array
+    {
+        $isAction = in_array($r['status'], ['missing', 'mismatch', 'outside', 'unknown', 'uncertain'], true);
+
+        return [
+            'sid' => $r['sid'],
+            'nama' => $r['nama'],
+            'site_final' => $r['site_final'],
+            'site_evaluasi' => $r['site_evaluasi'],
+            'roster_codes' => $r['roster_codes'],
+            'effective_roster' => $r['effective_roster'],
+            'status' => $r['status'],
+            'ric' => $r['ric'],
+            'ric_other' => $r['ric_other'],
+            'ric_att' => $r['ric_att'],
+            'transit' => $r['transit'],
+            'verify' => $r['verify'],
+            'other_shift' => $r['other_shift'],
+            'checkin_time' => $r['checkin_time'],
+            'rfid_site' => $r['rfid_site'],
+            'offsite_reason' => $r['offsite_reason'],
+            'planned' => $r['planned'],
+            'note' => null,
+            'record_key' => $r['sid'],
+            'site' => $r['site_evaluasi'],
+            'pic' => null,
+            'is_action' => $isAction,
+            'deadline_date' => null,
+        ];
+    }
+
     private function writeRecords(int $snapshotId, array $results): void
     {
         $now = now();
         $rows = array_map(function (array $r) use ($snapshotId, $now) {
-            $isAction = in_array($r['status'], ['missing', 'mismatch', 'outside', 'unknown', 'uncertain'], true);
+            $public = $this->toPublicRecord($r);
 
             return [
                 'snapshot_id' => $snapshotId,
                 'domain' => self::DOMAIN,
-                'record_key' => $r['sid'],
-                'site' => $r['site_evaluasi'],
-                'pic' => null,
+                'record_key' => $public['record_key'],
+                'site' => $public['site'],
+                'pic' => $public['pic'],
                 'priority' => null,
-                'is_action' => $isAction,
-                'deadline_date' => null,
-                'payload' => json_encode([
-                    'sid' => $r['sid'],
-                    'nama' => $r['nama'],
-                    'site_final' => $r['site_final'],
-                    'site_evaluasi' => $r['site_evaluasi'],
-                    'roster_codes' => $r['roster_codes'],
-                    'effective_roster' => $r['effective_roster'],
-                    'status' => $r['status'],
-                    'ric' => $r['ric'],
-                    'ric_other' => $r['ric_other'],
-                    'ric_att' => $r['ric_att'],
-                    'transit' => $r['transit'],
-                    'verify' => $r['verify'],
-                    'other_shift' => $r['other_shift'],
-                    'checkin_time' => $r['checkin_time'],
-                    'rfid_site' => $r['rfid_site'],
-                    'offsite_reason' => $r['offsite_reason'],
-                    'planned' => $r['planned'],
-                    'note' => null,
-                ]),
+                'is_action' => $public['is_action'],
+                'deadline_date' => $public['deadline_date'],
+                'payload' => json_encode(array_diff_key($public, array_flip(['record_key', 'site', 'pic', 'is_action', 'deadline_date']))),
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -410,40 +493,7 @@ class LineUpBuilder
         $now = now();
         $rows = [];
 
-        foreach (self::SITES as $site) {
-            $group = $site === 'ALL'
-                ? $results
-                : array_values(array_filter($results, fn ($r) => $r['site_evaluasi'] === $site));
-
-            $masterTotal = count($group);
-            $planned = count(array_filter($group, fn ($r) => $r['planned']));
-            $aligned = count(array_filter($group, fn ($r) => $r['status'] === 'aligned'));
-            $mismatch = count(array_filter($group, fn ($r) => $r['status'] === 'mismatch'));
-            $missing = count(array_filter($group, fn ($r) => $r['status'] === 'missing'));
-            $uncertain = count(array_filter($group, fn ($r) => $r['status'] === 'uncertain'));
-            $outside = count(array_filter($group, fn ($r) => $r['status'] === 'outside'));
-            $unknown = count(array_filter($group, fn ($r) => $r['status'] === 'unknown'));
-            $unknownPresent = count(array_filter($group, fn ($r) => $r['status'] === 'unknown' && $r['present']));
-            $present = count(array_filter($group, fn ($r) => $r['present']));
-
-            $belumSesuai = $missing + $mismatch + $uncertain;
-
-            $metrics = [
-                'master_total' => $masterTotal,
-                'personel_roster' => $planned,
-                'hadir_sesuai_roster' => $aligned,
-                'attendance_pct' => $planned > 0 ? round($aligned / $planned * 100, 2) : null,
-                'belum_sesuai_roster' => $belumSesuai,
-                'belum_sesuai_roster_pct' => $planned > 0 ? round($belumSesuai / $planned * 100, 2) : null,
-                'checkin_luar_roster' => $outside,
-                'checkin_beda_site' => $mismatch,
-                'belum_checkin_valid' => $missing,
-                'belum_terverifikasi' => $uncertain,
-                'roster_belum_tersedia' => $unknown,
-                'checkin_dengan_roster_belum_tersedia' => $unknownPresent,
-                'total_checkin_rfid' => $present,
-            ];
-
+        foreach ($this->computeMetrics($results) as $site => $metrics) {
             foreach ($metrics as $key => $value) {
                 $rows[] = [
                     'snapshot_id' => $snapshotId,

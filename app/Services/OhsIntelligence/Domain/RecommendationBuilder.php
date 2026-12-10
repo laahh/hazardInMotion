@@ -14,11 +14,24 @@ class RecommendationBuilder
 
     public function build(RfidClickHouseClient $ch, int $snapshotId, string $asOfDate): array
     {
+        $records = $this->computeRecords($ch, $asOfDate);
+
+        $this->write($snapshotId, $records);
+
+        return [
+            'status' => 'available',
+            'population_count' => count($records),
+            'gap_count' => count(array_filter($records, fn ($r) => $r['is_due'])),
+        ];
+    }
+
+    /** Pure ClickHouse-to-records computation, with no MySQL side effect. */
+    public function computeRecords(RfidClickHouseClient $ch, string $asOfDate): array
+    {
         $rows = $ch->select($this->sql($asOfDate));
 
-        $records = array_map(function (array $row) {
+        return array_map(function (array $row) {
             $status = $row['status_laporan'] ?? null;
-
             $site = $row['site'] ?? null;
 
             return [
@@ -39,14 +52,35 @@ class RecommendationBuilder
                 'is_pending_verify' => $status === 'DONE',
             ];
         }, $rows);
+    }
 
-        $this->write($snapshotId, $records);
+    /** @return array<string, array<string, int|float|null>> */
+    public function computeMetrics(array $records): array
+    {
+        $metricsBySite = [];
+        $sites = array_unique(array_filter(array_column($records, 'site')));
+        foreach ([...$sites, 'ALL'] as $site) {
+            $group = $site === 'ALL' ? $records : array_values(array_filter($records, fn ($r) => $r['site'] === $site));
 
-        return [
-            'status' => 'available',
-            'population_count' => count($records),
-            'gap_count' => count(array_filter($records, fn ($r) => $r['is_due'])),
-        ];
+            $metricsBySite[$site] = [
+                'rec_due' => count(array_filter($group, fn ($r) => $r['is_due'])),
+                'rec_pending_verify' => count(array_filter($group, fn ($r) => $r['is_pending_verify'])),
+            ];
+        }
+
+        return $metricsBySite;
+    }
+
+    /** The public-facing record shape (recommendation data has no sensitive/NIK-equivalent field, though pic_sid carries an employee SID — not a NIK). */
+    public function toPublicRecord(array $r): array
+    {
+        return array_merge($r, [
+            'record_key' => (string) $r['report_id'],
+            'site' => $r['site'],
+            'pic' => $r['pic'],
+            'is_action' => $r['is_due'],
+            'deadline_date' => $r['due_date'],
+        ]);
     }
 
     private function write(int $snapshotId, array $records): void
@@ -57,16 +91,19 @@ class RecommendationBuilder
         DB::table('ohsic_metrics')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
 
         $rows = array_map(function (array $r) use ($snapshotId, $now) {
+            $public = $this->toPublicRecord($r);
+            $wrapperKeys = ['record_key', 'site', 'pic', 'is_action', 'deadline_date'];
+
             return [
                 'snapshot_id' => $snapshotId,
                 'domain' => self::DOMAIN,
-                'record_key' => (string) $r['report_id'],
-                'site' => $r['site'],
-                'pic' => $r['pic'],
+                'record_key' => $public['record_key'],
+                'site' => $public['site'],
+                'pic' => $public['pic'],
                 'priority' => null,
-                'is_action' => $r['is_due'],
-                'deadline_date' => $r['due_date'],
-                'payload' => json_encode($r),
+                'is_action' => $public['is_action'],
+                'deadline_date' => $public['deadline_date'],
+                'payload' => json_encode(array_diff_key($public, array_flip($wrapperKeys))),
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -78,19 +115,8 @@ class RecommendationBuilder
             }
         }
 
-        $sites = array_unique(array_filter(array_column($records, 'site')));
-        foreach ([...$sites, 'ALL'] as $site) {
-            $group = $site === 'ALL' ? $records : array_values(array_filter($records, fn ($r) => $r['site'] === $site));
-
-            $due = count(array_filter($group, fn ($r) => $r['is_due']));
-            $pending = count(array_filter($group, fn ($r) => $r['is_pending_verify']));
-
-            $metrics = [
-                'rec_due' => $due,
-                'rec_pending_verify' => $pending,
-            ];
-
-            $metricRows = [];
+        $metricRows = [];
+        foreach ($this->computeMetrics($records) as $site => $metrics) {
             foreach ($metrics as $key => $value) {
                 $metricRows[] = [
                     'snapshot_id' => $snapshotId,
@@ -103,8 +129,8 @@ class RecommendationBuilder
                     'updated_at' => $now,
                 ];
             }
-            DB::table('ohsic_metrics')->insert($metricRows);
         }
+        DB::table('ohsic_metrics')->insert($metricRows);
     }
 
     private function sql(string $asOfDate): string

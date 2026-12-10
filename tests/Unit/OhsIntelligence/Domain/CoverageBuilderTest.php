@@ -137,7 +137,8 @@ class CoverageBuilderTest extends TestCase
 
         (new CoverageBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-06 00:00:00', '2026-12-10 10:18:00', '2026-12-10 00:00:00', '2026-12-11 00:00:00');
 
-        $this->assertSame('BMO2', $this->record('9')['site']);
+        $row = DB::table('ohsic_records')->where('snapshot_id', 1)->where('domain', 'coverage')->where('record_key', '9')->first();
+        $this->assertSame('BMO2', $row->site);
 
         $metric = fn (string $site, string $key) => DB::table('ohsic_metrics')
             ->where('snapshot_id', 1)->where('domain', 'coverage')->where('site', $site)->where('metric_key', $key)->value('value');

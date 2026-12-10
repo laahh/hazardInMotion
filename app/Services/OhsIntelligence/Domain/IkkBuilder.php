@@ -12,9 +12,23 @@ class IkkBuilder
 
     public function build(RfidClickHouseClient $ch, int $snapshotId, string $cutoffLocal, string $dayStartLocal): array
     {
+        $permits = $this->computePermits($ch, $cutoffLocal, $dayStartLocal);
+
+        $this->write($snapshotId, $permits);
+
+        return [
+            'status' => 'available',
+            'population_count' => count($permits),
+            'gap_count' => count(array_filter($permits, fn ($p) => ! $p['complete'])),
+        ];
+    }
+
+    /** Pure ClickHouse-to-permits computation, with no MySQL side effect. */
+    public function computePermits(RfidClickHouseClient $ch, string $cutoffLocal, string $dayStartLocal): array
+    {
         $rows = $ch->select($this->sql($cutoffLocal, $dayStartLocal));
 
-        $permits = array_map(function (array $row) {
+        return array_map(function (array $row) {
             $ipkCount = (int) ($row['ipk_count'] ?? 0);
             $ipkWithOkk = (int) ($row['ipk_with_okk'] ?? 0);
             $site = $row['ra_site_name'] ?? null;
@@ -33,14 +47,42 @@ class IkkBuilder
                 'complete' => $ipkCount > 0 && $ipkWithOkk === $ipkCount,
             ];
         }, $rows);
+    }
 
-        $this->write($snapshotId, $permits);
+    /** @return array<string, array<string, int|float|null>> */
+    public function computeMetrics(array $permits): array
+    {
+        $metricsBySite = [];
+        $sites = array_unique(array_filter(array_column($permits, 'site')));
+        foreach ([...$sites, 'ALL'] as $site) {
+            $group = $site === 'ALL' ? $permits : array_values(array_filter($permits, fn ($p) => $p['site'] === $site));
 
-        return [
-            'status' => 'available',
-            'population_count' => count($permits),
-            'gap_count' => count(array_filter($permits, fn ($p) => ! $p['complete'])),
-        ];
+            $beraktivitas = count($group);
+            $allOkk = count(array_filter($group, fn ($p) => $p['complete']));
+
+            $metricsBySite[$site] = [
+                'ikk_beraktivitas' => $beraktivitas,
+                'ikk_running' => count(array_filter($group, fn ($p) => $p['running_count'] > 0)),
+                'ikk_semua_ipk_ada_okk' => $allOkk,
+                'ikk_gap_verifikasi' => $beraktivitas - $allOkk,
+                'ipk_total' => array_sum(array_column($group, 'ipk_count')),
+                'ikk_record_availability_pct' => $beraktivitas > 0 ? round($allOkk / $beraktivitas * 100, 2) : null,
+            ];
+        }
+
+        return $metricsBySite;
+    }
+
+    /** The public-facing record shape (IKK data has no sensitive/NIK-equivalent field). */
+    public function toPublicRecord(array $p): array
+    {
+        return array_merge($p, [
+            'record_key' => (string) $p['permit_id'],
+            'site' => $p['site'],
+            'pic' => null,
+            'is_action' => ! $p['complete'],
+            'deadline_date' => null,
+        ]);
     }
 
     private function write(int $snapshotId, array $permits): void
@@ -51,16 +93,19 @@ class IkkBuilder
         DB::table('ohsic_metrics')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
 
         $records = array_map(function (array $p) use ($snapshotId, $now) {
+            $public = $this->toPublicRecord($p);
+            $wrapperKeys = ['record_key', 'site', 'pic', 'is_action', 'deadline_date'];
+
             return [
                 'snapshot_id' => $snapshotId,
                 'domain' => self::DOMAIN,
-                'record_key' => (string) $p['permit_id'],
-                'site' => $p['site'],
-                'pic' => null,
+                'record_key' => $public['record_key'],
+                'site' => $public['site'],
+                'pic' => $public['pic'],
                 'priority' => null,
-                'is_action' => ! $p['complete'],
-                'deadline_date' => null,
-                'payload' => json_encode($p),
+                'is_action' => $public['is_action'],
+                'deadline_date' => $public['deadline_date'],
+                'payload' => json_encode(array_diff_key($public, array_flip($wrapperKeys))),
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -72,25 +117,8 @@ class IkkBuilder
             }
         }
 
-        $sites = array_unique(array_filter(array_column($permits, 'site')));
-        foreach ([...$sites, 'ALL'] as $site) {
-            $group = $site === 'ALL' ? $permits : array_values(array_filter($permits, fn ($p) => $p['site'] === $site));
-
-            $beraktivitas = count($group);
-            $running = count(array_filter($group, fn ($p) => $p['running_count'] > 0));
-            $allOkk = count(array_filter($group, fn ($p) => $p['complete']));
-            $ipkTotal = array_sum(array_column($group, 'ipk_count'));
-
-            $metrics = [
-                'ikk_beraktivitas' => $beraktivitas,
-                'ikk_running' => $running,
-                'ikk_semua_ipk_ada_okk' => $allOkk,
-                'ikk_gap_verifikasi' => $beraktivitas - $allOkk,
-                'ipk_total' => $ipkTotal,
-                'ikk_record_availability_pct' => $beraktivitas > 0 ? round($allOkk / $beraktivitas * 100, 2) : null,
-            ];
-
-            $rows = [];
+        $rows = [];
+        foreach ($this->computeMetrics($permits) as $site => $metrics) {
             foreach ($metrics as $key => $value) {
                 $rows[] = [
                     'snapshot_id' => $snapshotId,
@@ -103,8 +131,8 @@ class IkkBuilder
                     'updated_at' => $now,
                 ];
             }
-            DB::table('ohsic_metrics')->insert($rows);
         }
+        DB::table('ohsic_metrics')->insert($rows);
     }
 
     private function sql(string $cutoffLocal, string $dayStartLocal): string

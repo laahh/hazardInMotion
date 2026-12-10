@@ -18,9 +18,28 @@ class CoverageBuilder
         string $dayStartLocal,
         string $dayEndLocal
     ): array {
+        $locations = $this->computeLocations($ch, $weekStartLocal, $cutoffLocal, $dayStartLocal, $dayEndLocal);
+
+        $this->write($snapshotId, $locations);
+
+        return [
+            'status' => 'available',
+            'population_count' => count($locations),
+            'gap_count' => count(array_filter($locations, fn ($l) => $l['wgap'] || $l['dgap'])),
+        ];
+    }
+
+    /** Pure ClickHouse-to-locations computation, with no MySQL side effect. */
+    public function computeLocations(
+        RfidClickHouseClient $ch,
+        string $weekStartLocal,
+        string $cutoffLocal,
+        string $dayStartLocal,
+        string $dayEndLocal
+    ): array {
         $rows = $ch->select($this->sql($weekStartLocal, $cutoffLocal, $dayStartLocal, $dayEndLocal));
 
-        $locations = array_map(function (array $row) {
+        return array_map(function (array $row) {
             $sapWtd = (int) ($row['sap_wtd'] ?? 0);
             $sapDaily = (int) ($row['sap_daily'] ?? 0);
             $critical = (int) ($row['critical'] ?? 0) === 1;
@@ -39,45 +58,12 @@ class CoverageBuilder
                 'dgap' => $sapDaily === 0,
             ];
         }, $rows);
-
-        $this->write($snapshotId, $locations);
-
-        return [
-            'status' => 'available',
-            'population_count' => count($locations),
-            'gap_count' => count(array_filter($locations, fn ($l) => $l['wgap'] || $l['dgap'])),
-        ];
     }
 
-    private function write(int $snapshotId, array $locations): void
+    /** @return array<string, array<string, int|float|null>> */
+    public function computeMetrics(array $locations): array
     {
-        $now = now();
-
-        DB::table('ohsic_records')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
-        DB::table('ohsic_metrics')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
-
-        $records = array_map(function (array $l) use ($snapshotId, $now) {
-            return [
-                'snapshot_id' => $snapshotId,
-                'domain' => self::DOMAIN,
-                'record_key' => (string) $l['detail_id'],
-                'site' => $l['site'],
-                'pic' => $l['pic'],
-                'priority' => null,
-                'is_action' => $l['wgap'] || $l['dgap'],
-                'deadline_date' => null,
-                'payload' => json_encode($l),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ];
-        }, $locations);
-
-        foreach (array_chunk($records, 200) as $chunk) {
-            if ($chunk !== []) {
-                DB::table('ohsic_records')->insert($chunk);
-            }
-        }
-
+        $metricsBySite = [];
         $sites = array_unique(array_filter(array_column($locations, 'site')));
         foreach ([...$sites, 'ALL'] as $site) {
             $group = $site === 'ALL' ? $locations : array_values(array_filter($locations, fn ($l) => $l['site'] === $site));
@@ -92,7 +78,7 @@ class CoverageBuilder
             $overallWtd = $criticalCoveredWtd + $noncriticalCoveredWtd;
             $overallDaily = $criticalCoveredDaily + $noncriticalCoveredDaily;
 
-            $metrics = [
+            $metricsBySite[$site] = [
                 'coverage_critical_total' => $criticalTotal,
                 'coverage_critical_covered_wtd' => $criticalCoveredWtd,
                 'coverage_gap_critical_wtd' => $criticalTotal - $criticalCoveredWtd,
@@ -113,8 +99,57 @@ class CoverageBuilder
                 'coverage_overall_wtd_pct' => $totalLocations > 0 ? round($overallWtd / $totalLocations * 100, 2) : null,
                 'coverage_overall_daily_pct' => $totalLocations > 0 ? round($overallDaily / $totalLocations * 100, 2) : null,
             ];
+        }
 
-            $rows = [];
+        return $metricsBySite;
+    }
+
+    /** The public-facing record shape (coverage data has no sensitive/NIK-equivalent field). */
+    public function toPublicRecord(array $l): array
+    {
+        return array_merge($l, [
+            'record_key' => (string) $l['detail_id'],
+            'site' => $l['site'],
+            'pic' => $l['pic'],
+            'is_action' => $l['wgap'] || $l['dgap'],
+            'deadline_date' => null,
+        ]);
+    }
+
+    private function write(int $snapshotId, array $locations): void
+    {
+        $now = now();
+
+        DB::table('ohsic_records')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
+        DB::table('ohsic_metrics')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
+
+        $records = array_map(function (array $l) use ($snapshotId, $now) {
+            $public = $this->toPublicRecord($l);
+            $wrapperKeys = ['record_key', 'site', 'pic', 'is_action', 'deadline_date'];
+
+            return [
+                'snapshot_id' => $snapshotId,
+                'domain' => self::DOMAIN,
+                'record_key' => $public['record_key'],
+                'site' => $public['site'],
+                'pic' => $public['pic'],
+                'priority' => null,
+                'is_action' => $public['is_action'],
+                'deadline_date' => $public['deadline_date'],
+                'payload' => json_encode(array_diff_key($public, array_flip($wrapperKeys))),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }, $locations);
+
+        foreach (array_chunk($records, 200) as $chunk) {
+            if ($chunk !== []) {
+                DB::table('ohsic_records')->insert($chunk);
+            }
+        }
+
+        $rows = [];
+        foreach ($this->computeMetrics($locations) as $site => $metrics) {
             foreach ($metrics as $key => $value) {
                 $rows[] = [
                     'snapshot_id' => $snapshotId,
@@ -127,8 +162,8 @@ class CoverageBuilder
                     'updated_at' => $now,
                 ];
             }
-            DB::table('ohsic_metrics')->insert($rows);
         }
+        DB::table('ohsic_metrics')->insert($rows);
     }
 
     private function sql(string $weekStartLocal, string $cutoffLocal, string $dayStartLocal, string $dayEndLocal): string

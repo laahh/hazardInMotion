@@ -23,6 +23,20 @@ class BeArcBuilder
 
     public function build(RfidClickHouseClient $ch, int $snapshotId, string $workDate, string $weekStart): array
     {
+        $candidates = $this->computeCandidates($ch, $workDate, $weekStart);
+
+        $this->write($snapshotId, $candidates);
+
+        return [
+            'status' => 'available',
+            'population_count' => count($candidates),
+            'gap_count' => count($candidates),
+        ];
+    }
+
+    /** Pure ClickHouse-to-candidates computation, with no MySQL side effect. */
+    public function computeCandidates(RfidClickHouseClient $ch, string $workDate, string $weekStart): array
+    {
         $scope = $this->resolveScope();
 
         $dailyRows = $scope === [] ? [] : $ch->select($this->dailySql($scope, $workDate));
@@ -76,12 +90,41 @@ class BeArcBuilder
             ];
         }
 
-        $this->write($snapshotId, $candidates);
+        return $candidates;
+    }
 
+    /** @return array<string, array<string, int|float|null>> */
+    public function computeMetrics(array $candidates): array
+    {
         return [
-            'status' => 'available',
-            'population_count' => count($candidates),
-            'gap_count' => count($candidates),
+            'ALL' => [
+                'bearc_weekly_count' => count(array_filter($candidates, fn ($c) => $c['weekly'])),
+                'bearc_daily_count' => count(array_filter($candidates, fn ($c) => $c['daily'])),
+                'bearc_repeat_count' => count(array_filter($candidates, fn ($c) => $c['repeat'])),
+                'bearc_detail_count' => count($candidates),
+            ],
+        ];
+    }
+
+    /** The public-facing record shape — NIK is deliberately never included. */
+    public function toPublicRecord(array $c): array
+    {
+        return [
+            'sid' => $c['sid'],
+            'nama' => $c['nama'],
+            'source_site' => $c['source_site'],
+            'department' => $c['department'],
+            'daily' => $c['daily'],
+            'weekly' => $c['weekly'],
+            'repeat_raw' => $c['repeat_raw'],
+            'department_excluded' => $c['department_excluded'],
+            'repeat' => $c['repeat'],
+            'gaps' => $c['gaps'],
+            'record_key' => $c['sid'],
+            'site' => $c['source_site'],
+            'pic' => null,
+            'is_action' => true,
+            'deadline_date' => null,
         ];
     }
 
@@ -114,27 +157,18 @@ class BeArcBuilder
         DB::table('ohsic_metrics')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
 
         $records = array_map(function (array $c) use ($snapshotId, $now) {
+            $public = $this->toPublicRecord($c);
+
             return [
                 'snapshot_id' => $snapshotId,
                 'domain' => self::DOMAIN,
-                'record_key' => $c['sid'],
-                'site' => $c['source_site'],
-                'pic' => null,
+                'record_key' => $public['record_key'],
+                'site' => $public['site'],
+                'pic' => $public['pic'],
                 'priority' => null,
-                'is_action' => true,
-                'deadline_date' => null,
-                'payload' => json_encode([
-                    'sid' => $c['sid'],
-                    'nama' => $c['nama'],
-                    'source_site' => $c['source_site'],
-                    'department' => $c['department'],
-                    'daily' => $c['daily'],
-                    'weekly' => $c['weekly'],
-                    'repeat_raw' => $c['repeat_raw'],
-                    'department_excluded' => $c['department_excluded'],
-                    'repeat' => $c['repeat'],
-                    'gaps' => $c['gaps'],
-                ]),
+                'is_action' => $public['is_action'],
+                'deadline_date' => $public['deadline_date'],
+                'payload' => json_encode(array_diff_key($public, array_flip(['record_key', 'site', 'pic', 'is_action', 'deadline_date']))),
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -146,30 +180,20 @@ class BeArcBuilder
             }
         }
 
-        $weekly = count(array_filter($candidates, fn ($c) => $c['weekly']));
-        $daily = count(array_filter($candidates, fn ($c) => $c['daily']));
-        $repeat = count(array_filter($candidates, fn ($c) => $c['repeat']));
-        $detail = count($candidates);
-
-        $metrics = [
-            'bearc_weekly_count' => $weekly,
-            'bearc_daily_count' => $daily,
-            'bearc_repeat_count' => $repeat,
-            'bearc_detail_count' => $detail,
-        ];
-
         $rows = [];
-        foreach ($metrics as $key => $value) {
-            $rows[] = [
-                'snapshot_id' => $snapshotId,
-                'domain' => self::DOMAIN,
-                'site' => 'ALL',
-                'metric_key' => $key,
-                'value' => $value,
-                'label' => null,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ];
+        foreach ($this->computeMetrics($candidates) as $site => $metrics) {
+            foreach ($metrics as $key => $value) {
+                $rows[] = [
+                    'snapshot_id' => $snapshotId,
+                    'domain' => self::DOMAIN,
+                    'site' => $site,
+                    'metric_key' => $key,
+                    'value' => $value,
+                    'label' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
         }
         DB::table('ohsic_metrics')->insert($rows);
     }

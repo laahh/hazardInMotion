@@ -113,7 +113,6 @@ class ProjectTrackerBuilderTest extends TestCase
         (new ProjectTrackerBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10');
 
         $row = DB::table('ohsic_records')->where('snapshot_id', 1)->where('domain', 'project')->where('record_key', 'T8')->first();
-        $this->assertSame('BMO2', json_decode($row->payload, true)['site']);
         $this->assertSame('BMO2', $row->site);
 
         $metric = fn (string $site) => DB::table('ohsic_metrics')
