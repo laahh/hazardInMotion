@@ -442,6 +442,12 @@
     const allChecklists = @json($checklists->values());
     const existingChecklistAnswers = @json($existingAnswers);
     const peepoLabels = @json($peepoLabelsData);
+    // Dibaca langsung dari server, BUKAN dari select.value saat load — pada
+    // reload (F5) sebagian browser (mis. Chrome) mempertahankan value <select>
+    // terakhir dari sebelum reload (form state restoration) alih-alih memakai
+    // atribut `selected` yang baru dikirim server, sehingga tampilan Select2
+    // bisa menunjukkan satu checklist padahal value asli elemennya kosong.
+    const initialChecklistId = @json((string) old('checklist_id', $event->master_checklist_id ?? ''));
 
     // Formula "Hasil %" ini perkiraan (belum ada spesifikasi resmi): rata-rata
     // nilai Hasil 1 & Hasil 2 yang sudah diisi, dikali 100. Gampang diubah
@@ -523,12 +529,6 @@
         body.innerHTML = '';
 
         const checklist = allChecklists.find((c) => String(c.id) === String(checklistId));
-        // DEBUG SEMENTARA — hapus setelah ketemu akar masalahnya.
-        console.log('[debug checklist]', {
-            checklistId,
-            found: !!checklist,
-            allChecklists: allChecklists.map((c) => ({ id: c.id, name: c.name, item_count: c.item_count })),
-        });
         if (!checklist) {
             showChecklistEmptyState('Pilih Master Checklist untuk menampilkan daftar pertanyaan.');
             updateChecklistSummary();
@@ -561,7 +561,8 @@
     }
 
     document.getElementById('checklist-select').addEventListener('change', (e) => renderChecklist(e.target.value));
-    renderChecklist(document.getElementById('checklist-select').value);
+    document.getElementById('checklist-select').value = initialChecklistId;
+    renderChecklist(initialChecklistId);
 
     // Stepper: Checklist -> Finding -> Aktualisasi. Cuma UI (satu <form>,
     // satu kali submit) — required field di pane yang disembunyikan otomatis
