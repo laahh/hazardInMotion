@@ -3,135 +3,75 @@
 namespace App\Http\Controllers\OhsIntelligence;
 
 use App\Http\Controllers\Controller;
-use App\Services\OhsIntelligence\OhsIntelligenceSnapshotBuilder;
-use Carbon\Carbon;
+use App\Services\OhsIntelligence\OhsIntelligenceLiveData;
+use App\Services\SportEvaluation\RfidClickHouseClient;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Throwable;
 
 class OhsIntelligenceController extends Controller
 {
-    private const DOMAINS = ['line', 'ban', 'project', 'coverage', 'ikk', 'rec', 'inc', 'dms'];
-
-    // A page load (or several near-simultaneous AJAX calls from one page load) should see one
-    // fresh ClickHouse-sourced snapshot, not race to build several; reuse anything this recent.
-    private const REUSE_WINDOW_SECONDS = 30;
-
     public function index(): View
     {
         return view('ohs-intelligence.index');
     }
 
     /**
-     * Pull fresh data straight from ClickHouse into a new snapshot, unless one was already
-     * built moments ago (e.g. by a sibling request from the same page load).
+     * Compute one domain's records + metrics straight from ClickHouse on this very request —
+     * no MySQL snapshot in between. A ClickHouse-side failure is caught and reported directly
+     * in the JSON response (status.note) instead of only in a separate table/log file.
      */
-    public function refresh(): JsonResponse
+    public function domainData(string $domain): JsonResponse
     {
-        $recent = DB::table('ohsic_snapshots')->where('status', 'complete')->orderByDesc('id')->first();
-
-        if ($recent && Carbon::parse($recent->captured_at)->gt(now()->subSeconds(self::REUSE_WINDOW_SECONDS))) {
-            return response()->json(['snapshot_id' => $recent->id, 'reused' => true]);
-        }
-
-        $snapshotId = (new OhsIntelligenceSnapshotBuilder())->build();
-
-        return response()->json(['snapshot_id' => $snapshotId, 'reused' => false]);
-    }
-
-    public function domainData(Request $request, string $domain): JsonResponse
-    {
-        if (! in_array($domain, self::DOMAINS, true)) {
+        if (! in_array($domain, OhsIntelligenceLiveData::DOMAINS, true)) {
             return response()->json(['message' => 'Unknown domain.'], 404);
         }
 
-        $snapshot = $this->resolveSnapshot($request);
+        $liveData = new OhsIntelligenceLiveData();
+        $now = now('Asia/Makassar');
+        $time = $liveData->timeContext($now);
 
-        if (! $snapshot) {
-            return response()->json(['snapshot' => null, 'metrics' => [], 'records' => []]);
+        try {
+            $result = $liveData->fetch(new RfidClickHouseClient(), $domain, $now);
+
+            return response()->json([
+                'domain' => $domain,
+                'snapshot' => $this->snapshotMeta($time, $now),
+                'status' => [
+                    'status' => 'available',
+                    'population_count' => $result['population_count'],
+                    'gap_count' => $result['gap_count'],
+                    'note' => null,
+                ],
+                'metrics' => $result['metrics'],
+                'records' => $result['records'],
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'domain' => $domain,
+                'snapshot' => $this->snapshotMeta($time, $now),
+                'status' => [
+                    'status' => 'unavailable',
+                    'population_count' => null,
+                    'gap_count' => null,
+                    'note' => $e->getMessage(),
+                ],
+                'metrics' => [],
+                'records' => [],
+            ]);
         }
-
-        $status = DB::table('ohsic_domain_status')
-            ->where('snapshot_id', $snapshot->id)->where('domain', $domain)->first();
-
-        $metricRows = DB::table('ohsic_metrics')
-            ->where('snapshot_id', $snapshot->id)->where('domain', $domain)->get();
-
-        // ohsic_metrics.value is a DECIMAL column: the query builder returns it as a PHP
-        // string (e.g. "10.00"), which json_encode would then quote. Left unconverted, the
-        // Blade view's `a + b` metric arithmetic silently becomes string concatenation
-        // ("10.00" + "20.00" = "10.0020.00") instead of addition, surfacing as NaN% once a
-        // later step tries to parse the garbled multi-decimal string as a number.
-        $metrics = [];
-        foreach ($metricRows as $row) {
-            $metrics[$row->site][$row->metric_key] = $row->value !== null ? (float) $row->value : null;
-        }
-
-        $records = DB::table('ohsic_records')
-            ->where('snapshot_id', $snapshot->id)->where('domain', $domain)
-            ->orderBy('record_key')
-            ->get()
-            ->map(function ($row) {
-                $payload = json_decode($row->payload, true) ?? [];
-
-                return array_merge($payload, [
-                    'record_key' => $row->record_key,
-                    'site' => $row->site,
-                    'pic' => $row->pic,
-                    'is_action' => (bool) $row->is_action,
-                    'deadline_date' => $row->deadline_date,
-                ]);
-            });
-
-        return response()->json([
-            'domain' => $domain,
-            'snapshot' => [
-                'id' => $snapshot->id,
-                'work_date' => $snapshot->work_date,
-                'shift' => $snapshot->shift,
-                'window' => $snapshot->window,
-                'revision' => $snapshot->revision,
-                'captured_at' => $snapshot->captured_at,
-            ],
-            'status' => $status ? [
-                'status' => $status->status,
-                'population_count' => $status->population_count,
-                'gap_count' => $status->gap_count,
-                'note' => $status->note,
-            ] : null,
-            'metrics' => $metrics,
-            'records' => $records,
-        ]);
     }
 
-    public function snapshots(): JsonResponse
+    private function snapshotMeta(array $time, \Illuminate\Support\Carbon $now): array
     {
-        $rows = DB::table('ohsic_snapshots')
-            ->orderByDesc('id')
-            ->limit(10)
-            ->get(['id', 'work_date', 'shift', 'window', 'revision', 'captured_at', 'status']);
-
-        return response()->json($rows);
-    }
-
-    /**
-     * Resolve the snapshot to read: an explicit ?snapshot_id= if it names a
-     * complete snapshot, otherwise the latest complete snapshot.
-     */
-    private function resolveSnapshot(Request $request): ?object
-    {
-        $requested = $request->query('snapshot_id');
-
-        if ($requested !== null) {
-            $snapshot = DB::table('ohsic_snapshots')
-                ->where('id', $requested)->where('status', 'complete')->first();
-
-            if ($snapshot) {
-                return $snapshot;
-            }
-        }
-
-        return DB::table('ohsic_snapshots')->where('status', 'complete')->orderByDesc('id')->first();
+        return [
+            'work_date' => $time['workDate'],
+            'shift' => $time['shift'],
+            'window' => $time['window'],
+            'revision' => 1,
+            'captured_at' => $now->format('Y-m-d H:i:s'),
+        ];
     }
 }

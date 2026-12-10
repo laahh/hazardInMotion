@@ -27,7 +27,7 @@ class IncidentRecBuilder
     public function build(RfidClickHouseClient $ch, int $snapshotId, string $refDate): array
     {
         $records = $this->computeRecords($ch, $refDate);
-        $aggregateRows = $ch->select($this->aggregateSql($refDate));
+        $aggregateRows = $this->fetchAggregateRows($ch, $refDate);
 
         $this->write($snapshotId, $records, $aggregateRows);
 
@@ -66,6 +66,12 @@ class IncidentRecBuilder
         }
 
         return $records;
+    }
+
+    /** Pure ClickHouse-to-rows fetch for the separate per-site aggregate query. */
+    public function fetchAggregateRows(RfidClickHouseClient $ch, string $refDate): array
+    {
+        return $ch->select($this->aggregateSql($refDate));
     }
 
     /** @return array<string, array<string, int|float|null>> prefixed inc_* metric keys, from the separate aggregate query. */

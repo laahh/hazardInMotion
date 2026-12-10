@@ -99,7 +99,7 @@
     };
 
     var RAW = {}, D = {};
-    var STATE = { mode: 'executive', site: 'all', mod: 'line', amod: 'all', page: 0, pageSize: 25, search: '', pic: 'all', detailFilter: 'all', gapFilter: 'all', advanced: false, snapshotId: '', reused: false, waMode: 'executive' };
+    var STATE = { mode: 'executive', site: 'all', mod: 'line', amod: 'all', page: 0, pageSize: 25, search: '', pic: 'all', detailFilter: 'all', gapFilter: 'all', advanced: false, waMode: 'executive' };
 
     var $ = function (s) { return document.querySelector(s); };
     function esc(v) { return String(v === null || v === undefined || v === '' ? '—' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -213,20 +213,16 @@
     var NORMALIZERS = { line: normLine, ban: normBan, project: normProject, coverage: normCoverage, ikk: normIkk, rec: normRec, inc: normInc, dms: normDms };
 
     function fetchJson(url) {
-        var withSnapshot = url + (STATE.snapshotId ? (url.indexOf('?') >= 0 ? '&' : '?') + 'snapshot_id=' + STATE.snapshotId : '');
-        return fetch(withSnapshot).then(function (r) { return r.json(); });
+        return fetch(url).then(function (r) { return r.json(); });
     }
     function loadAll() {
-        return fetchJson(BASE + '/refresh').then(function (res) {
-            STATE.snapshotId = String(res.snapshot_id);
-            STATE.reused = !!res.reused;
-            return Promise.all(MODS.map(function (k) {
-                return fetchJson(BASE + '/data/' + k).then(function (json) {
-                    RAW[k] = json;
-                    D[k] = (json.records || []).map(NORMALIZERS[k]);
-                });
-            }));
-        });
+        // Every call hits ClickHouse live, right now — no snapshot id to carry between them.
+        return Promise.all(MODS.map(function (k) {
+            return fetchJson(BASE + '/data/' + k).then(function (json) {
+                RAW[k] = json;
+                D[k] = (json.records || []).map(NORMALIZERS[k]);
+            });
+        }));
     }
 
     function scope(m, st) {
@@ -584,8 +580,8 @@
         var snap = ref && ref.snapshot;
         if (!snap) { $('#topmetaLeft').textContent = 'Belum ada data dari ClickHouse.'; $('#topmetaTag').textContent = '—'; return; }
         $('#topmetaLeft').innerHTML = '<b>' + esc(fmtDate(snap.work_date)) + '</b> · Shift ' + snap.shift + ' · Cut-off ' + fmtTime(snap.captured_at) + ' WITA';
-        $('#topmetaTag').textContent = (STATE.reused ? 'Live ClickHouse (ditarik ±30 detik lalu)' : 'Live ClickHouse · baru ditarik') + ' · ' + snap.window;
-        $('#snapshotCaption').textContent = 'Ditarik langsung dari ClickHouse ' + fmtDate(snap.captured_at) + ' ' + fmtTime(snap.captured_at) + ' WITA' + (STATE.reused ? ' (dipakai ulang dari penarikan beberapa saat lalu, bukan dari cache lama).' : '.');
+        $('#topmetaTag').textContent = 'Live ClickHouse · ' + snap.window;
+        $('#snapshotCaption').textContent = 'Ditarik langsung dari ClickHouse ' + fmtDate(snap.captured_at) + ' ' + fmtTime(snap.captured_at) + ' WITA.';
     }
 
     function render() {
