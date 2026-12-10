@@ -10,7 +10,7 @@ use Illuminate\View\View;
 
 class OhsIntelligenceController extends Controller
 {
-    private const DOMAINS = ['line', 'ban', 'project', 'coverage', 'ikk', 'rec', 'dms'];
+    private const DOMAINS = ['line', 'ban', 'project', 'coverage', 'ikk', 'rec', 'inc', 'dms'];
 
     public function index(): View
     {

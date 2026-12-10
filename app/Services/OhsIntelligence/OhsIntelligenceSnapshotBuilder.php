@@ -6,6 +6,7 @@ use App\Services\OhsIntelligence\Domain\BeArcBuilder;
 use App\Services\OhsIntelligence\Domain\CoverageBuilder;
 use App\Services\OhsIntelligence\Domain\DmsFatigueBuilder;
 use App\Services\OhsIntelligence\Domain\IkkBuilder;
+use App\Services\OhsIntelligence\Domain\IncidentRecBuilder;
 use App\Services\OhsIntelligence\Domain\LineUpBuilder;
 use App\Services\OhsIntelligence\Domain\ProjectTrackerBuilder;
 use App\Services\OhsIntelligence\Domain\RecommendationBuilder;
@@ -60,6 +61,7 @@ class OhsIntelligenceSnapshotBuilder
             'coverage' => fn () => (new CoverageBuilder())->build($ch, $snapshotId, $weekStartLocal, $cutoffLocal, $dayStartLocal, $dayEndLocal),
             'ikk' => fn () => (new IkkBuilder())->build($ch, $snapshotId, $cutoffLocal, $dayStartLocal),
             'rec' => fn () => (new RecommendationBuilder())->build($ch, $snapshotId, $workDate),
+            'inc' => fn () => (new IncidentRecBuilder())->build($ch, $snapshotId, $workDate),
             'dms' => fn () => (new DmsFatigueBuilder())->build($ch, $snapshotId, $shiftStartUtc, $shiftEndUtc, $shift),
         ];
 

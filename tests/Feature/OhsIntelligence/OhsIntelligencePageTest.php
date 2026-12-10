@@ -53,7 +53,7 @@ class OhsIntelligencePageTest extends TestCase
             $this->markTestSkipped('Tabel ohsic_* belum dimigrasikan ke DB ini (migrate dijalankan manual oleh user).');
         }
 
-        foreach (['ban', 'project', 'coverage', 'ikk', 'rec', 'dms'] as $domain) {
+        foreach (['ban', 'project', 'coverage', 'ikk', 'rec', 'inc', 'dms'] as $domain) {
             $response = $this->get("/ohs-intelligence-center/data/{$domain}")->assertOk();
             $response->assertJsonStructure(['domain', 'snapshot', 'metrics', 'records']);
         }
