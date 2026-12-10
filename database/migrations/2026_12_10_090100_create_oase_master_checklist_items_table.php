@@ -8,9 +8,10 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Item pertanyaan per kategori PEEPO (People/Equipment/Environment/Procedure/
- * Organization) dalam satu Master Checklist. "HASIL" (bobot_hasil_1/2) dan
- * "risk_default" di sini adalah bobot/skor TETAP bawaan pertanyaan (template),
- * bukan input assessment hidup — lihat diskusi awal fitur ini.
+ * Organization) dalam satu Master Checklist — murni bank pertanyaan.
+ * Level, HASIL, RISK, dan KETERANGAN/GAP SENGAJA tidak disimpan di sini:
+ * semua itu diisi assessor nanti saat benar-benar mengisi checklist (fitur
+ * eksekusi/assessment terpisah, belum dibangun).
  */
 return new class extends Migration
 {
@@ -22,12 +23,6 @@ return new class extends Migration
 
             $table->string('peepo', 50); // People|Equipment|Environment|Procedure|Organization
             $table->text('pertanyaan');
-            $table->string('level', 20)->default('Red'); // Red|Yellow|Blue|Green (OaseFindingRisk)
-
-            $table->decimal('bobot_hasil_1', 8, 2)->default(1);
-            $table->decimal('bobot_hasil_2', 8, 2)->default(1);
-            $table->string('risk_default', 20)->nullable()->default('-');
-            $table->text('keterangan_default')->nullable();
 
             $table->unsignedInteger('sort_order')->default(0);
             $table->timestamps();

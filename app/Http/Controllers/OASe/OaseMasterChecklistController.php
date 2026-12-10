@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\OASe;
 
-use App\Enums\OaseFindingRisk;
 use App\Enums\OasePeepoCategory;
 use App\Http\Controllers\Controller;
 use App\Models\OASe\OaseMasterChecklist;
@@ -15,11 +14,10 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Master Checklist OASe (mis. "Mini CA"): bank pertanyaan PEEPO yang jadi
- * template. Bobot/skor ("HASIL" 2 kolom, "RISK") & Level di sini TETAP per
- * pertanyaan — bukan input assessment hidup (lihat pembahasan awal fitur
- * ini). Integrasi ke Execution Tracker nyata belum dibangun, ini cuma induk
- * data templatenya dulu.
+ * Master Checklist OASe (mis. "Mini CA"): murni bank pertanyaan PEEPO.
+ * Level, HASIL, RISK, dan KETERANGAN/GAP SENGAJA tidak ada di sini — semua
+ * itu diisi assessor nanti saat benar-benar mengisi checklist (fitur
+ * eksekusi/assessment terpisah, belum dibangun).
  */
 class OaseMasterChecklistController extends Controller
 {
@@ -60,14 +58,12 @@ class OaseMasterChecklistController extends Controller
             'checklist' => $checklist,
             'itemsByPeepo' => $checklist->items()->get()->groupBy('peepo'),
             'peepoCategories' => OasePeepoCategory::ordered(),
-            'levels' => OaseFindingRisk::cases(),
         ]);
     }
 
     public function update(Request $request, OaseMasterChecklist $checklist): RedirectResponse
     {
         $peepoValues = array_map(fn ($c) => $c->value, OasePeepoCategory::cases());
-        $levelValues = array_map(fn ($c) => $c->value, OaseFindingRisk::cases());
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
@@ -77,11 +73,6 @@ class OaseMasterChecklistController extends Controller
             'items.*.id' => ['nullable'],
             'items.*.peepo' => ['required', 'string', Rule::in($peepoValues)],
             'items.*.pertanyaan' => ['required', 'string'],
-            'items.*.level' => ['required', 'string', Rule::in($levelValues)],
-            'items.*.bobot_hasil_1' => ['nullable', 'numeric'],
-            'items.*.bobot_hasil_2' => ['nullable', 'numeric'],
-            'items.*.risk_default' => ['nullable', 'string', 'max:20'],
-            'items.*.keterangan_default' => ['nullable', 'string'],
         ]);
 
         DB::transaction(function () use ($data, $checklist) {
@@ -105,11 +96,6 @@ class OaseMasterChecklistController extends Controller
                 $item->fill([
                     'peepo' => $row['peepo'],
                     'pertanyaan' => $row['pertanyaan'],
-                    'level' => $row['level'],
-                    'bobot_hasil_1' => $row['bobot_hasil_1'] ?? 1,
-                    'bobot_hasil_2' => $row['bobot_hasil_2'] ?? 1,
-                    'risk_default' => $row['risk_default'] ?? '-',
-                    'keterangan_default' => $row['keterangan_default'] ?? null,
                     'sort_order' => $index,
                 ])->save();
 

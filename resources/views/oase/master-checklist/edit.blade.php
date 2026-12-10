@@ -96,33 +96,9 @@
                 <label class="form-label small d-block mb-1">No.</label>
                 <span class="js-item-no fw-bold">—</span>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-11">
                 <label class="form-label small">Pertanyaan</label>
                 <textarea name="__NAME__[pertanyaan]" class="form-control form-control-sm" rows="2" required></textarea>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small">Level</label>
-                <select name="__NAME__[level]" class="form-select form-select-sm">
-                    @foreach($levels as $level)
-                    <option value="{{ $level->value }}">{{ $level->label() }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-md-1">
-                <label class="form-label small">Hasil 1</label>
-                <input type="number" step="0.01" name="__NAME__[bobot_hasil_1]" class="form-control form-control-sm" value="1">
-            </div>
-            <div class="col-md-1">
-                <label class="form-label small">Hasil 2</label>
-                <input type="number" step="0.01" name="__NAME__[bobot_hasil_2]" class="form-control form-control-sm" value="1">
-            </div>
-            <div class="col-md-1">
-                <label class="form-label small">Risk</label>
-                <input type="text" name="__NAME__[risk_default]" class="form-control form-control-sm" value="-">
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small">Keterangan/Gap</label>
-                <input type="text" name="__NAME__[keterangan_default]" class="form-control form-control-sm">
             </div>
         </div>
         <button type="button" class="btn btn-sm btn-link text-danger position-absolute top-0 end-0" onclick="this.closest('.checklist-item-row').remove(); renumberGroup('__PEEPO__');">Hapus</button>
@@ -138,11 +114,6 @@
     $existingItemsData = $itemsByPeepo->map(fn ($items) => $items->map(fn ($i) => [
         'id' => $i->id,
         'pertanyaan' => $i->pertanyaan,
-        'level' => $i->level,
-        'bobot_hasil_1' => (string) $i->bobot_hasil_1,
-        'bobot_hasil_2' => (string) $i->bobot_hasil_2,
-        'risk_default' => $i->risk_default,
-        'keterangan_default' => $i->keterangan_default,
     ])->values());
     $peepoOrderData = collect($peepoCategories)->pluck('value');
 @endphp
