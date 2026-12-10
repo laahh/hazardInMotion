@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Services\OhsIntelligence\Domain;
+
+use App\Services\SportEvaluation\RfidClickHouseClient;
+use Illuminate\Support\Facades\DB;
+
+class CoverageBuilder
+{
+    private const DOMAIN = 'coverage';
+
+    public function build(
+        RfidClickHouseClient $ch,
+        int $snapshotId,
+        string $weekStartLocal,
+        string $cutoffLocal,
+        string $dayStartLocal,
+        string $dayEndLocal
+    ): array {
+        $rows = $ch->select($this->sql($weekStartLocal, $cutoffLocal, $dayStartLocal, $dayEndLocal));
+
+        $locations = array_map(function (array $row) {
+            $sapWtd = (int) ($row['sap_wtd'] ?? 0);
+            $sapDaily = (int) ($row['sap_daily'] ?? 0);
+            $critical = (int) ($row['critical'] ?? 0) === 1;
+
+            return [
+                'detail_id' => $row['detail_id'],
+                'site' => $row['site'] ?? null,
+                'detail' => $row['detail'] ?? null,
+                'critical' => $critical,
+                'pic' => $row['pic'] ?? null,
+                'sap_wtd' => $sapWtd,
+                'sap_daily' => $sapDaily,
+                'last_sap' => $row['last_sap'] ?? null,
+                'wgap' => $sapWtd === 0,
+                'dgap' => $critical && $sapDaily === 0,
+            ];
+        }, $rows);
+
+        $this->write($snapshotId, $locations);
+
+        return [
+            'status' => 'available',
+            'population_count' => count($locations),
+            'gap_count' => count(array_filter($locations, fn ($l) => $l['wgap'] || $l['dgap'])),
+        ];
+    }
+
+    private function write(int $snapshotId, array $locations): void
+    {
+        $now = now();
+
+        DB::table('ohsic_records')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
+        DB::table('ohsic_metrics')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
+
+        $records = array_map(function (array $l) use ($snapshotId, $now) {
+            return [
+                'snapshot_id' => $snapshotId,
+                'domain' => self::DOMAIN,
+                'record_key' => (string) $l['detail_id'],
+                'site' => $l['site'],
+                'pic' => $l['pic'],
+                'priority' => null,
+                'is_action' => $l['wgap'] || $l['dgap'],
+                'deadline_date' => null,
+                'payload' => json_encode($l),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }, $locations);
+
+        foreach (array_chunk($records, 200) as $chunk) {
+            if ($chunk !== []) {
+                DB::table('ohsic_records')->insert($chunk);
+            }
+        }
+
+        $sites = array_unique(array_filter(array_column($locations, 'site')));
+        foreach ([...$sites, 'ALL'] as $site) {
+            $group = $site === 'ALL' ? $locations : array_values(array_filter($locations, fn ($l) => $l['site'] === $site));
+
+            $criticalTotal = count(array_filter($group, fn ($l) => $l['critical']));
+            $criticalCoveredWtd = count(array_filter($group, fn ($l) => $l['critical'] && $l['sap_wtd'] > 0));
+            $noncriticalTotal = count(array_filter($group, fn ($l) => ! $l['critical']));
+            $noncriticalCoveredWtd = count(array_filter($group, fn ($l) => ! $l['critical'] && $l['sap_wtd'] > 0));
+            $criticalCoveredDaily = count(array_filter($group, fn ($l) => $l['critical'] && $l['sap_daily'] > 0));
+
+            $metrics = [
+                'coverage_critical_total' => $criticalTotal,
+                'coverage_critical_covered_wtd' => $criticalCoveredWtd,
+                'coverage_gap_critical_wtd' => $criticalTotal - $criticalCoveredWtd,
+                'coverage_noncritical_total' => $noncriticalTotal,
+                'coverage_noncritical_covered_wtd' => $noncriticalCoveredWtd,
+                'coverage_gap_noncritical_wtd' => $noncriticalTotal - $noncriticalCoveredWtd,
+                'coverage_critical_covered_daily' => $criticalCoveredDaily,
+                'coverage_gap_critical_daily' => $criticalTotal - $criticalCoveredDaily,
+                'coverage_critical_wtd_pct' => $criticalTotal > 0 ? round($criticalCoveredWtd / $criticalTotal * 100, 2) : null,
+                'coverage_noncritical_wtd_pct' => $noncriticalTotal > 0 ? round($noncriticalCoveredWtd / $noncriticalTotal * 100, 2) : null,
+                'coverage_critical_daily_pct' => $criticalTotal > 0 ? round($criticalCoveredDaily / $criticalTotal * 100, 2) : null,
+            ];
+
+            $rows = [];
+            foreach ($metrics as $key => $value) {
+                $rows[] = [
+                    'snapshot_id' => $snapshotId,
+                    'domain' => self::DOMAIN,
+                    'site' => $site,
+                    'metric_key' => $key,
+                    'value' => $value,
+                    'label' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+            DB::table('ohsic_metrics')->insert($rows);
+        }
+    }
+
+    private function sql(string $weekStartLocal, string $cutoffLocal, string $dayStartLocal, string $dayEndLocal): string
+    {
+        $weekStart = RfidClickHouseClient::quote($weekStartLocal);
+        $cutoff = RfidClickHouseClient::quote($cutoffLocal);
+        $dayStart = RfidClickHouseClient::quote($dayStartLocal);
+        $dayEnd = RfidClickHouseClient::quote($dayEndLocal);
+
+        return <<<SQL
+            WITH loc AS (
+             SELECT toInt64OrNull(toString(Id_Detil_Lokasi)) AS detail_id,
+               any(Site) AS site,any(Detail_Lokasi) AS detail,
+               max(toUInt8(notEmpty(ifNull(Area_Kritis,'')))) AS critical,
+               any(PIC_Detail_Lokasi) AS pic
+             FROM obds.ALL_SITE
+             WHERE Status_Detail_Lokasi='Aktif'
+               AND toInt64OrNull(toString(Id_Detil_Lokasi))>0
+             GROUP BY detail_id
+            ), sap AS (
+             SELECT toInt64OrNull(toString(`id detail lokasi`)) AS detail_id,
+               count() AS n_wtd, max(`date time`) AS last_sap,
+               countIf(`date time` >= toDateTime({$dayStart},'UTC')
+                   AND `date time` < toDateTime({$dayEnd},'UTC')) AS n_daily
+             FROM obds.ch_rfid_sap_cuti_all_site
+             WHERE `date time` >= toDateTime({$weekStart},'UTC')
+               AND `date time` < toDateTime({$cutoff},'UTC')
+               AND `date submit` < toDateTime({$cutoff},'UTC')
+               AND jenis_data IN ('OBSERVASI','OBSERVASI AREA KRITIS','HAZARD','INSPEKSI','COACHING')
+               AND notEmpty(ifNull(kode_sid_pelapor,''))
+               AND toInt64OrNull(toString(`id detail lokasi`))>0
+             GROUP BY detail_id
+            )
+            SELECT loc.*,ifNull(sap.n_wtd,0) AS sap_wtd,
+                   ifNull(sap.n_daily,0) AS sap_daily,sap.last_sap
+            FROM loc LEFT JOIN sap USING (detail_id)
+            SETTINGS join_use_nulls=1
+            SQL;
+    }
+}

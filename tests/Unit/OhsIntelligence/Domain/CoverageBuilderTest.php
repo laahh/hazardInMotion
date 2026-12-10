@@ -1,0 +1,93 @@
+<?php
+
+namespace Tests\Unit\OhsIntelligence\Domain;
+
+use App\Services\OhsIntelligence\Domain\CoverageBuilder;
+use App\Services\SportEvaluation\RfidClickHouseClient;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class CoverageBuilderTest extends TestCase
+{
+    private string $koneksiAsal;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (! extension_loaded('pdo_sqlite')) {
+            $this->markTestSkipped('pdo_sqlite tidak tersedia.');
+        }
+        $this->koneksiAsal = (string) config('database.default');
+        config(['database.connections.uji_ohsic_cov' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+        DB::setDefaultConnection('uji_ohsic_cov');
+        (require base_path('database/migrations/2026_12_10_110000_create_ohsic_snapshots_table.php'))->up();
+        (require base_path('database/migrations/2026_12_10_110100_create_ohsic_domain_status_table.php'))->up();
+        (require base_path('database/migrations/2026_12_10_110200_create_ohsic_metrics_table.php'))->up();
+        (require base_path('database/migrations/2026_12_10_110300_create_ohsic_records_table.php'))->up();
+        DB::table('ohsic_snapshots')->insert([
+            'id' => 1, 'work_date' => '2026-12-10', 'shift' => 1, 'window' => 'awal', 'revision' => 1,
+            'status' => 'building', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        DB::purge('uji_ohsic_cov');
+        DB::setDefaultConnection($this->koneksiAsal);
+        parent::tearDown();
+    }
+
+    private function fake(array $rows): void
+    {
+        $body = implode("\n", array_map(fn ($r) => json_encode($r), $rows));
+        Http::fake(['*' => Http::response($body, 200)]);
+    }
+
+    private function record(string $id): array
+    {
+        $row = DB::table('ohsic_records')->where('snapshot_id', 1)->where('domain', 'coverage')->where('record_key', $id)->first();
+
+        return json_decode($row->payload, true);
+    }
+
+    public function test_c01_same_name_different_id_are_two_entities(): void
+    {
+        $this->fake([
+            ['detail_id' => 1, 'site' => 'BMO1', 'detail' => 'Pos Yankes', 'critical' => 1, 'sap_wtd' => 1, 'sap_daily' => 1],
+            ['detail_id' => 2, 'site' => 'BMO1', 'detail' => 'Pos Yankes', 'critical' => 1, 'sap_wtd' => 0, 'sap_daily' => 0],
+        ]);
+
+        (new CoverageBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-06 00:00:00', '2026-12-10 10:18:00', '2026-12-10 00:00:00', '2026-12-11 00:00:00');
+
+        $this->assertSame(2, DB::table('ohsic_records')->where('snapshot_id', 1)->where('domain', 'coverage')->count());
+        $this->assertFalse($this->record('1')['wgap']);
+        $this->assertTrue($this->record('2')['wgap']);
+    }
+
+    public function test_c05_critical_gap_daily_and_wtd_tracked_independently(): void
+    {
+        $this->fake([
+            ['detail_id' => 3, 'site' => 'GMO', 'detail' => 'X', 'critical' => 1, 'sap_wtd' => 2, 'sap_daily' => 0],
+        ]);
+
+        (new CoverageBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-06 00:00:00', '2026-12-10 10:18:00', '2026-12-10 00:00:00', '2026-12-11 00:00:00');
+
+        $record = $this->record('3');
+        $this->assertFalse($record['wgap']);
+        $this->assertTrue($record['dgap']);
+    }
+
+    public function test_noncritical_has_no_daily_gap_concept(): void
+    {
+        $this->fake([
+            ['detail_id' => 4, 'site' => 'GMO', 'detail' => 'Y', 'critical' => 0, 'sap_wtd' => 0, 'sap_daily' => 0],
+        ]);
+
+        (new CoverageBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-06 00:00:00', '2026-12-10 10:18:00', '2026-12-10 00:00:00', '2026-12-11 00:00:00');
+
+        $record = $this->record('4');
+        $this->assertTrue($record['wgap']);
+        $this->assertFalse($record['dgap']);
+    }
+}
