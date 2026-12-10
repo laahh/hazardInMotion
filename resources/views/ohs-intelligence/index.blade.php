@@ -449,6 +449,7 @@
         var totalPages = Math.max(1, Math.ceil(rows.length / STATE.pageSize));
         STATE.page = Math.min(STATE.page, totalPages - 1);
         $('#records').innerHTML = (rows.length ? makeTable(headers, rows.slice(STATE.page * STATE.pageSize, (STATE.page + 1) * STATE.pageSize).map(recordRow)) : '<div class="empty">Tidak ada record pada detail yang diekstrak untuk filter ini.</div>') + pager(rows.length);
+        wireRecordControls();
     }
     function pager(total) {
         return '<div class="pager"><span>' + (total ? (n(STATE.page * STATE.pageSize + 1) + '–' + n(Math.min(total, (STATE.page + 1) * STATE.pageSize)) + ' dari ' + n(total) + ' record') : '0 record') + '</span><div class="buttons"><label class="caption" for="pagesize">Baris </label><select id="pagesize" style="max-width:100px;border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--panel);color:var(--ink)">' + [[25, '25'], [50, '50'], [2000, 'Semua']].map(function (o) { return '<option value="' + o[0] + '" ' + (STATE.pageSize === o[0] ? 'selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><button data-page="prev" ' + (STATE.page === 0 ? 'disabled' : '') + '>&lsaquo; Prev</button><button data-page="next" ' + ((STATE.page + 1) * STATE.pageSize >= total ? 'disabled' : '') + '>Next &rsaquo;</button></div></div>';
@@ -518,6 +519,7 @@
             var msg = filtered ? 'Tidak ada record yang cocok dengan filter.' : (!available(m) && m !== 'dms' ? 'Parameter tidak tercakup pada snapshot site ini.' : 'Tidak ada record gap pada detail yang diekstrak; lihat cakupan sumber.');
             return '<section class="panel flat-section" id="action-' + m + '"><div class="panelhead"><h3>' + esc(ACTION_NAMES[m]) + '</h3><span class="actioncount ' + (rr.some(function (x) { return x.priority === 1; }) ? 'hot' : '') + '">' + rr.length + ' detail</span></div>' + (m === 'coverage' ? coverageBoxes(calc('coverage')) : m === 'inc' ? incSummary() : '') + (m === 'line' ? lineSummary() : '') + '<p class="module-note">' + esc(SCOPE_NOTES[m] || '') + '</p>' + (STATE.amod === 'all' && ['coverage', 'ban', 'inc'].indexOf(m) >= 0 ? categoryChips(m, true) : '') + (rr.length ? ('<p class="module-note">' + esc(ACTION_GUIDE[m]) + '</p>' + actionTable(m, rr)) : ('<div class="empty">' + esc(msg) + '</div>')) + '</section>';
         }).join('');
+        wireRecordControls();
     }
 
     function reset(keepSite) {
@@ -606,10 +608,23 @@
         var resetBtn = $('#resetAction'); if (resetBtn) resetBtn.addEventListener('click', function () { STATE.amod = 'all'; STATE.advanced = false; reset(true); render(); });
         var exportBtn = $('#export'); if (exportBtn) exportBtn.addEventListener('click', csv);
         var printBtn = $('#print'); if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
-        main.querySelectorAll('[data-category]').forEach(function (el) { el.addEventListener('click', function () { var parts = el.getAttribute('data-category').split(':'); STATE.page = 0; if (parts[2] === 'action') { STATE.amod = parts[0]; STATE.gapFilter = parts[1]; render(); } else { STATE.detailFilter = parts[1]; renderRecords(); } }); });
         var siteSel = $('#siteSel'); if (siteSel) siteSel.addEventListener('change', function () { STATE.site = siteSel.value; STATE.page = 0; STATE.pic = 'all'; render(); });
         var searchInput = $('#search'); if (searchInput) searchInput.addEventListener('input', function () { STATE.search = searchInput.value; STATE.page = 0; STATE.mode === 'executive' ? renderRecords() : renderQueue(); });
         var picSel = $('#pic'); if (picSel) picSel.addEventListener('change', function () { STATE.pic = picSel.value; STATE.page = 0; renderAction(); });
+        // renderExecutive()/renderAction() (called just before this, from render()) always end
+        // with renderRecords()/renderQueue(), which already call wireRecordControls()
+        // themselves — calling it again here would double-bind listeners onto those same,
+        // still-fresh nodes.
+    }
+
+    // [data-category] chips, the #pagesize select and [data-page] prev/next buttons are all
+    // regenerated (fresh DOM nodes) on every renderRecords()/renderQueue() call, not just on a
+    // full render() — re-querying and re-binding here each time is therefore always correct and
+    // never double-attaches, unlike calling the full wireEvents() would for elements (like
+    // #search) that persist unchanged across a partial re-render.
+    function wireRecordControls() {
+        var main = $('#main');
+        main.querySelectorAll('[data-category]').forEach(function (el) { el.addEventListener('click', function () { var parts = el.getAttribute('data-category').split(':'); STATE.page = 0; if (parts[2] === 'action') { STATE.amod = parts[0]; STATE.gapFilter = parts[1]; render(); } else { STATE.detailFilter = parts[1]; renderRecords(); } }); });
         var pagesizeSel = $('#pagesize'); if (pagesizeSel) pagesizeSel.addEventListener('change', function () { STATE.pageSize = Number(pagesizeSel.value); STATE.page = 0; renderRecords(); });
         main.querySelectorAll('[data-page]').forEach(function (el) { el.addEventListener('click', function () { STATE.page += el.getAttribute('data-page') === 'next' ? 1 : -1; STATE.mode === 'executive' ? renderRecords() : renderQueue(); }); });
     }
