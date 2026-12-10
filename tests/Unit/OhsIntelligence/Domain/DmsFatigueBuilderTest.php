@@ -110,4 +110,17 @@ class DmsFatigueBuilderTest extends TestCase
         $this->assertSame(0, $result['gap_count']);
         $this->assertNotNull($result['note']);
     }
+
+    public function test_d05_query_groups_by_alert_id_to_dedup_joined_rows(): void
+    {
+        // notifwa.md §11.1: "join mapping IDs to dimensional tables (dedup IDs)" — the join
+        // against dms_alert_mapping/dms_mine_operation/dms_contractor can multiply raw rows
+        // per alert id, so the query must collapse them back with GROUP BY a.id + any().
+        $method = new \ReflectionMethod(DmsFatigueBuilder::class, 'sql');
+        $method->setAccessible(true);
+        $sql = $method->invoke(new DmsFatigueBuilder(), '2026-12-09 21:00:00', '2026-12-10 09:00:00', 1);
+
+        $this->assertStringContainsString('GROUP BY a.id', $sql);
+        $this->assertStringContainsString('any(a.driver_sid)', $sql);
+    }
 }

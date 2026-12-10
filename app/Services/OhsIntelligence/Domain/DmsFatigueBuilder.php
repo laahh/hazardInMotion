@@ -120,9 +120,10 @@ class DmsFatigueBuilder
         $end = RfidClickHouseClient::quote($endUtc);
 
         return <<<SQL
-            SELECT a.id AS alert_id,a.driver_sid,a.driver_name,a.vehicle_no,a.shift,
-                   a.event_time,toTimeZone(a.event_time,'Asia/Makassar') AS event_wita,
-                   a.speed_gps,m.name AS alert_name,op.name AS site,c.name AS contractor
+            SELECT a.id AS alert_id,any(a.driver_sid) AS driver_sid,any(a.driver_name) AS driver_name,
+                   any(a.vehicle_no) AS vehicle_no,any(a.shift) AS shift,
+                   any(a.event_time) AS event_time,toTimeZone(any(a.event_time),'Asia/Makassar') AS event_wita,
+                   any(a.speed_gps) AS speed_gps,any(m.name) AS alert_name,any(op.name) AS site,any(c.name) AS contractor
             FROM dms_consolidation.dms_alert a
             LEFT JOIN dms_consolidation.dms_alert_mapping m ON a.alert_name_mapping_id=m.id
             LEFT JOIN dms_consolidation.dms_mine_operation op ON a.mine_operation_id=op.id
@@ -132,7 +133,8 @@ class DmsFatigueBuilder
               AND a.l1_context_status=true
               AND m.name IN ('Menguap','Menutup Mata')
               AND a.shift={$shift}
-            ORDER BY a.event_time
+            GROUP BY a.id
+            ORDER BY event_wita
             SQL;
     }
 }
