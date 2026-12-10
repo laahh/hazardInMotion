@@ -3,6 +3,7 @@
 namespace App\Services\OhsIntelligence\Domain;
 
 use App\Services\OhsIntelligence\OhsIntelligenceMasterPopulation;
+use App\Services\OhsIntelligence\OhsIntelligenceSiteNames;
 use App\Services\SportEvaluation\RfidClickHouseClient;
 use Illuminate\Support\Facades\DB;
 
@@ -64,7 +65,7 @@ class BeArcBuilder
             $candidates[] = [
                 'sid' => $sid,
                 'nama' => $d['nama'] ?? $w['nama'] ?? null,
-                'source_site' => $d['source_site'] ?? $w['source_site'] ?? null,
+                'source_site' => $this->normalizeSite($d['source_site'] ?? $w['source_site'] ?? null),
                 'department' => $dept !== '' ? $dept : null,
                 'daily' => $isDailyCandidate,
                 'weekly' => $isWeeklyCandidate,
@@ -91,6 +92,11 @@ class BeArcBuilder
         }
 
         return max((int) $target - (int) $actual, 0);
+    }
+
+    private function normalizeSite(?string $site): ?string
+    {
+        return $site !== null ? OhsIntelligenceSiteNames::normalize($site) : null;
     }
 
     // notifwa.md §6.1: candidate population = full 101-SID active master population,

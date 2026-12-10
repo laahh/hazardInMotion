@@ -128,4 +128,21 @@ class CoverageBuilderTest extends TestCase
         $this->assertSame(2, (int) $metric('ALL', 'coverage_overall_daily'));
         $this->assertSame(3, (int) $metric('ALL', 'coverage_overall_wtd'));
     }
+
+    public function test_c06_raw_site_name_with_spacing_variant_is_normalized_to_canonical_bucket(): void
+    {
+        $this->fake([
+            ['detail_id' => 9, 'site' => 'BMO 2', 'detail' => 'Pos Yankes', 'critical' => 1, 'sap_wtd' => 1, 'sap_daily' => 1],
+        ]);
+
+        (new CoverageBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-06 00:00:00', '2026-12-10 10:18:00', '2026-12-10 00:00:00', '2026-12-11 00:00:00');
+
+        $this->assertSame('BMO2', $this->record('9')['site']);
+
+        $metric = fn (string $site, string $key) => DB::table('ohsic_metrics')
+            ->where('snapshot_id', 1)->where('domain', 'coverage')->where('site', $site)->where('metric_key', $key)->value('value');
+
+        $this->assertSame(1, (int) $metric('BMO2', 'coverage_critical_total'));
+        $this->assertNull($metric('BMO 2', 'coverage_critical_total'));
+    }
 }

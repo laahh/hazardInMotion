@@ -105,4 +105,20 @@ class ProjectTrackerBuilderTest extends TestCase
         $this->assertSame(1, DB::table('ohsic_records')->where('snapshot_id', 1)->where('domain', 'project')->count());
         $this->assertSame('closed', $this->state('T7'));
     }
+
+    public function test_raw_site_name_with_spacing_variant_is_normalized_to_canonical_bucket(): void
+    {
+        $this->fake([['TrackerId' => 'T8', 'Site' => 'BMO 2', 'Status' => 'On Going', 'DueDate' => '2026-12-20']]);
+
+        (new ProjectTrackerBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10');
+
+        $row = DB::table('ohsic_records')->where('snapshot_id', 1)->where('domain', 'project')->where('record_key', 'T8')->first();
+        $this->assertSame('BMO2', json_decode($row->payload, true)['site']);
+        $this->assertSame('BMO2', $row->site);
+
+        $metric = fn (string $site) => DB::table('ohsic_metrics')
+            ->where('snapshot_id', 1)->where('domain', 'project')->where('site', $site)->where('metric_key', 'project_total')->value('value');
+        $this->assertSame(1, (int) $metric('BMO2'));
+        $this->assertNull($metric('BMO 2'));
+    }
 }

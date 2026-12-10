@@ -188,4 +188,20 @@ class BeArcBuilderTest extends TestCase
 
         $this->assertSame(1, DB::table('ohsic_records')->where('snapshot_id', 1)->where('domain', 'ban')->where('record_key', '6V16Q')->count());
     }
+
+    public function test_raw_source_site_with_spacing_variant_is_normalized_to_canonical_bucket(): void
+    {
+        $this->fake(
+            daily: [['sid' => 'Z9N1I', 'nama' => 'A', 'source_site' => 'BMO 2', 'is_banned' => 1, 'obs_actual' => 1, 'obs_target' => 3, 'ins_actual' => null, 'ins_target' => null, 'haz_actual' => null, 'haz_target' => null]],
+            weekly: [],
+        );
+
+        (new BeArcBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10', '2026-12-06');
+
+        $record = $this->record('Z9N1I');
+        $this->assertSame('BMO2', $record['source_site']);
+
+        $dbSite = DB::table('ohsic_records')->where('snapshot_id', 1)->where('domain', 'ban')->where('record_key', 'Z9N1I')->value('site');
+        $this->assertSame('BMO2', $dbSite);
+    }
 }

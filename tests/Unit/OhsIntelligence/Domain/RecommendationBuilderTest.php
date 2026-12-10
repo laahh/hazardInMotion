@@ -92,4 +92,16 @@ class RecommendationBuilderTest extends TestCase
         $this->assertSame(0, (int) $this->metric('SMO', 'rec_pending_verify'));
         $this->assertSame(1, DB::table('ohsic_records')->where('domain', 'rec')->count());
     }
+
+    public function test_r04_raw_site_name_with_spacing_variant_is_normalized_to_canonical_bucket(): void
+    {
+        $this->fake([
+            ['site' => 'BMO 2', 'id_laporan' => 'L4', 'status_laporan' => 'OPEN'],
+        ]);
+
+        $this->build();
+
+        $this->assertSame(1, (int) $this->metric('BMO2', 'rec_due'));
+        $this->assertNull($this->metric('BMO 2', 'rec_due'));
+    }
 }

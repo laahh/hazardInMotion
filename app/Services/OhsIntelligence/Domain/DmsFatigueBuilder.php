@@ -2,6 +2,7 @@
 
 namespace App\Services\OhsIntelligence\Domain;
 
+use App\Services\OhsIntelligence\OhsIntelligenceSiteNames;
 use App\Services\SportEvaluation\RfidClickHouseClient;
 use Illuminate\Support\Facades\DB;
 
@@ -24,10 +25,11 @@ class DmsFatigueBuilder
         $records = array_map(function (array $row) use ($isFallback, $sidCounts) {
             $sid = $row['driver_sid'] ?? null;
             $speed = $row['speed_gps'] ?? null;
+            $site = $row['site'] ?? null;
 
             return [
                 'alert_id' => $row['alert_id'],
-                'site' => $row['site'] ?? null,
+                'site' => $site !== null ? OhsIntelligenceSiteNames::normalize($site) : null,
                 'driver_sid' => $sid,
                 'driver_name' => $row['driver_name'] ?? null,
                 'vehicle_no' => $row['vehicle_no'] ?? null,

@@ -2,6 +2,7 @@
 
 namespace App\Services\OhsIntelligence\Domain;
 
+use App\Services\OhsIntelligence\OhsIntelligenceSiteNames;
 use App\Services\SportEvaluation\RfidClickHouseClient;
 use Illuminate\Support\Facades\DB;
 
@@ -16,11 +17,12 @@ class IkkBuilder
         $permits = array_map(function (array $row) {
             $ipkCount = (int) ($row['ipk_count'] ?? 0);
             $ipkWithOkk = (int) ($row['ipk_with_okk'] ?? 0);
+            $site = $row['ra_site_name'] ?? null;
 
             return [
                 'permit_id' => $row['permit_id'],
                 'permit_code' => $row['permit_code'] ?? null,
-                'site' => $row['ra_site_name'] ?? null,
+                'site' => $site !== null ? OhsIntelligenceSiteNames::normalize($site) : null,
                 'job' => $row['job'] ?? null,
                 'company' => $row['company'] ?? null,
                 'detail_lokasi' => $row['detail_lokasi'] ?? null,

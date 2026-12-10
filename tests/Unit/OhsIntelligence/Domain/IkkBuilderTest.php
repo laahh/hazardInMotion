@@ -108,4 +108,16 @@ class IkkBuilderTest extends TestCase
         $this->assertSame(1, (int) $this->metric('ALL', 'ikk_gap_verifikasi'));
         $this->assertSame(50.0, (float) $this->metric('ALL', 'ikk_record_availability_pct'));
     }
+
+    public function test_raw_site_name_with_spacing_variant_is_normalized_to_canonical_bucket(): void
+    {
+        $this->fake([
+            ['ra_site_name' => 'BMO 2', 'permit_id' => 'P9', 'permit_code' => 'C', 'job' => 'J', 'company' => 'C', 'detail_lokasi' => 'L', 'ipk_count' => 1, 'running_count' => 1, 'ipk_with_okk' => 1, 'okk_count' => 1],
+        ]);
+
+        $this->build();
+
+        $this->assertSame(1, (int) $this->metric('BMO2', 'ikk_beraktivitas'));
+        $this->assertNull($this->metric('BMO 2', 'ikk_beraktivitas'));
+    }
 }

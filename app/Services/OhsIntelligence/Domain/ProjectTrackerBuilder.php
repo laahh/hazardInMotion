@@ -2,6 +2,7 @@
 
 namespace App\Services\OhsIntelligence\Domain;
 
+use App\Services\OhsIntelligence\OhsIntelligenceSiteNames;
 use App\Services\SportEvaluation\RfidClickHouseClient;
 use Illuminate\Support\Facades\DB;
 
@@ -53,10 +54,11 @@ class ProjectTrackerBuilder
         };
 
         $pic = $row['PICName'] ?? $row['ProjectLeaderName'] ?? null;
+        $site = $row['Site'] ?? null;
 
         return [
             'tracker_id' => $row['TrackerId'],
-            'site' => $row['Site'] ?? null,
+            'site' => $site !== null ? OhsIntelligenceSiteNames::normalize($site) : null,
             'title' => $row['ProjectIssueName'] ?? $row['Title'] ?? null,
             'pic' => $pic,
             'status' => $row['Status'] ?? null,

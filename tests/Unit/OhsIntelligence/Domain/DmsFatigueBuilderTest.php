@@ -123,4 +123,18 @@ class DmsFatigueBuilderTest extends TestCase
         $this->assertStringContainsString('GROUP BY a.id', $sql);
         $this->assertStringContainsString('any(a.driver_sid)', $sql);
     }
+
+    public function test_d06_raw_site_name_with_spacing_variant_is_normalized_to_canonical_bucket(): void
+    {
+        $this->fake([
+            ['alert_id' => 9, 'driver_sid' => 'S9', 'site' => 'BMO 2', 'shift' => 1, 'event_time' => '2026-12-10 06:00:00', 'speed_gps' => 0],
+        ]);
+
+        $this->build();
+
+        $record = json_decode(DB::table('ohsic_records')->where('record_key', '9')->value('payload'), true);
+        $this->assertSame('BMO2', $record['site']);
+        $this->assertSame(1, (int) $this->metric('BMO2', 'dms_alert_count'));
+        $this->assertNull($this->metric('BMO 2', 'dms_alert_count'));
+    }
 }

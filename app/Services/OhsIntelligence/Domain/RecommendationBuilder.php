@@ -2,6 +2,7 @@
 
 namespace App\Services\OhsIntelligence\Domain;
 
+use App\Services\OhsIntelligence\OhsIntelligenceSiteNames;
 use App\Services\SportEvaluation\RfidClickHouseClient;
 use Illuminate\Support\Facades\DB;
 
@@ -18,9 +19,11 @@ class RecommendationBuilder
         $records = array_map(function (array $row) {
             $status = $row['status_laporan'] ?? null;
 
+            $site = $row['site'] ?? null;
+
             return [
                 'report_id' => $row['id_laporan'],
-                'site' => $row['site'] ?? null,
+                'site' => $site !== null ? OhsIntelligenceSiteNames::normalize($site) : null,
                 'jenis_laporan' => $row['jenis_laporan'] ?? null,
                 'pic' => $row['nama_pic'] ?? null,
                 'pic_sid' => $row['kode_sid_pic'] ?? null,

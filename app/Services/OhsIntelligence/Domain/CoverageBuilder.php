@@ -2,6 +2,7 @@
 
 namespace App\Services\OhsIntelligence\Domain;
 
+use App\Services\OhsIntelligence\OhsIntelligenceSiteNames;
 use App\Services\SportEvaluation\RfidClickHouseClient;
 use Illuminate\Support\Facades\DB;
 
@@ -23,10 +24,11 @@ class CoverageBuilder
             $sapWtd = (int) ($row['sap_wtd'] ?? 0);
             $sapDaily = (int) ($row['sap_daily'] ?? 0);
             $critical = (int) ($row['critical'] ?? 0) === 1;
+            $site = $row['site'] ?? null;
 
             return [
                 'detail_id' => $row['detail_id'],
-                'site' => $row['site'] ?? null,
+                'site' => $site !== null ? OhsIntelligenceSiteNames::normalize($site) : null,
                 'detail' => $row['detail'] ?? null,
                 'critical' => $critical,
                 'pic' => $row['pic'] ?? null,
