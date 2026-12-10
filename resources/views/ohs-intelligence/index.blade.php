@@ -14,7 +14,7 @@
 @media(min-width:1200px){.kpis{grid-template-columns:repeat(7,minmax(0,1fr))}}
 </style></head><body>
 <header class="top"><div class="shell"><div class="brand"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 6v5c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6Z"/><path d="m8 12 3 3 5-6"/></svg></div><div><h1>OHS Intelligence Center</h1><div class="sub">Integrated performance &amp; operational control</div></div></div><div class="tools"><button id="waBtn">WA Brief</button><button class="iconbtn" id="theme" aria-label="Ubah tema">&#9680;</button></div><div class="topmeta"><span id="topmetaLeft">Memuat snapshot&hellip;</span><span><span class="tag" id="topmetaTag">&mdash;</span></span></div></div></header>
-<div class="shell"><nav class="navigation"><div class="switch"><button data-mode="executive" class="active">Executive Summary<small>Performance &amp; detail</small></button><button data-mode="action">Action &amp; Gap<small>Operational follow-up</small></button></div></nav><section class="panel snapshotbar" id="snapshotbar"><div class="panelhead"><div><h3>Periode monitoring</h3><div class="caption" id="snapshotCaption">Snapshot OBDS yang tersimpan (read-only, bukan rekonstruksi historis).</div></div></div><div class="snapshotfields"><div class="field"><label for="snapshotPick">Snapshot</label><select id="snapshotPick"></select></div></div><div class="caption" id="snapnote" style="margin-top:8px"></div></section><main class="main" id="main"></main><footer class="bottomnote">OHS Intelligence Center &middot; Snapshot ekstraksi OBDS read-only; cakupan dan freshness berbeda per sumber. Bukan live feed. Tidak terhubung ke OBDS/WhatsApp API. Tidak ada perubahan status yang dikirim ke sistem sumber. Lihat <code>docs/notifwa.md</code> untuk definisi tiap parameter.</footer></div>
+<div class="shell"><nav class="navigation"><div class="switch"><button data-mode="executive" class="active">Executive Summary<small>Performance &amp; detail</small></button><button data-mode="action">Action &amp; Gap<small>Operational follow-up</small></button></div></nav><section class="panel snapshotbar" id="snapshotbar"><div class="panelhead"><div><h3>Periode monitoring</h3><div class="caption" id="snapshotCaption">Menarik data langsung dari ClickHouse&hellip;</div></div><button class="noprint" id="refreshNow">Tarik ulang dari ClickHouse</button></div></section><main class="main" id="main"></main><footer class="bottomnote">OHS Intelligence Center &middot; Snapshot ekstraksi OBDS read-only; cakupan dan freshness berbeda per sumber. Bukan live feed. Tidak terhubung ke OBDS/WhatsApp API. Tidak ada perubahan status yang dikirim ke sistem sumber. Lihat <code>docs/notifwa.md</code> untuk definisi tiap parameter.</footer></div>
 <div class="overlay" id="overlay" aria-hidden="true"><aside class="drawer" role="dialog" aria-modal="true" aria-label="Detail"><div id="drawerContent"></div></aside></div><div class="toast" id="toast" role="status"></div>
 <script>
 (function () {
@@ -99,7 +99,7 @@
     };
 
     var RAW = {}, D = {};
-    var STATE = { mode: 'executive', site: 'all', mod: 'line', amod: 'all', page: 0, pageSize: 25, search: '', pic: 'all', detailFilter: 'all', gapFilter: 'all', advanced: false, snapshotId: '', snapshots: [], waMode: 'executive' };
+    var STATE = { mode: 'executive', site: 'all', mod: 'line', amod: 'all', page: 0, pageSize: 25, search: '', pic: 'all', detailFilter: 'all', gapFilter: 'all', advanced: false, snapshotId: '', reused: false, waMode: 'executive' };
 
     var $ = function (s) { return document.querySelector(s); };
     function esc(v) { return String(v === null || v === undefined || v === '' ? '—' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -217,14 +217,15 @@
         return fetch(withSnapshot).then(function (r) { return r.json(); });
     }
     function loadAll() {
-        return Promise.all(MODS.map(function (k) {
-            return fetchJson(BASE + '/data/' + k).then(function (json) {
-                RAW[k] = json;
-                D[k] = (json.records || []).map(NORMALIZERS[k]);
-            });
-        })).then(function () { return fetchJson(BASE + '/snapshots'); }).then(function (list) {
-            STATE.snapshots = list || [];
-            if (!STATE.snapshotId && STATE.snapshots.length) STATE.snapshotId = String(STATE.snapshots[0].id);
+        return fetchJson(BASE + '/refresh').then(function (res) {
+            STATE.snapshotId = String(res.snapshot_id);
+            STATE.reused = !!res.reused;
+            return Promise.all(MODS.map(function (k) {
+                return fetchJson(BASE + '/data/' + k).then(function (json) {
+                    RAW[k] = json;
+                    D[k] = (json.records || []).map(NORMALIZERS[k]);
+                });
+            }));
         });
     }
 
@@ -576,24 +577,15 @@
     function renderTopmeta() {
         var ref = RAW.line || RAW[STATE.mod];
         var snap = ref && ref.snapshot;
-        if (!snap) { $('#topmetaLeft').textContent = 'Belum ada snapshot tersedia.'; $('#topmetaTag').textContent = '—'; return; }
+        if (!snap) { $('#topmetaLeft').textContent = 'Belum ada data dari ClickHouse.'; $('#topmetaTag').textContent = '—'; return; }
         $('#topmetaLeft').innerHTML = '<b>' + esc(fmtDate(snap.work_date)) + '</b> · Shift ' + snap.shift + ' · Cut-off ' + fmtTime(snap.captured_at) + ' WITA';
-        $('#topmetaTag').textContent = 'OBDS snapshot rev ' + (snap.revision || 1) + ' · ' + snap.window;
-        $('#snapnote').textContent = snap.captured_at ? ('Diambil ' + fmtDate(snap.captured_at) + ' ' + fmtTime(snap.captured_at) + ' WITA.') : '';
-    }
-    function renderSnapshotPicker() {
-        var sel = $('#snapshotPick');
-        if (!STATE.snapshots.length) { sel.innerHTML = '<option>Belum ada snapshot</option>'; return; }
-        sel.innerHTML = STATE.snapshots.map(function (s) {
-            var label = fmtDate(s.work_date) + ' · Shift ' + s.shift + ' · ' + s.window + ' (rev ' + s.revision + ')' + (s.status !== 'complete' ? ' · ' + s.status : '');
-            return '<option value="' + s.id + '" ' + (String(s.id) === String(STATE.snapshotId) ? 'selected' : '') + '>' + esc(label) + '</option>';
-        }).join('');
+        $('#topmetaTag').textContent = (STATE.reused ? 'Live ClickHouse (ditarik ±30 detik lalu)' : 'Live ClickHouse · baru ditarik') + ' · ' + snap.window;
+        $('#snapshotCaption').textContent = 'Ditarik langsung dari ClickHouse ' + fmtDate(snap.captured_at) + ' ' + fmtTime(snap.captured_at) + ' WITA' + (STATE.reused ? ' (dipakai ulang dari penarikan beberapa saat lalu, bukan dari cache lama).' : '.');
     }
 
     function render() {
         document.querySelectorAll('[data-mode]').forEach(function (b) { b.classList.toggle('active', b.dataset.mode === STATE.mode); });
         renderTopmeta();
-        renderSnapshotPicker();
         if (STATE.mode === 'executive') renderExecutive(); else renderAction();
         wireEvents();
     }
@@ -621,8 +613,7 @@
     }
 
     document.querySelectorAll('[data-mode]').forEach(function (b) { b.addEventListener('click', function () { changeMode(b.dataset.mode); }); });
-    var snapshotPick = $('#snapshotPick');
-    snapshotPick.addEventListener('change', function () { STATE.snapshotId = snapshotPick.value; boot(); });
+    $('#refreshNow').addEventListener('click', function () { $('#topmetaLeft').textContent = 'Menarik data terbaru dari ClickHouse…'; boot(); });
     $('#waBtn').addEventListener('click', function () { STATE.waMode = STATE.mode; openWA(); });
     $('#theme').addEventListener('click', function () { document.body.classList.toggle('dark'); });
     $('#overlay').addEventListener('click', function (e) { if (e.target.id === 'overlay') closeDrawer(); });

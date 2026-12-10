@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\OhsIntelligence;
 
 use App\Http\Controllers\Controller;
+use App\Services\OhsIntelligence\OhsIntelligenceSnapshotBuilder;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,9 +14,30 @@ class OhsIntelligenceController extends Controller
 {
     private const DOMAINS = ['line', 'ban', 'project', 'coverage', 'ikk', 'rec', 'inc', 'dms'];
 
+    // A page load (or several near-simultaneous AJAX calls from one page load) should see one
+    // fresh ClickHouse-sourced snapshot, not race to build several; reuse anything this recent.
+    private const REUSE_WINDOW_SECONDS = 30;
+
     public function index(): View
     {
         return view('ohs-intelligence.index');
+    }
+
+    /**
+     * Pull fresh data straight from ClickHouse into a new snapshot, unless one was already
+     * built moments ago (e.g. by a sibling request from the same page load).
+     */
+    public function refresh(): JsonResponse
+    {
+        $recent = DB::table('ohsic_snapshots')->where('status', 'complete')->orderByDesc('id')->first();
+
+        if ($recent && Carbon::parse($recent->captured_at)->gt(now()->subSeconds(self::REUSE_WINDOW_SECONDS))) {
+            return response()->json(['snapshot_id' => $recent->id, 'reused' => true]);
+        }
+
+        $snapshotId = (new OhsIntelligenceSnapshotBuilder())->build();
+
+        return response()->json(['snapshot_id' => $snapshotId, 'reused' => false]);
     }
 
     public function domainData(Request $request, string $domain): JsonResponse

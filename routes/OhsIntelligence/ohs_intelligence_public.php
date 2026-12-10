@@ -6,6 +6,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/ohs-intelligence-center', [OhsIntelligenceController::class, 'index'])
     ->name('ohs-intelligence.index');
 
+Route::get('/ohs-intelligence-center/refresh', [OhsIntelligenceController::class, 'refresh'])
+    ->middleware('throttle:20,1')
+    ->name('ohs-intelligence.refresh');
+
 Route::get('/ohs-intelligence-center/data/{domain}', [OhsIntelligenceController::class, 'domainData'])
     ->where('domain', '[a-z0-9-]+')
     ->middleware('throttle:60,1')

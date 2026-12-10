@@ -3,6 +3,7 @@
 namespace Tests\Feature\OhsIntelligence;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -62,5 +63,57 @@ class OhsIntelligencePageTest extends TestCase
     public function test_domain_data_endpoint_rejects_unknown_domain(): void
     {
         $this->get('/ohs-intelligence-center/data/not-a-real-domain')->assertNotFound();
+    }
+
+    public function test_refresh_endpoint_builds_a_fresh_snapshot_from_clickhouse_and_returns_its_id(): void
+    {
+        if (! Schema::hasTable('ohsic_snapshots')) {
+            $this->markTestSkipped('Tabel ohsic_* belum dimigrasikan ke DB ini (migrate dijalankan manual oleh user).');
+        }
+
+        Http::fake(['*' => Http::response('', 200)]);
+
+        $snapshotId = null;
+
+        try {
+            $response = $this->get('/ohs-intelligence-center/refresh')->assertOk();
+            $response->assertJsonStructure(['snapshot_id']);
+            $snapshotId = $response->json('snapshot_id');
+
+            $this->assertSame(1, DB::table('ohsic_snapshots')->where('id', $snapshotId)->where('status', 'complete')->count());
+        } finally {
+            if ($snapshotId !== null) {
+                DB::table('ohsic_records')->where('snapshot_id', $snapshotId)->delete();
+                DB::table('ohsic_metrics')->where('snapshot_id', $snapshotId)->delete();
+                DB::table('ohsic_domain_status')->where('snapshot_id', $snapshotId)->delete();
+                DB::table('ohsic_snapshots')->where('id', $snapshotId)->delete();
+            }
+        }
+    }
+
+    public function test_refresh_endpoint_reuses_a_very_recent_snapshot_instead_of_rebuilding(): void
+    {
+        if (! Schema::hasTable('ohsic_snapshots')) {
+            $this->markTestSkipped('Tabel ohsic_* belum dimigrasikan ke DB ini (migrate dijalankan manual oleh user).');
+        }
+
+        Http::fake(['*' => Http::response('', 200)]);
+
+        $firstId = null;
+
+        try {
+            $firstId = $this->get('/ohs-intelligence-center/refresh')->assertOk()->json('snapshot_id');
+            $second = $this->get('/ohs-intelligence-center/refresh')->assertOk();
+
+            $this->assertSame($firstId, $second->json('snapshot_id'));
+            $this->assertTrue($second->json('reused'));
+        } finally {
+            if ($firstId !== null) {
+                DB::table('ohsic_records')->where('snapshot_id', $firstId)->delete();
+                DB::table('ohsic_metrics')->where('snapshot_id', $firstId)->delete();
+                DB::table('ohsic_domain_status')->where('snapshot_id', $firstId)->delete();
+                DB::table('ohsic_snapshots')->where('id', $firstId)->delete();
+            }
+        }
     }
 }
