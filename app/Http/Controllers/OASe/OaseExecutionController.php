@@ -8,7 +8,9 @@ use App\Enums\OaseEventStatus;
 use App\Enums\OaseFindingStatus;
 use App\Enums\OaseSiteCode;
 use App\Http\Controllers\Controller;
+use App\Models\OASe\OaseChecklistAnswer;
 use App\Models\OASe\OaseEvent;
+use App\Models\OASe\OaseMasterChecklist;
 use App\Services\OASe\OaseAccessScope;
 use App\Services\OASe\OaseCodeGenerator;
 use Carbon\Carbon;
@@ -70,8 +72,35 @@ class OaseExecutionController extends Controller
 
     public function edit(OaseEvent $event): View
     {
+        // Checklist (formulir "Operasional Assessment") diisi SEBELUM Finding,
+        // lihat form view — seluruh checklist aktif dikirim sekaligus (JSON)
+        // supaya ganti pilihan checklist di form tidak perlu reload halaman.
+        $checklists = OaseMasterChecklist::query()
+            ->where('is_active', true)
+            ->with('items')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (OaseMasterChecklist $c) => [
+                'id' => $c->id,
+                'name' => $c->name,
+                'items' => $c->items->groupBy('peepo')->map(fn ($items) => $items->map(fn ($i) => [
+                    'id' => $i->id,
+                    'pertanyaan' => $i->pertanyaan,
+                ])->values()),
+            ]);
+
+        $existingAnswers = $event->checklistAnswers->keyBy('master_checklist_item_id')->map(fn (OaseChecklistAnswer $a) => [
+            'level' => $a->level,
+            'hasil_1' => $a->hasil_1,
+            'hasil_2' => $a->hasil_2,
+            'risk' => $a->risk,
+            'keterangan_gap' => $a->keterangan_gap,
+        ]);
+
         return view('oase.execution.form', [
             'event' => $event->load('findings'),
+            'checklists' => $checklists,
+            'existingAnswers' => $existingAnswers,
         ]);
     }
 
@@ -91,6 +120,13 @@ class OaseExecutionController extends Controller
             'notes' => ['nullable', 'string'],
             'control_results' => ['nullable', 'array'],
             'control_results.*' => ['nullable', 'string', 'in:Pending,Comply,Non-Comply,N/A'],
+            'checklist_id' => ['nullable', 'integer', 'exists:oase_master_checklists,id'],
+            'answers' => ['nullable', 'array'],
+            'answers.*.level' => ['nullable', 'string', 'in:Red,Yellow,Blue,Green'],
+            'answers.*.hasil_1' => ['nullable', 'numeric'],
+            'answers.*.hasil_2' => ['nullable', 'numeric'],
+            'answers.*.risk' => ['nullable', 'string', 'max:20'],
+            'answers.*.keterangan_gap' => ['nullable', 'string'],
             'findings' => ['nullable', 'array'],
             // Input hidden kosong untuk finding baru: '' bukan null, jadi
             // sengaja tidak divalidasi integer di sini (lihat sanitasi di bawah).
@@ -127,7 +163,28 @@ class OaseExecutionController extends Controller
                 'stop_operation' => $data['stop_operation'] ?? null,
                 'notes' => $data['notes'] ?? null,
                 'control_results' => $controlResults,
+                'master_checklist_id' => $data['checklist_id'] ?? null,
             ])->save();
+
+            foreach ($data['answers'] ?? [] as $itemId => $answer) {
+                $isBlank = fn ($value) => $value === null || $value === '';
+                if ($isBlank($answer['level'] ?? null) && $isBlank($answer['hasil_1'] ?? null)
+                    && $isBlank($answer['hasil_2'] ?? null) && $isBlank($answer['risk'] ?? null)
+                    && $isBlank($answer['keterangan_gap'] ?? null)) {
+                    continue;
+                }
+
+                OaseChecklistAnswer::query()->updateOrCreate(
+                    ['event_id' => $event->id, 'master_checklist_item_id' => $itemId],
+                    [
+                        'level' => $answer['level'] ?? null,
+                        'hasil_1' => $answer['hasil_1'] ?? null,
+                        'hasil_2' => $answer['hasil_2'] ?? null,
+                        'risk' => $answer['risk'] ?? null,
+                        'keterangan_gap' => $answer['keterangan_gap'] ?? null,
+                    ]
+                );
+            }
 
             foreach ($data['findings'] ?? [] as $row) {
                 if (empty($row['description']) || empty($row['risk'])) {

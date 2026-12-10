@@ -6,6 +6,7 @@ namespace App\Models\OASe;
 
 use App\Enums\OaseEventStatus;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class OaseEvent extends Model
@@ -20,6 +21,7 @@ class OaseEvent extends Model
         'site',
         'theme',
         'references',
+        'master_checklist_id',
         'critical_controls',
         'control_results',
         'assessor_user_id',
@@ -57,6 +59,16 @@ class OaseEvent extends Model
     public function findings(): HasMany
     {
         return $this->hasMany(OaseFinding::class, 'event_id');
+    }
+
+    public function checklist(): BelongsTo
+    {
+        return $this->belongsTo(OaseMasterChecklist::class, 'master_checklist_id');
+    }
+
+    public function checklistAnswers(): HasMany
+    {
+        return $this->hasMany(OaseChecklistAnswer::class, 'event_id');
     }
 
     public function statusEnum(): OaseEventStatus
