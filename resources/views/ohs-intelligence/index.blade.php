@@ -306,10 +306,10 @@
             if (m === 'line') { val = pct(v[0], v[1]); desc = v[0] + '/' + v[1] + ' sesuai roster · ' + v[5] + ' check-in RFID'; }
             if (m === 'ban') { val = v[3]; desc = v[0] + ' Weekly · ' + v[1] + ' Daily · ' + v[2] + ' Repeat'; }
             if (m === 'project') { val = v[0]; desc = 'Overdue · ' + v[1] + ' due <3 hari'; }
-            if (m === 'coverage') { val = pct(v[1] + v[3] - v[4] - v[5], v[1] + v[3]); desc = 'Overall Daily ' + (v[1] + v[3] - v[4] - v[5]) + '/' + (v[1] + v[3]) + ' · Kritis ' + pct(v[1] - v[4], v[1]) + ' · Non Kritis ' + pct(v[3] - v[5], v[3]) + ' | WTD Overall ' + pct(v[0] + v[2], v[1] + v[3]) + ' ' + (v[0] + v[2]) + '/' + (v[1] + v[3]); }
+            if (m === 'coverage') { val = pct(v[1] + v[3] - v[4] - v[5], v[1] + v[3]); desc = 'Daily ' + (v[1] + v[3] - v[4] - v[5]) + '/' + (v[1] + v[3]) + ' · WTD ' + (v[0] + v[2]) + '/' + (v[1] + v[3]); }
             if (m === 'inc') { val = v[0]; desc = v[1] + ' overdue · ' + v[2] + ' due <3 hari · ' + Math.max(0, v[0] - v[1] - v[2]) + ' belum jatuh tempo'; }
             if (m === 'ikk') { val = v[0]; desc = 'IKK aktivitas tanggal terpilih · OKK tercatat ' + pct(v[1], v[0]); }
-            if (m === 'rec') { val = v[5]; desc = v[0] + ' belum closing (OPEN/PROGRESS/REJECT) · ' + v[4] + ' DONE pending verifikasi'; }
+            if (m === 'rec') { val = v[5]; desc = v[0] + ' belum closing · ' + v[4] + ' DONE'; }
             var avail = available(m);
             var errNote = (!avail && RAW[m] && RAW[m].status && RAW[m].status.note) ? RAW[m].status.note : '';
             return '<button class="kpi ' + (STATE.mod === m ? 'active' : '') + '" data-mod="' + m + '"' + (errNote ? ' title="' + esc(errNote) + '"' : '') + '><span class="label">' + String(EXEC_MODS.indexOf(m) + 1).padStart(2, '0') + ' · ' + NAMES[m] + '</span><span class="num ' + (m === 'project' && v[0] ? 'red' : '') + '">' + (avail ? esc(val) : '—') + '</span><span class="desc">' + (avail ? esc(desc) : (errNote ? esc(errNote) : 'Tidak tercakup')) + '</span><span class="link">Lihat detail &#8599;</span></button>';
