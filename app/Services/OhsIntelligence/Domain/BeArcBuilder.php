@@ -1,0 +1,221 @@
+<?php
+
+namespace App\Services\OhsIntelligence\Domain;
+
+use App\Services\SportEvaluation\RfidClickHouseClient;
+use Illuminate\Support\Facades\DB;
+
+class BeArcBuilder
+{
+    private const DOMAIN = 'ban';
+
+    // monitoring.md §6.4: OBS/INS/HAZ evaluated daily; COACH/TBC/RT/PE evaluated weekly only.
+    private const DAILY_METRICS = ['obs' => 'obs', 'ins' => 'ins', 'haz' => 'haz'];
+
+    private const WEEKLY_METRICS = ['coach' => 'coach', 'tbc' => 'tbc', 'rt' => 'real_time', 'pe' => 'post_event'];
+
+    public function build(RfidClickHouseClient $ch, int $snapshotId, string $workDate, string $weekStart): array
+    {
+        $scope = $this->resolveScope();
+
+        $dailyRows = $scope === [] ? [] : $ch->select($this->dailySql($scope, $workDate));
+        $weeklyRows = $scope === [] ? [] : $ch->select($this->weeklySql($scope, $weekStart));
+
+        $dailyBySid = collect($dailyRows)->keyBy('sid');
+        $weeklyBySid = collect($weeklyRows)->keyBy('sid');
+
+        $weeklyCandidateSids = $weeklyBySid->filter(fn ($r) => (int) ($r['is_banned'] ?? 0) === 1)->keys()->all();
+        $repeatBySid = [];
+        if ($weeklyCandidateSids !== []) {
+            foreach ($ch->select($this->repeatSql($weeklyCandidateSids, $weekStart)) as $row) {
+                $repeatBySid[$row['sid']] = (int) ($row['prior_weekly_bans'] ?? 0);
+            }
+        }
+
+        $allSids = array_unique(array_merge($dailyBySid->keys()->all(), $weeklyBySid->keys()->all()));
+        $candidates = [];
+        foreach ($allSids as $sid) {
+            $d = $dailyBySid[$sid] ?? null;
+            $w = $weeklyBySid[$sid] ?? null;
+            $isDailyCandidate = $d && (int) ($d['is_banned'] ?? 0) === 1;
+            $isWeeklyCandidate = $w && (int) ($w['is_banned'] ?? 0) === 1;
+            if (! $isDailyCandidate && ! $isWeeklyCandidate) {
+                continue;
+            }
+
+            $gaps = [];
+            foreach (self::DAILY_METRICS as $key => $col) {
+                $gaps[$key] = $this->gap($d["{$col}_actual"] ?? null, $d["{$col}_target"] ?? null);
+            }
+            foreach (self::WEEKLY_METRICS as $key => $col) {
+                $gaps[$key] = $this->gap($w["{$col}_actual"] ?? null, $w["{$col}_target"] ?? null);
+            }
+
+            $candidates[] = [
+                'sid' => $sid,
+                'nama' => $d['nama'] ?? $w['nama'] ?? null,
+                'source_site' => $d['source_site'] ?? $w['source_site'] ?? null,
+                'daily' => $isDailyCandidate,
+                'weekly' => $isWeeklyCandidate,
+                'repeat' => $isWeeklyCandidate && ($repeatBySid[$sid] ?? 0) > 0,
+                'gaps' => $gaps,
+            ];
+        }
+
+        $this->write($snapshotId, $candidates);
+
+        return [
+            'status' => 'available',
+            'population_count' => count($candidates),
+            'gap_count' => count($candidates),
+        ];
+    }
+
+    private function gap(mixed $actual, mixed $target): ?int
+    {
+        if ($actual === null || $target === null) {
+            return null;
+        }
+
+        return max((int) $target - (int) $actual, 0);
+    }
+
+    private function resolveScope(): array
+    {
+        $master = json_decode(file_get_contents(base_path('docs/master_ohs_div.json')), true)['Data Karyawan'] ?? [];
+        $sids = [];
+        foreach ($master as $row) {
+            if (($row['Status Karyawan'] ?? null) !== 'AKTIF') {
+                continue;
+            }
+            if (! str_contains((string) ($row['Perusahaan'] ?? ''), 'Berau Coal')) {
+                continue;
+            }
+            if (! preg_match('/SAFETY|ER&SS|ER & SS|OHS/i', (string) ($row['Departemen'] ?? ''))) {
+                continue;
+            }
+            $sids[] = $row['Kode SID'];
+        }
+
+        return $sids;
+    }
+
+    private function write(int $snapshotId, array $candidates): void
+    {
+        $now = now();
+
+        DB::table('ohsic_records')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
+        DB::table('ohsic_metrics')->where('snapshot_id', $snapshotId)->where('domain', self::DOMAIN)->delete();
+
+        $records = array_map(function (array $c) use ($snapshotId, $now) {
+            return [
+                'snapshot_id' => $snapshotId,
+                'domain' => self::DOMAIN,
+                'record_key' => $c['sid'],
+                'site' => $c['source_site'],
+                'pic' => null,
+                'priority' => null,
+                'is_action' => true,
+                'deadline_date' => null,
+                'payload' => json_encode([
+                    'sid' => $c['sid'],
+                    'nama' => $c['nama'],
+                    'source_site' => $c['source_site'],
+                    'daily' => $c['daily'],
+                    'weekly' => $c['weekly'],
+                    'repeat' => $c['repeat'],
+                    'gaps' => $c['gaps'],
+                ]),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }, $candidates);
+
+        foreach (array_chunk($records, 200) as $chunk) {
+            if ($chunk !== []) {
+                DB::table('ohsic_records')->insert($chunk);
+            }
+        }
+
+        $weekly = count(array_filter($candidates, fn ($c) => $c['weekly']));
+        $daily = count(array_filter($candidates, fn ($c) => $c['daily']));
+        $repeat = count(array_filter($candidates, fn ($c) => $c['repeat']));
+        $detail = count($candidates);
+
+        $metrics = [
+            'bearc_weekly_count' => $weekly,
+            'bearc_daily_count' => $daily,
+            'bearc_repeat_count' => $repeat,
+            'bearc_detail_count' => $detail,
+        ];
+
+        $rows = [];
+        foreach ($metrics as $key => $value) {
+            $rows[] = [
+                'snapshot_id' => $snapshotId,
+                'domain' => self::DOMAIN,
+                'site' => 'ALL',
+                'metric_key' => $key,
+                'value' => $value,
+                'label' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+        DB::table('ohsic_metrics')->insert($rows);
+    }
+
+    private function dailySql(array $sids, string $workDate): string
+    {
+        $sidList = implode(',', array_map(fn ($s) => RfidClickHouseClient::quote($s), $sids));
+        $date = RfidClickHouseClient::quote($workDate);
+
+        return <<<SQL
+            SELECT `sid pelapor all karyawan` AS sid, `pelapor all karyawan` AS nama,
+             `site dedicated pelapor all karyawan` AS source_site,
+             `status banned` AS status_banned, is_banned,
+             `n obs oak` AS obs_actual, `target obs oak` AS obs_target,
+             `n ins` AS ins_actual, `target ins` AS ins_target,
+             `n hzr` AS haz_actual, `target hzr` AS haz_target
+            FROM obds.ch_banned_layer_daily
+            WHERE `tanggal kerja`=toDate({$date}) AND `sid pelapor all karyawan` IN ({$sidList})
+            SQL;
+    }
+
+    private function weeklySql(array $sids, string $weekStart): string
+    {
+        $sidList = implode(',', array_map(fn ($s) => RfidClickHouseClient::quote($s), $sids));
+        $date = RfidClickHouseClient::quote($weekStart);
+
+        return <<<SQL
+            SELECT `sid pelapor all karyawan` AS sid, `pelapor all karyawan` AS nama,
+             `site dedicated pelapor all karyawan` AS source_site,
+             `status banned` AS status_banned, is_banned,
+             `n obs oak` AS obs_actual, `target obs oak` AS obs_target,
+             `n ins` AS ins_actual, `target ins` AS ins_target,
+             `n hzr` AS haz_actual, `target hzr` AS haz_target,
+             `n coach` AS coach_actual, `target coach` AS coach_target,
+             `n tbc ok` AS tbc_actual, `target tbc` AS tbc_target,
+             `n real time` AS real_time_actual, `target real time` AS real_time_target,
+             `n post event` AS post_event_actual, `target post event` AS post_event_target
+            FROM obds.ch_banned_layer_weekly
+            WHERE `minggu mulai`=toDate({$date}) AND `sid pelapor all karyawan` IN ({$sidList})
+            SQL;
+    }
+
+    private function repeatSql(array $sids, string $weekStart): string
+    {
+        $sidList = implode(',', array_map(fn ($s) => RfidClickHouseClient::quote($s), $sids));
+        $date = RfidClickHouseClient::quote($weekStart);
+
+        return <<<SQL
+            SELECT sid,uniqExact(tanggal_kerja) AS prior_weekly_bans
+            FROM app_mixer_besentry.sid_pengawas_weekly_banned_log
+            WHERE tanggal_kerja >= subtractWeeks(toDate({$date}),4)
+              AND tanggal_kerja < toDate({$date})
+              AND automation_status='SUCCESS'
+              AND sid IN ({$sidList})
+            GROUP BY sid
+            SQL;
+    }
+}
