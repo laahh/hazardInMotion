@@ -10,6 +10,11 @@ Route::get('/ohs-intelligence-center/data/line', [OhsIntelligenceController::cla
     ->middleware('throttle:60,1')
     ->name('ohs-intelligence.data.line');
 
+Route::get('/ohs-intelligence-center/data/{domain}', [OhsIntelligenceController::class, 'domainData'])
+    ->where('domain', '[a-z0-9-]+')
+    ->middleware('throttle:60,1')
+    ->name('ohs-intelligence.data.domain');
+
 Route::get('/ohs-intelligence-center/snapshots', [OhsIntelligenceController::class, 'snapshots'])
     ->middleware('throttle:60,1')
     ->name('ohs-intelligence.snapshots');

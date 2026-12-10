@@ -46,4 +46,21 @@ class OhsIntelligencePageTest extends TestCase
         DB::table('ohsic_records')->where('snapshot_id', $snapshotId)->delete();
         DB::table('ohsic_snapshots')->where('id', $snapshotId)->delete();
     }
+
+    public function test_domain_data_endpoint_is_reachable_without_login_for_each_known_domain(): void
+    {
+        if (! Schema::hasTable('ohsic_snapshots')) {
+            $this->markTestSkipped('Tabel ohsic_* belum dimigrasikan ke DB ini (migrate dijalankan manual oleh user).');
+        }
+
+        foreach (['ban', 'project', 'coverage', 'ikk', 'rec', 'dms'] as $domain) {
+            $response = $this->get("/ohs-intelligence-center/data/{$domain}")->assertOk();
+            $response->assertJsonStructure(['domain', 'snapshot', 'metrics', 'records']);
+        }
+    }
+
+    public function test_domain_data_endpoint_rejects_unknown_domain(): void
+    {
+        $this->get('/ohs-intelligence-center/data/not-a-real-domain')->assertNotFound();
+    }
 }
