@@ -198,7 +198,7 @@ class CoverageBuilder
              GROUP BY detail_id
             )
             SELECT loc.*,ifNull(sap.n_wtd,0) AS sap_wtd,
-                   ifNull(sap.n_daily,0) AS sap_daily,sap.last_sap
+                   ifNull(sap.n_daily,0) AS sap_daily,sap.last_sap AS last_sap
             FROM loc LEFT JOIN sap USING (detail_id)
             SETTINGS join_use_nulls=1
             SQL;

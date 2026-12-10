@@ -553,9 +553,9 @@ class LineUpBuilder
         $date = RfidClickHouseClient::quote($workDate);
 
         return <<<SQL
-            SELECT p.id AS plan_id,p.date AS work_date,p.site_code,p.shift_code,p.status AS plan_status,
+            SELECT p.id AS plan_id,p.date AS work_date,p.site_code AS site_code,p.shift_code AS shift_code,p.status AS plan_status,
              p.personnel_source_key AS planned_sid,p.personnel_name_snapshot AS planned_name,
-             a.id AS attendance_id,a.personnel_source_key AS actual_sid,a.replacing_source_key,
+             a.id AS attendance_id,a.personnel_source_key AS actual_sid,a.replacing_source_key AS replacing_source_key,
              a.status AS attendance_status,toString(a.checked_in_at) AS checked_in_at,a.personnel_name_snapshot AS actual_name
             FROM app_mixer_besentry.control_room_schedule_plans p
             LEFT JOIN app_mixer_besentry.control_room_attendances a ON a.schedule_plan_id=p.id

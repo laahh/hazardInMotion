@@ -146,4 +146,20 @@ class CoverageBuilderTest extends TestCase
         $this->assertSame(1, (int) $metric('BMO2', 'coverage_critical_total'));
         $this->assertNull($metric('BMO 2', 'coverage_critical_total'));
     }
+
+    public function test_sql_aliases_every_unaliased_qualified_column_so_clickhouse_never_returns_a_dotted_key(): void
+    {
+        // Same bug class confirmed live for IkkBuilder ("Undefined array key 'permit_id'" —
+        // SELECT p.permit_id with no AS). computeLocations() reads $row['last_sap'] with a
+        // `?? null` fallback, which would silently hide a dotted "sap.last_sap" key as null
+        // rather than crash.
+        $method = new \ReflectionMethod(CoverageBuilder::class, 'sql');
+        $method->setAccessible(true);
+        $sql = $method->invoke(new CoverageBuilder(), '2026-12-06 00:00:00', '2026-12-10 10:18:00', '2026-12-10 00:00:00', '2026-12-11 00:00:00');
+
+        // "AS last_sap" appears once inside the sap CTE regardless; the outer SELECT's own
+        // qualified reference (sap.last_sap) needs its own explicit alias too, so this must
+        // appear twice once fixed.
+        $this->assertSame(2, substr_count($sql, 'AS last_sap'));
+    }
 }

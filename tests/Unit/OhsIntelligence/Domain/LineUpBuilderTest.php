@@ -321,4 +321,21 @@ class LineUpBuilderTest extends TestCase
         $this->assertNull($record['rfid_site']);
         $this->assertNull($record['offsite_reason']);
     }
+
+    public function test_l16_ric_sql_aliases_every_unaliased_qualified_column_so_clickhouse_never_returns_a_dotted_key(): void
+    {
+        // Same bug class already confirmed live for IkkBuilder ("Undefined array key
+        // 'permit_id'" — SELECT p.permit_id with no AS). resolveRicSlots() reads
+        // $row['shift_code'] with a `?? null` fallback: if ClickHouse ever returns this row
+        // keyed "p.shift_code" instead, the fallback hides it as a silent null rather than a
+        // crash, always classing the slot as Shift 2. site_code/replacing_source_key are the
+        // other two columns in this query selected without an explicit alias.
+        $method = new \ReflectionMethod(LineUpBuilder::class, 'ricSql');
+        $method->setAccessible(true);
+        $sql = $method->invoke(new LineUpBuilder(), '2026-12-10');
+
+        $this->assertStringContainsString('AS site_code', $sql);
+        $this->assertStringContainsString('AS shift_code', $sql);
+        $this->assertStringContainsString('AS replacing_source_key', $sql);
+    }
 }

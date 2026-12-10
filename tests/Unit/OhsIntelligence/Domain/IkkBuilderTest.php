@@ -120,4 +120,20 @@ class IkkBuilderTest extends TestCase
         $this->assertSame(1, (int) $this->metric('BMO2', 'ikk_beraktivitas'));
         $this->assertNull($this->metric('BMO 2', 'ikk_beraktivitas'));
     }
+
+    public function test_sql_aliases_every_unaliased_qualified_column_so_clickhouse_never_returns_a_dotted_key(): void
+    {
+        // Live production failure: "Undefined array key 'permit_id'" — `SELECT p.permit_id`
+        // with no `AS permit_id` makes ClickHouse's JSONEachRow output return the row keyed
+        // literally as "p.permit_id" (same bug class already fixed once for LineUpBuilder's
+        // `SELECT p.sid`, commit 3b5ec339). Every column computePermits() reads by plain name
+        // must carry an explicit alias in the SQL text.
+        $method = new \ReflectionMethod(IkkBuilder::class, 'sql');
+        $method->setAccessible(true);
+        $sql = $method->invoke(new IkkBuilder(), '2026-12-10 10:18:00', '2026-12-10 00:00:00');
+
+        $this->assertStringContainsString('AS permit_id', $sql);
+        $this->assertStringContainsString('AS permit_code', $sql);
+        $this->assertStringContainsString('AS ra_site_name', $sql);
+    }
 }

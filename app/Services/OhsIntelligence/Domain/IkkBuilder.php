@@ -161,7 +161,7 @@ class IkkBuilder
              FROM beIKK.v_ikk_detail WHERE permit_id IN (SELECT permit_id FROM p)
              GROUP BY permit_id
             )
-            SELECT p.ra_site_name,p.permit_id,p.permit_code,any(i.job) AS job,
+            SELECT p.ra_site_name AS ra_site_name,p.permit_id AS permit_id,p.permit_code AS permit_code,any(i.job) AS job,
              any(i.company) AS company,any(i.loc) AS detail_lokasi,
              groupUniqArray(p.supervisor_employee_name) AS supervisors,
              uniqExact(p.ipk_id) AS ipk_count,
