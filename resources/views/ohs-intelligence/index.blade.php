@@ -311,7 +311,8 @@
             if (m === 'ikk') { val = v[0]; desc = 'IKK aktivitas tanggal terpilih · OKK tercatat ' + pct(v[1], v[0]); }
             if (m === 'rec') { val = v[0]; desc = 'Due <3 hari · All PIC'; }
             var avail = available(m);
-            return '<button class="kpi ' + (STATE.mod === m ? 'active' : '') + '" data-mod="' + m + '"><span class="label">' + String(EXEC_MODS.indexOf(m) + 1).padStart(2, '0') + ' · ' + NAMES[m] + '</span><span class="num ' + (m === 'project' && v[0] ? 'red' : '') + '">' + (avail ? esc(val) : '—') + '</span><span class="desc">' + (avail ? esc(desc) : 'Tidak tercakup') + '</span><span class="link">Lihat detail &#8599;</span></button>';
+            var errNote = (!avail && RAW[m] && RAW[m].status && RAW[m].status.note) ? RAW[m].status.note : '';
+            return '<button class="kpi ' + (STATE.mod === m ? 'active' : '') + '" data-mod="' + m + '"' + (errNote ? ' title="' + esc(errNote) + '"' : '') + '><span class="label">' + String(EXEC_MODS.indexOf(m) + 1).padStart(2, '0') + ' · ' + NAMES[m] + '</span><span class="num ' + (m === 'project' && v[0] ? 'red' : '') + '">' + (avail ? esc(val) : '—') + '</span><span class="desc">' + (avail ? esc(desc) : (errNote ? esc(errNote) : 'Tidak tercakup')) + '</span><span class="link">Lihat detail &#8599;</span></button>';
         }).join('') + '</div>';
     }
 
