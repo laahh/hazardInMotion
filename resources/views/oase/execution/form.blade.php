@@ -529,6 +529,8 @@
         body.innerHTML = '';
 
         const checklist = allChecklists.find((c) => String(c.id) === String(checklistId));
+        // DEBUG SEMENTARA — hapus setelah ketemu akar masalahnya.
+        console.log('[debug checklist]', { checklistId, found: !!checklist, checklist, peepoLabels });
         if (!checklist) {
             showChecklistEmptyState('Pilih Master Checklist untuk menampilkan daftar pertanyaan.');
             updateChecklistSummary();
