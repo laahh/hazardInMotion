@@ -63,6 +63,7 @@ class RecommendationBuilder
             $group = $site === 'ALL' ? $records : array_values(array_filter($records, fn ($r) => $r['site'] === $site));
 
             $metricsBySite[$site] = [
+                'rec_total' => count($group),
                 'rec_due' => count(array_filter($group, fn ($r) => $r['is_due'])),
                 'rec_pending_verify' => count(array_filter($group, fn ($r) => $r['is_pending_verify'])),
             ];

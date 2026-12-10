@@ -67,6 +67,22 @@ class RecommendationBuilderTest extends TestCase
         $this->assertSame(0, (int) $this->metric('BMO1', 'rec_pending_verify'));
     }
 
+    public function test_r05_rec_total_counts_every_record_in_window_regardless_of_status(): void
+    {
+        // Feedback 2026-12-10: KPI card showed only rec_due (415) with no visible total (671),
+        // confusing readers about where the gap (DONE, pending verification) went.
+        $this->fake([
+            ['site' => 'BMO1', 'id_laporan' => 'L1', 'status_laporan' => 'OPEN'],
+            ['site' => 'BMO1', 'id_laporan' => 'L2', 'status_laporan' => 'DONE'],
+        ]);
+
+        $this->build();
+
+        $this->assertSame(2, (int) $this->metric('BMO1', 'rec_total'));
+        $this->assertSame(1, (int) $this->metric('BMO1', 'rec_due'));
+        $this->assertSame(1, (int) $this->metric('BMO1', 'rec_pending_verify'));
+    }
+
     public function test_r02_done_status_counts_as_pending_verify_not_due(): void
     {
         $this->fake([

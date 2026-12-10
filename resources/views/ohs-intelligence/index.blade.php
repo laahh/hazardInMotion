@@ -13,7 +13,7 @@
 .snapshotfields{display:grid;grid-template-columns:1fr;gap:8px}.snapshotfields select{width:100%}.headmeta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.headmeta .caption{line-height:1.45}
 @media(min-width:1200px){.kpis{grid-template-columns:repeat(7,minmax(0,1fr))}}
 </style></head><body>
-<header class="top"><div class="shell"><div class="headcard"><span class="accesspill">&#128274; Tanpa Login</span><div class="brand"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 6v5c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6Z"/><path d="m8 12 3 3 5-6"/></svg></div><h1>OHS Intelligence Center</h1></div><p class="headdesc">Ringkasan performa OHS terintegrasi lintas Line Up, Coverage Area, IKK &amp; OKK, Potential Banned, Rekomendasi SAP dan Rekomendasi Insiden — ditarik langsung dari ClickHouse secara live, tanpa perlu login.</p><div class="headmeta"><div class="caption" id="snapshotCaption">Menarik data langsung dari ClickHouse&hellip;</div><div class="tools"><button class="noprint" id="refreshNow">Refresh Data</button><button id="waBtn">WA Brief</button><button class="iconbtn" id="theme" aria-label="Ubah tema">&#9680;</button></div></div></div></div></header>
+<header class="top"><div class="shell"><div class="headcard"><span class="accesspill">&#128274; Tanpa Login</span><div class="brand"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 6v5c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6Z"/><path d="m8 12 3 3 5-6"/></svg></div><h1>OHS Intelligence Center</h1></div><p class="headdesc">Ringkasan performa OHS terintegrasi lintas Line Up, Coverage Area, IKK &amp; OKK, Potential Banned, Closing SAP dan Rekomendasi Insiden — ditarik langsung dari ClickHouse secara live, tanpa perlu login.</p><div class="headmeta"><div class="caption" id="snapshotCaption">Menarik data langsung dari ClickHouse&hellip;</div><div class="tools"><button class="noprint" id="refreshNow">Refresh Data</button><button id="waBtn">WA Brief</button><button class="iconbtn" id="theme" aria-label="Ubah tema">&#9680;</button></div></div></div></div></header>
 <div class="shell"><nav class="navigation"><div class="switch"><button data-mode="executive" class="active">Executive Summary<small>Performance &amp; detail</small></button><button data-mode="action">Action &amp; Gap<small>Operational follow-up</small></button></div></nav><main class="main" id="main"></main><footer class="bottomnote">OHS Intelligence Center &middot; Snapshot ekstraksi OBDS read-only; cakupan dan freshness berbeda per sumber. Bukan live feed. Tidak terhubung ke OBDS/WhatsApp API. Tidak ada perubahan status yang dikirim ke sistem sumber. Lihat <code>docs/notifwa.md</code> untuk definisi tiap parameter.</footer></div>
 <div class="overlay" id="overlay" aria-hidden="true"><aside class="drawer" role="dialog" aria-modal="true" aria-label="Detail"><div id="drawerContent"></div></aside></div><div class="toast" id="toast" role="status"></div>
 <script>
@@ -22,11 +22,11 @@
 
     var BASE = '/ohs-intelligence-center';
     var SITES = ['BMO1', 'BMO2', 'BMO3', 'GMO', 'LMO', 'SMO', 'MARINE', 'HO', 'EKS'];
-    var NAMES = { line: 'Line Up', ban: 'Potential Banned', project: 'Project Tracker', coverage: 'Coverage Area', ikk: 'IKK & OKK', rec: 'Rekomendasi SAP', inc: 'Rekomendasi Insiden', dms: 'True Alert DMS' };
+    var NAMES = { line: 'Line Up', ban: 'Potential Banned', project: 'Project Tracker', coverage: 'Coverage Area', ikk: 'IKK & OKK', rec: 'Closing SAP', inc: 'Rekomendasi Insiden', dms: 'True Alert DMS' };
     var MODS = Object.keys(NAMES);
     var EXEC_MODS = MODS.filter(function (m) { return m !== 'dms'; });
     var ACTION_ORDER = ['dms', 'ikk', 'coverage', 'project', 'rec', 'inc', 'ban', 'line'];
-    var ACTION_NAMES = { dms: 'True Alert Fatigue DMS', ikk: 'IKK Aktivitas & OKK tercatat', coverage: 'Coverage Area', project: 'Project Tracker', rec: 'Tindak Lanjut Rekomendasi SAP', inc: 'Rekomendasi Insiden — OPEN Only', ban: 'Potential Banned — BeARC', line: 'Line Up Personnel' };
+    var ACTION_NAMES = { dms: 'True Alert Fatigue DMS', ikk: 'IKK Aktivitas & OKK tercatat', coverage: 'Coverage Area', project: 'Project Tracker', rec: 'Tindak Lanjut Closing SAP', inc: 'Rekomendasi Insiden — OPEN Only', ban: 'Potential Banned — BeARC', line: 'Line Up Personnel' };
     var ACTION_GUIDE = { dms: 'Verifikasi histori penanganan fatigue pada shift sumber.', ikk: 'Verifikasi requirement OKK dan status rekaman sesuai tahapan pekerjaan; bukan kesimpulan noncompliance.', coverage: 'Penuhi SAP valid pada detail lokasi yang belum tercover; prioritaskan area kritis aktif Daily.', project: 'Selesaikan overdue dan percepat pekerjaan yang mendekati due date.', rec: 'Selesaikan rekomendasi SAP dan unggah bukti tindak lanjut sebelum due date.', inc: 'Tindak lanjuti hanya rekomendasi insiden OPEN yang overdue atau mendekati target; pending approval dipantau terpisah sebagai closed operasional.', ban: 'Penuhi kekurangan SAP/TBC sebelum cut-off sesuai periode dan eligibility.', line: 'Rekonsiliasi roster, RFID, offsite dan penugasan aktual.' };
     var RECORD_HEADERS = {
         line: ['Personel', 'Site roster', 'Roster', 'Check-in', 'RFID site', 'Offsite', 'Status'],
@@ -273,11 +273,11 @@
         }
         if (m === 'inc') {
             var ic = siteMetrics('inc', st) || {};
-            return ['inc_open_total', 'inc_open_overdue', 'inc_open_due', 'inc_closed_op', 'inc_pending_approval', 'inc_reject', 'inc_closed_overdue', 'inc_open_missing_target', 'inc_unknown_status'].map(function (k) { return ic[k] || 0; });
+            return ['inc_open_total', 'inc_open_overdue', 'inc_open_due', 'inc_closed_op', 'inc_pending_approval', 'inc_reject', 'inc_closed_overdue', 'inc_open_missing_target', 'inc_unknown_status', 'inc_backlog_open_total', 'inc_backlog_open_overdue'].map(function (k) { return ic[k] || 0; });
         }
         if (m === 'rec') {
             var rm = siteMetrics('rec', st) || {};
-            return [rm.rec_due || 0, 0, 0, rm.rec_due || 0, rm.rec_pending_verify || 0];
+            return [rm.rec_due || 0, 0, 0, rm.rec_due || 0, rm.rec_pending_verify || 0, rm.rec_total || 0];
         }
         return [r.length, 0, 0];
     }
@@ -304,12 +304,12 @@
         return '<div class="kpis">' + EXEC_MODS.map(function (m) {
             var v = calc(m), val = '', desc = '';
             if (m === 'line') { val = pct(v[0], v[1]); desc = v[0] + '/' + v[1] + ' sesuai roster · ' + v[5] + ' check-in RFID'; }
-            if (m === 'ban') { val = v[0]; desc = 'Weekly · ' + v[1] + ' Daily · ' + v[2] + ' Repeat'; }
+            if (m === 'ban') { val = v[3]; desc = v[0] + ' Weekly · ' + v[1] + ' Daily · ' + v[2] + ' Repeat'; }
             if (m === 'project') { val = v[0]; desc = 'Overdue · ' + v[1] + ' due <3 hari'; }
-            if (m === 'coverage') { val = pct(v[1] + v[3] - v[4] - v[5], v[1] + v[3]); desc = 'Overall Daily · Kritis ' + pct(v[1] - v[4], v[1]) + ' · Non Kritis ' + pct(v[3] - v[5], v[3]) + ' | WTD ' + pct(v[0] + v[2], v[1] + v[3]); }
-            if (m === 'inc') { val = v[1]; desc = 'OPEN Overdue · ' + v[0] + ' OPEN · ' + v[2] + ' due <3 hari'; }
+            if (m === 'coverage') { val = pct(v[1] + v[3] - v[4] - v[5], v[1] + v[3]); desc = 'Overall Daily ' + (v[1] + v[3] - v[4] - v[5]) + '/' + (v[1] + v[3]) + ' · Kritis ' + pct(v[1] - v[4], v[1]) + ' · Non Kritis ' + pct(v[3] - v[5], v[3]) + ' | WTD Overall ' + pct(v[0] + v[2], v[1] + v[3]) + ' ' + (v[0] + v[2]) + '/' + (v[1] + v[3]); }
+            if (m === 'inc') { val = v[0]; desc = v[1] + ' overdue · ' + v[2] + ' due <3 hari · ' + Math.max(0, v[0] - v[1] - v[2]) + ' belum jatuh tempo'; }
             if (m === 'ikk') { val = v[0]; desc = 'IKK aktivitas tanggal terpilih · OKK tercatat ' + pct(v[1], v[0]); }
-            if (m === 'rec') { val = v[0]; desc = 'Due <3 hari · All PIC'; }
+            if (m === 'rec') { val = v[5]; desc = v[0] + ' belum closing (OPEN/PROGRESS/REJECT) · ' + v[4] + ' DONE pending verifikasi'; }
             var avail = available(m);
             var errNote = (!avail && RAW[m] && RAW[m].status && RAW[m].status.note) ? RAW[m].status.note : '';
             return '<button class="kpi ' + (STATE.mod === m ? 'active' : '') + '" data-mod="' + m + '"' + (errNote ? ' title="' + esc(errNote) + '"' : '') + '><span class="label">' + String(EXEC_MODS.indexOf(m) + 1).padStart(2, '0') + ' · ' + NAMES[m] + '</span><span class="num ' + (m === 'project' && v[0] ? 'red' : '') + '">' + (avail ? esc(val) : '—') + '</span><span class="desc">' + (avail ? esc(desc) : (errNote ? esc(errNote) : 'Tidak tercakup')) + '</span><span class="link">Lihat detail &#8599;</span></button>';
@@ -352,13 +352,13 @@
     }
     function matrixHead() {
         return '<thead>' +
-            '<tr><th rowspan="3">Site</th><th class="grouphead" colspan="4">Line Up Personnel</th><th class="grouphead" colspan="3">Potential Banned</th><th class="grouphead" colspan="6">Coverage Area</th><th rowspan="3">IKK Aktivitas &amp; OKK tercatat</th><th rowspan="3">Rekomendasi SAP Due &lt;3 Hari</th><th class="grouphead" colspan="3">Rekomendasi Insiden</th></tr>' +
+            '<tr><th rowspan="3">Site</th><th class="grouphead" colspan="4">Line Up Personnel</th><th class="grouphead" colspan="3">Potential Banned</th><th class="grouphead" colspan="6">Coverage Area</th><th rowspan="3">IKK Aktivitas &amp; OKK tercatat</th><th rowspan="3">Closing SAP Due &lt;3 Hari</th><th class="grouphead" colspan="3">Rekomendasi Insiden</th></tr>' +
             '<tr><th rowspan="2">RFID (Org)</th><th rowspan="2">Sesuai Roster</th><th rowspan="2">Belum Sesuai Roster</th><th rowspan="2">Di Luar Roster (Org)</th><th rowspan="2">Weekly</th><th rowspan="2">Daily</th><th rowspan="2">Repeat</th><th colspan="3">Daily</th><th colspan="3">WTD</th><th rowspan="2">Open Overdue</th><th rowspan="2">Open Due</th><th rowspan="2">Open</th></tr>' +
             '<tr><th>Overall</th><th>Kritis</th><th>Non Kritis</th><th>Overall</th><th>Kritis</th><th>Non Kritis</th></tr>' +
             '</thead>';
     }
     function matrix() {
-        var heads = ['Line Up Personnel', 'Potential Banned', 'Coverage Area', 'IKK Aktivitas & OKK tercatat', 'Rekomendasi SAP Due <3 Hari', 'Rekomendasi Insiden'];
+        var heads = ['Line Up Personnel', 'Potential Banned', 'Coverage Area', 'IKK Aktivitas & OKK tercatat', 'Closing SAP Due <3 Hari', 'Rekomendasi Insiden'];
         return '<div class="panel"><div class="panelhead"><div><h3>Integrated Site Performance</h3><div class="caption">Perbandingan semua parameter per site dalam satu matrix</div></div><button class="noprint" id="allSites">All Site</button></div><div class="matrix"><table>' + matrixHead() + '<tbody>' + SITES.map(function (st) { return '<tr><td><button class="textbtn" data-site="' + st + '">' + st + '</button></td>' + siteFlatCells(st).map(function (x) { return '<td>' + x + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div><div class="sitecards" style="display:none">' + SITES.map(function (st) {
             var cells = siteCells(st), l = calc('line', st), c = calc('coverage', st), i = calc('ikk', st), b = calc('ban', st), r = calc('rec', st);
             var urgent = c[4] > 0 || i[0] > i[1] || b[1] > 0 || (l[1] && l[0] / l[1] < .5);
@@ -406,7 +406,7 @@
     }
     function incSummary() {
         var v = calc('inc');
-        return stats([['OPEN (target ≥2026 / kosong)', v[0]], ['OPEN Overdue', v[1]], ['OPEN Due <3 hari', v[2]], ['Closed operasional', v[3]], ['Pending Approval (bagian Closed)', v[4]], ['Closed Overdue (bagian Closed)', v[6]], ['REJECT · terpisah', v[5]], ['OPEN tanpa target', v[7]], ['Status NULL', v[8]]]) + '<div class="caption">Detail prioritas: ' + scope('inc').length + ' record OPEN/Pending Approval/REJECT; KPI mencakup seluruh scope target.</div>';
+        return stats([['OPEN (target ≥2026 / kosong)', v[0]], ['OPEN Overdue', v[1]], ['OPEN Due <3 hari', v[2]], ['Closed operasional', v[3]], ['Pending Approval (bagian Closed)', v[4]], ['Closed Overdue (bagian Closed)', v[6]], ['REJECT · terpisah', v[5]], ['OPEN tanpa target', v[7]], ['Status NULL', v[8]]]) + '<div class="caption">Detail prioritas: ' + scope('inc').length + ' record OPEN/Pending Approval/REJECT; KPI mencakup seluruh scope target.</div><div class="caption">Backlog all-year (tanpa batas tahun target, konteks terpisah): ' + v[9] + ' OPEN &middot; ' + v[10] + ' overdue.</div>';
     }
     var SCOPE_NOTES = {
         line: 'Check-in RFID dicocokkan terhadap roster dan RIC HO; RFID mentah tidak identik dengan hadir bekerja.',
@@ -594,7 +594,7 @@
         a.push('WTD Overall ' + pct(c[0] + c[2], c[1] + c[3]) + ' | Kritis ' + pct(c[0], c[1]) + ' | Non Kritis ' + pct(c[2], c[3]));
         SITES.forEach(function (st) { var v = calc('coverage', st); a.push(st + ': Daily O ' + pct(v[1] + v[3] - v[4] - v[5], v[1] + v[3]) + ' | WTD O ' + pct(v[0] + v[2], v[1] + v[3])); });
         a.push('', '*5️⃣ IKK & OKK*', i[0] + ' IKK | ' + i[3] + ' IPK | ' + i[1] + ' IPK ada record OKK | ' + (i[0] - i[1]) + ' perlu verifikasi');
-        a.push('', '*6️⃣ REKOMENDASI DUE <3 HARI*', re[0] + ' All PIC | ' + re[4] + ' DONE pending verifikasi');
+        a.push('', '*6️⃣ CLOSING SAP DUE <3 HARI*', re[5] + ' total | ' + re[0] + ' belum closing | ' + re[4] + ' DONE pending verifikasi');
         a.push('', '*7️⃣ REKOMENDASI INSIDEN*', inc[0] + ' OPEN | ' + inc[1] + ' OPEN Overdue | ' + inc[2] + ' OPEN due <3 hari | ' + inc[4] + ' Pending Approval | ' + inc[5] + ' Reject');
         if (m === 'action') { a.push('', '*8️⃣ TRUE ALERT FATIGUE*'); (D.dms || []).forEach(function (d) { a.push(d.site + ': ' + d.title + ' | ' + d.unit + ' | ' + d.alert + ' | ' + d.eventTime); }); }
         a.push('', '🔗 Detail: [Link Web App]');

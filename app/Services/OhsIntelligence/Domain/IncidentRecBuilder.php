@@ -17,6 +17,7 @@ class IncidentRecBuilder
     private const METRIC_KEYS = [
         'open_total', 'open_overdue', 'open_due', 'closed_op',
         'pending_approval', 'reject', 'closed_overdue', 'open_missing_target', 'unknown_status',
+        'backlog_open_total', 'backlog_open_overdue',
     ];
 
     // notifwa.md §10B.4-5: detail rows kept only for OPEN/PENDING APPROVAL/REJECT — CLOSED and
@@ -232,12 +233,19 @@ class IncidentRecBuilder
     private function aggregateSql(string $refDate): string
     {
         $ref = RfidClickHouseClient::quote($refDate);
+        $scopeStart = RfidClickHouseClient::quote(self::SCOPE_START);
 
-        // Live ClickHouse check (2026-12-10): 270 of 418 real OPEN rows carry a Target_Waktu
-        // before 2026-01-01 — old target dates on items still unresolved today, so already
-        // overdue. A `Target_Waktu >= SCOPE_START` floor here silently dropped every one of
-        // them from the KPI (open_total 418->148, open_overdue 291->21): an item does not
-        // stop being open just because its original target predates this reporting year.
+        // notifwa.md §10B.3/10B.4/10B.5: "Main KPI" is target-year scoped (Target_Waktu >=
+        // 2026-01-01 OR NULL) across every column — that scope is what notifwa.md's own
+        // baseline table and the detail record list (detailSql(), same SCOPE_START) both use.
+        // An earlier fix here removed the scope filter entirely to stop undercounting true
+        // all-year-old overdue items, which did surface them — but then the KPI headline
+        // (411 OPEN / 284 overdue, all-year) no longer matched the detail-derived breakdown
+        // (156 OPEN / 21 overdue, scoped), confusing readers (feedback 2026-12-10). Main
+        // metrics are scoped again to match the detail list; the unscoped all-year totals
+        // survive as separate backlog_* fields (notifwa.md: "419 OPEN, 284 OPEN Overdue").
+        $scope = "(Target_Waktu>=toDateTime({$scopeStart}) OR Target_Waktu IS NULL)";
+
         return <<<SQL
             WITH i AS (
              SELECT No_Kecelakaan,any(site) AS site
@@ -248,16 +256,19 @@ class IncidentRecBuilder
              FROM obds.bep_vw_beinvestigasi_tindakan_perbaikan
             )
             SELECT ifNull(i.site,'UNMAPPED') AS site,
-             countIf(Status_Perbaikan='OPEN') AS open_total,
-             countIf(Status_Perbaikan='OPEN' AND toDate(Target_Waktu)<toDate({$ref})) AS open_overdue,
+             countIf(Status_Perbaikan='OPEN' AND {$scope}) AS open_total,
+             countIf(Status_Perbaikan='OPEN' AND Target_Waktu>=toDateTime({$scopeStart})
+               AND toDate(Target_Waktu)<toDate({$ref})) AS open_overdue,
              countIf(Status_Perbaikan='OPEN' AND toDate(Target_Waktu)>=toDate({$ref})
                AND toDate(Target_Waktu)<addDays(toDate({$ref}),3)) AS open_due,
-             countIf(Status_Perbaikan IN ('CLOSED','CLOSED OVERDUE','PENDING APPROVAL')) AS closed_op,
-             countIf(Status_Perbaikan='PENDING APPROVAL') AS pending_approval,
-             countIf(Status_Perbaikan='REJECT') AS reject,
-             countIf(Status_Perbaikan='CLOSED OVERDUE') AS closed_overdue,
+             countIf(Status_Perbaikan IN ('CLOSED','CLOSED OVERDUE','PENDING APPROVAL') AND {$scope}) AS closed_op,
+             countIf(Status_Perbaikan='PENDING APPROVAL' AND {$scope}) AS pending_approval,
+             countIf(Status_Perbaikan='REJECT' AND {$scope}) AS reject,
+             countIf(Status_Perbaikan='CLOSED OVERDUE' AND {$scope}) AS closed_overdue,
              countIf(Status_Perbaikan='OPEN' AND Target_Waktu IS NULL) AS open_missing_target,
-             countIf(Status_Perbaikan IS NULL) AS unknown_status
+             countIf(Status_Perbaikan IS NULL AND {$scope}) AS unknown_status,
+             countIf(Status_Perbaikan='OPEN') AS backlog_open_total,
+             countIf(Status_Perbaikan='OPEN' AND toDate(Target_Waktu)<toDate({$ref})) AS backlog_open_overdue
             FROM a LEFT JOIN i ON a.No_Kecelakaan=i.No_Kecelakaan
             GROUP BY site ORDER BY site
             SQL;

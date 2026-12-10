@@ -165,19 +165,34 @@ class IncidentRecBuilderTest extends TestCase
         $this->assertSame(725, (int) $this->metric('ALL', 'inc_closed_op'));
     }
 
-    public function test_i09_aggregate_sql_does_not_scope_open_counts_by_target_year(): void
+    public function test_i09_aggregate_sql_scopes_main_metrics_to_target_year_and_exposes_unscoped_backlog(): void
     {
-        // Live ClickHouse validation 2026-12-10: obds.bep_vw_beinvestigasi_tindakan_perbaikan
-        // has 418 Status_Perbaikan='OPEN' rows total; 270 of them carry a Target_Waktu before
-        // 2026-01-01 (old target dates on items still unresolved today, so already overdue).
-        // A `Target_Waktu >= 2026-01-01` floor on the aggregate silently dropped all 270,
-        // undercounting the KPI open_total 418->148 and open_overdue 291->21 — confirmed
-        // against live ClickHouse, not derivable from the fake-HTTP tests above.
+        // notifwa.md §10B.3/10B.5: "Main KPI" is target-year scoped (Target_Waktu >= 2026-01-01
+        // OR NULL) for every column — an all-year OPEN item from before 2026 is "all-year
+        // backlog" context, not part of the main action-queue numbers. Feedback 2026-12-10:
+        // the previous all-year/unscoped main query (411 OPEN / 284 overdue) was shown as the
+        // KPI headline, but no longer matched the detail record list (still 2026-01-01-scoped
+        // per notifwa.md §10B.4), so the breakdown looked wrong (291 vs 21). Main metrics are
+        // scoped again; the unscoped all-year figures survive as separate backlog_* fields.
         $method = new \ReflectionMethod(IncidentRecBuilder::class, 'aggregateSql');
         $method->setAccessible(true);
         $sql = $method->invoke(new IncidentRecBuilder(), '2026-12-10');
 
-        $this->assertStringNotContainsString('2026-01-01', $sql);
+        $this->assertStringContainsString('2026-01-01', $sql);
+        $this->assertStringContainsString('AS backlog_open_total', $sql);
+        $this->assertStringContainsString('AS backlog_open_overdue', $sql);
+    }
+
+    public function test_i10_backlog_metrics_are_unscoped_and_separate_from_main_open_total(): void
+    {
+        $this->fake(aggregate: [
+            ['site' => 'BMO 1', 'open_total' => 6, 'open_overdue' => 3, 'open_due' => 2, 'closed_op' => 331, 'pending_approval' => 3, 'reject' => 0, 'closed_overdue' => 79, 'open_missing_target' => 0, 'unknown_status' => 5, 'backlog_open_total' => 10, 'backlog_open_overdue' => 7],
+        ], detail: []);
+
+        (new IncidentRecBuilder())->build(new RfidClickHouseClient(), 1, '2026-12-10');
+
+        $this->assertSame(10, (int) $this->metric('BMO1', 'inc_backlog_open_total'));
+        $this->assertSame(7, (int) $this->metric('BMO1', 'inc_backlog_open_overdue'));
     }
 
     public function test_i08_dq_unknown_status_is_not_action(): void
