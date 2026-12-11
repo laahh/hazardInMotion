@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\OASe;
 
+use App\Enums\OaseFindingRisk;
 use App\Enums\OasePeepoCategory;
 use App\Http\Controllers\Controller;
 use App\Models\OASe\OaseMasterChecklist;
@@ -14,10 +15,12 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Master Checklist OASe (mis. "Mini CA"): murni bank pertanyaan PEEPO.
- * Level, HASIL, RISK, dan KETERANGAN/GAP SENGAJA tidak ada di sini — semua
- * itu diisi assessor nanti saat benar-benar mengisi checklist (fitur
- * eksekusi/assessment terpisah, belum dibangun).
+ * Master Checklist OASe (mis. "Mini CA"): bank pertanyaan PEEPO + Level
+ * (Red/Yellow/Blue/Green) per pertanyaan — persis kolom "Level" di formulir
+ * Excel rujukan, atribut TETAP milik pertanyaan (bukan milik 1 event).
+ * HASIL, RISK, dan KETERANGAN/GAP TIDAK ada di sini: itu diisi assessor
+ * per event di Execution Tracker, dengan RISK dihitung dari Level di sini
+ * lewat rumus IF(HASIL=0, Level, "-").
  */
 class OaseMasterChecklistController extends Controller
 {
@@ -64,6 +67,7 @@ class OaseMasterChecklistController extends Controller
     public function update(Request $request, OaseMasterChecklist $checklist): RedirectResponse
     {
         $peepoValues = array_map(fn ($c) => $c->value, OasePeepoCategory::cases());
+        $levelValues = array_map(fn ($c) => $c->value, OaseFindingRisk::cases());
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
@@ -73,6 +77,7 @@ class OaseMasterChecklistController extends Controller
             'items.*.id' => ['nullable'],
             'items.*.peepo' => ['required', 'string', Rule::in($peepoValues)],
             'items.*.pertanyaan' => ['required', 'string'],
+            'items.*.level' => ['required', 'string', Rule::in($levelValues)],
         ]);
 
         DB::transaction(function () use ($data, $checklist) {
@@ -96,6 +101,7 @@ class OaseMasterChecklistController extends Controller
                 $item->fill([
                     'peepo' => $row['peepo'],
                     'pertanyaan' => $row['pertanyaan'],
+                    'level' => $row['level'],
                     'sort_order' => $index,
                 ])->save();
 

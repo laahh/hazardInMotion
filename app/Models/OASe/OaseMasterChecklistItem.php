@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models\OASe;
 
+use App\Enums\OaseFindingRisk;
 use App\Enums\OasePeepoCategory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,7 @@ class OaseMasterChecklistItem extends Model
         'master_checklist_id',
         'peepo',
         'pertanyaan',
+        'level',
         'sort_order',
     ];
 
@@ -31,5 +33,10 @@ class OaseMasterChecklistItem extends Model
     public function peepoEnum(): OasePeepoCategory
     {
         return OasePeepoCategory::from($this->peepo);
+    }
+
+    public function levelEnum(): ?OaseFindingRisk
+    {
+        return $this->level ? OaseFindingRisk::from($this->level) : null;
     }
 }

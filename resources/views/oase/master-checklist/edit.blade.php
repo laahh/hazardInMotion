@@ -1,6 +1,18 @@
 @extends('layouts.masterOase')
 
 @section('title', 'Master Checklist - ' . $checklist->name)
+
+@section('css')
+<style>
+    .oase-level-pill { display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .75rem; border-radius: 999px; color: #fff; font-size: 12.5px; font-weight: 600; }
+    .oase-level-pill--red { background: #ef4444; }
+    .oase-level-pill--yellow { background: #f59e0b; }
+    .oase-level-pill--blue { background: #3b82f6; }
+    .oase-level-pill--green { background: #22c55e; }
+    .js-item-level-indicator { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+</style>
+@endsection
+
 @section('content')
 <div class="page-header">
     <div class="row align-items-start">
@@ -63,6 +75,28 @@
         </div>
     </div>
 
+    <div class="card panel-card mb-3">
+        <div class="card-header pb-0">
+            <h5>Keterangan Level</h5>
+            <span class="text-muted small">Level tiap pertanyaan menentukan RISK hasil assessment: RISK = Level kalau Hasil assessor "Tidak", "-" kalau "Ya"</span>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered table-sm align-middle mb-0">
+                    <thead>
+                        <tr><th style="width:110px">Level</th><th style="width:260px">Tindakan</th><th>Arti</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><span class="oase-level-pill oase-level-pill--red">Red</span></td><td>STOP &amp; Eskalasi ke PJO</td><td class="small text-muted">Critical Control tidak tersedia, tidak berfungsi, atau tidak dapat dipastikan efektif sehingga pekerjaan berpotensi menyebabkan Major/Fatality.</td></tr>
+                        <tr><td><span class="oase-level-pill oase-level-pill--yellow">Yellow</span></td><td>STOP dan Eskalasi ke Supt/Kabag</td><td class="small text-muted">Terdapat kelemahan signifikan yang dapat menyebabkan Critical Control gagal atau tidak dijalankan dengan benar.</td></tr>
+                        <tr><td><span class="oase-level-pill oase-level-pill--blue">Blue</span></td><td>STOP Sementara hingga perbaikan selesai</td><td class="small text-muted">Terdapat kelemahan sistem pendukung yang memengaruhi keandalan pengendalian, tetapi tidak secara langsung membuktikan kegagalan Critical Control.</td></tr>
+                        <tr><td><span class="oase-level-pill oase-level-pill--green">Green</span></td><td>Jadwalkan tindakan perbaikan</td><td class="small text-muted">Terdapat kelemahan administratif atau peluang peningkatan sistem tanpa mengurangi efektivitas Critical Control yang sedang digunakan.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
     @foreach($peepoCategories as $category)
     <div class="card panel-card mb-3">
         <div class="card-header pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -75,6 +109,11 @@
             </button>
         </div>
         <div class="card-body">
+            <div class="row g-2 small text-muted mb-1 d-none d-md-flex">
+                <div class="col-md-1 text-center">No.</div>
+                <div class="col-md-9">Pertanyaan</div>
+                <div class="col-md-2">Level</div>
+            </div>
             <div id="group-{{ $category->value }}" class="d-flex flex-column gap-2"></div>
             <p class="text-muted small mb-0 mt-2 js-empty-hint-{{ $category->value }}">Belum ada pertanyaan di kategori ini.</p>
         </div>
@@ -93,12 +132,25 @@
         <input type="hidden" name="__NAME__[peepo]" value="__PEEPO__">
         <div class="row g-2 align-items-start">
             <div class="col-md-1 text-center">
-                <label class="form-label small d-block mb-1">No.</label>
+                <label class="form-label small d-block mb-1 d-md-none">No.</label>
                 <span class="js-item-no fw-bold">—</span>
             </div>
-            <div class="col-md-11">
-                <label class="form-label small">Pertanyaan</label>
+            <div class="col-md-9">
+                <label class="form-label small d-md-none">Pertanyaan</label>
                 <textarea name="__NAME__[pertanyaan]" class="form-control form-control-sm" rows="2" required></textarea>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small d-md-none">Level</label>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="js-item-level-indicator" style="background:#dee2e6"></span>
+                    <select name="__NAME__[level]" class="form-select form-select-sm js-item-level" required onchange="updateLevelIndicator(this)">
+                        <option value="">— Pilih —</option>
+                        <option value="Red">Red</option>
+                        <option value="Yellow">Yellow</option>
+                        <option value="Blue">Blue</option>
+                        <option value="Green">Green</option>
+                    </select>
+                </div>
             </div>
         </div>
         <button type="button" class="btn btn-sm btn-link text-danger position-absolute top-0 end-0" onclick="this.closest('.checklist-item-row').remove(); renumberGroup('__PEEPO__');">Hapus</button>
@@ -114,11 +166,19 @@
     $existingItemsData = $itemsByPeepo->map(fn ($items) => $items->map(fn ($i) => [
         'id' => $i->id,
         'pertanyaan' => $i->pertanyaan,
+        'level' => $i->level,
     ])->values());
     $peepoOrderData = collect($peepoCategories)->pluck('value');
 @endphp
 <script>
     let itemIndex = 0;
+
+    const levelColors = { Red: '#ef4444', Yellow: '#f59e0b', Blue: '#3b82f6', Green: '#22c55e' };
+
+    function updateLevelIndicator(selectEl) {
+        const dot = selectEl.closest('.d-flex').querySelector('.js-item-level-indicator');
+        dot.style.background = levelColors[selectEl.value] || '#dee2e6';
+    }
 
     function addItemRow(peepo, prefill) {
         const template = document.getElementById('checklist-item-row-template').innerHTML;
@@ -136,6 +196,7 @@
                 const el = row.querySelector(`[name="items[${itemIndex}][${field}]"]`);
                 if (!el) return;
                 el.value = value ?? '';
+                if (el.tagName === 'SELECT') el.dispatchEvent(new Event('change'));
             });
         }
 
