@@ -453,12 +453,13 @@
 </template>
 
 {{--
-    Level & Relevant SENGAJA bukan input bebas: Level ikut Master Checklist
-    item (atribut tetap per pertanyaan, lihat OaseMasterChecklistController),
-    Relevant selalu 1. Checkbox Hasil = checklist biasa: dicentang berarti
-    pertanyaan ini TIDAK ADA TEMUAN (aman/sesuai) — default TIDAK dicentang
-    = ada temuan, Tindak Lanjut langsung ikut warna Level (lihat
-    recomputeRisk). Dicentang = Tindak Lanjut jadi "Aman".
+    Level SENGAJA bukan input bebas: ikut Master Checklist item (atribut
+    tetap per pertanyaan, lihat OaseMasterChecklistController). Relevant
+    (Ya/Tidak) menentukan apakah pertanyaan ini ikut dihitung sama sekali —
+    "Tidak" = dikecualikan total (Hasil nonaktif, Tindak Lanjut "N/A", tidak
+    jadi pembagi persentase). Checkbox Hasil = checklist biasa: dicentang
+    berarti TIDAK ADA TEMUAN (aman/sesuai) — default TIDAK dicentang = ada
+    temuan, Tindak Lanjut ikut warna Level (lihat recomputeRisk).
 --}}
 <template id="checklist-answer-row-template">
     <tr class="checklist-answer-row">
@@ -469,8 +470,10 @@
             <input type="hidden" class="js-row-level">
         </td>
         <td class="text-center">
-            <span class="fw-semibold">1</span>
-            <input type="hidden" class="js-row-hasil1" value="1">
+            <select class="form-select form-select-sm js-row-hasil1">
+                <option value="1">Ya</option>
+                <option value="0">Tidak</option>
+            </select>
         </td>
         <td class="text-center">
             <label class="form-check d-inline-flex align-items-center gap-1 justify-content-center mb-0">
@@ -594,18 +597,34 @@
 
         const existing = existingChecklistAnswers[item.id];
         const hasExistingAnswer = existing != null && existing.hasil_2 !== null && existing.hasil_2 !== undefined;
+        hasil1.value = existing && existing.hasil_1 !== null && existing.hasil_1 !== undefined
+            ? String(Number(existing.hasil_1)) : '1';
         hasil2.checked = hasExistingAnswer ? Number(existing.hasil_2) === 1 : false;
         keterangan.value = existing ? (existing.keterangan_gap ?? '') : '';
 
-        // Checkbox Hasil = checklist biasa: dicentang berarti TIDAK ADA TEMUAN
-        // (aman/sesuai). Pertanyaan yang BELUM PERNAH diklik sama sekali
-        // dianggap belum dinilai — Tindak Lanjut dibiarkan kosong, bukan
-        // langsung merah. Begitu dicentang sekali (lalu boleh di-uncheck lagi),
-        // baris itu dianggap sudah dinilai seterusnya: tercentang = Aman,
-        // tidak tercentang = ikut warna Level.
+        // Relevant = Tidak -> pertanyaan ini dikecualikan TOTAL dari
+        // perhitungan (bukan Aman, bukan Temuan): Hasil dinonaktifkan,
+        // Tindak Lanjut "N/A", dan tidak ikut jadi pembagi persentase (lihat
+        // updateChecklistSummary yang menjumlah .js-row-hasil1).
+        //
+        // Kalau relevant, checkbox Hasil = checklist biasa: dicentang berarti
+        // TIDAK ADA TEMUAN (aman/sesuai). Pertanyaan yang BELUM PERNAH
+        // diklik sama sekali dianggap belum dinilai — Tindak Lanjut dibiarkan
+        // kosong, bukan langsung merah. Begitu dicentang sekali (lalu boleh
+        // di-uncheck lagi), baris itu dianggap sudah dinilai seterusnya:
+        // tercentang = Aman, tidak tercentang = ikut warna Level.
         let touched = hasExistingAnswer;
 
         function recomputeRisk() {
+            const isRelevant = hasil1.value !== '0';
+            hasil2.disabled = !isRelevant;
+
+            if (!isRelevant) {
+                hasil2Value.value = '';
+                risk.value = '';
+                applyLevelBadge(riskBadge, null, 'N/A');
+                return;
+            }
             if (!touched) {
                 hasil2Value.value = '';
                 risk.value = '';
@@ -622,6 +641,7 @@
         recomputeRisk();
 
         hasil2.addEventListener('change', () => { touched = true; recomputeRisk(); updateChecklistSummary(); });
+        hasil1.addEventListener('change', () => { recomputeRisk(); updateChecklistSummary(); });
 
         return row;
     }

@@ -137,7 +137,7 @@ class OaseExecutionController extends Controller
             'checklist_id' => ['nullable', 'integer', 'exists:oase_master_checklists,id'],
             'answers' => ['nullable', 'array'],
             'answers.*.level' => ['nullable', 'string', 'in:Red,Yellow,Blue,Green'],
-            'answers.*.hasil_1' => ['nullable', 'numeric'],
+            'answers.*.hasil_1' => ['nullable', 'numeric', 'in:0,1'],
             'answers.*.hasil_2' => ['nullable', 'numeric', 'in:0,1'],
             'answers.*.risk' => ['nullable', 'string', 'max:20'],
             'answers.*.keterangan_gap' => ['nullable', 'string'],
