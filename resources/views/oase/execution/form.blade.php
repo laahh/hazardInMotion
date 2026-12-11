@@ -183,10 +183,10 @@
                             <tr>
                                 <th style="width:48px">No.</th>
                                 <th>Pertanyaan</th>
-                                <th style="width:120px">Level</th>
-                                <th style="width:90px">Hasil 1</th>
-                                <th style="width:90px">Hasil 2</th>
-                                <th style="width:90px">Risk</th>
+                                <th style="width:100px">Level</th>
+                                <th style="width:80px">Relevant</th>
+                                <th style="width:70px">Hasil</th>
+                                <th style="width:140px">Tindak Lanjut</th>
                                 <th>Keterangan/Gap</th>
                             </tr>
                         </thead>
@@ -449,22 +449,34 @@
     </div>
 </template>
 
+{{--
+    Level, Relevant & Tindak Lanjut (dulu "Risk") SENGAJA bukan input bebas
+    lagi: Level ikut Master Checklist item (atribut tetap per pertanyaan,
+    lihat OaseMasterChecklistController), Relevant selalu 1 (bobot, kolom G
+    rumus Excel), Tindak Lanjut dihitung JS dari rumus IF(Hasil=0,Level,"-")
+    (lihat applyLevelBadge/recomputeRisk di bawah). Assessor cuma centang
+    Hasil (Ya/Tidak) dan isi Keterangan/Gap.
+--}}
 <template id="checklist-answer-row-template">
     <tr class="checklist-answer-row">
         <td class="text-center js-row-no"></td>
         <td class="js-row-pertanyaan"></td>
-        <td>
-            <select class="form-select form-select-sm js-row-level">
-                <option value="">-</option>
-                <option value="Red">Red</option>
-                <option value="Yellow">Yellow</option>
-                <option value="Blue">Blue</option>
-                <option value="Green">Green</option>
-            </select>
+        <td class="text-center">
+            <span class="badge js-row-level-badge">—</span>
+            <input type="hidden" class="js-row-level">
         </td>
-        <td><input type="number" step="0.01" class="form-control form-control-sm js-row-hasil1"></td>
-        <td><input type="number" step="0.01" class="form-control form-control-sm js-row-hasil2"></td>
-        <td><input type="text" class="form-control form-control-sm js-row-risk"></td>
+        <td class="text-center">
+            <span class="fw-semibold">1</span>
+            <input type="hidden" class="js-row-hasil1" value="1">
+        </td>
+        <td class="text-center">
+            <input type="checkbox" class="form-check-input js-row-hasil2">
+            <input type="hidden" class="js-row-hasil2-value" value="0">
+        </td>
+        <td class="text-center">
+            <span class="badge js-row-risk-badge">-</span>
+            <input type="hidden" class="js-row-risk">
+        </td>
         <td><input type="text" class="form-control form-control-sm js-row-keterangan"></td>
     </tr>
 </template>
@@ -508,25 +520,36 @@
     // $defaultChecklistId sama dengan yang dipakai atribut `selected` di atas.
     const initialChecklistId = @json((string) old('checklist_id', $defaultChecklistId ?? ''));
 
-    // Formula "Hasil %" ini perkiraan (belum ada spesifikasi resmi): rata-rata
-    // nilai Hasil 1 & Hasil 2 yang sudah diisi, dikali 100. Gampang diubah
-    // kalau ternyata rumus resminya berbeda.
+    const levelColors = { Red: '#ef4444', Yellow: '#f59e0b', Blue: '#3b82f6', Green: '#22c55e' };
+
+    function applyLevelBadge(el, level, emptyText) {
+        if (level && levelColors[level]) {
+            el.textContent = level;
+            el.style.background = levelColors[level];
+            el.style.color = '#fff';
+        } else {
+            el.textContent = emptyText ?? '—';
+            el.style.background = '#e9ecef';
+            el.style.color = '#6c757d';
+        }
+    }
+
+    // Hasil % = SUM(Hasil) / SUM(Relevant) * 100 — rumus "Hasil" (J5) di
+    // Excel rujukan: Relevant selalu 1, jadi ini = persentase pertanyaan yang
+    // dicentang Ya. Sebaran Level di atas tabel = jumlah Tindak Lanjut aktif
+    // per warna (rumus RISK, COUNTIF di Excel), BUKAN jumlah pertanyaan per
+    // Level — pertanyaan yang Hasilnya "Ya" tidak ikut dihitung di sini.
     function updateChecklistSummary() {
         const counts = { Red: 0, Yellow: 0, Blue: 0, Green: 0 };
+        let relevantSum = 0;
         let hasilSum = 0;
-        let hasilCount = 0;
 
         document.querySelectorAll('#checklist-answer-body .checklist-answer-row').forEach((row) => {
-            const level = row.querySelector('.js-row-level').value;
-            if (counts[level] !== undefined) counts[level]++;
+            const risk = row.querySelector('.js-row-risk').value;
+            if (counts[risk] !== undefined) counts[risk]++;
 
-            ['js-row-hasil1', 'js-row-hasil2'].forEach((cls) => {
-                const input = row.querySelector('.' + cls);
-                if (input.value !== '') {
-                    hasilSum += parseFloat(input.value) || 0;
-                    hasilCount += 1;
-                }
-            });
+            relevantSum += parseFloat(row.querySelector('.js-row-hasil1').value) || 0;
+            hasilSum += row.querySelector('.js-row-hasil2').checked ? 1 : 0;
         });
 
         document.querySelector('#count-red b').textContent = counts.Red;
@@ -534,7 +557,7 @@
         document.querySelector('#count-blue b').textContent = counts.Blue;
         document.querySelector('#count-green b').textContent = counts.Green;
 
-        const pct = hasilCount > 0 ? Math.round((hasilSum / hasilCount) * 100) : null;
+        const pct = relevantSum > 0 ? Math.round((hasilSum / relevantSum) * 100) : null;
         document.getElementById('checklist-hasil-pct').textContent = pct === null ? '—' : pct + '%';
     }
 
@@ -546,30 +569,43 @@
         row.querySelector('.js-row-no').textContent = no;
         row.querySelector('.js-row-pertanyaan').textContent = item.pertanyaan;
 
+        const levelBadge = row.querySelector('.js-row-level-badge');
         const level = row.querySelector('.js-row-level');
         const hasil1 = row.querySelector('.js-row-hasil1');
         const hasil2 = row.querySelector('.js-row-hasil2');
+        const hasil2Value = row.querySelector('.js-row-hasil2-value');
+        const riskBadge = row.querySelector('.js-row-risk-badge');
         const risk = row.querySelector('.js-row-risk');
         const keterangan = row.querySelector('.js-row-keterangan');
 
         level.name = `answers[${item.id}][level]`;
         hasil1.name = `answers[${item.id}][hasil_1]`;
-        hasil2.name = `answers[${item.id}][hasil_2]`;
+        hasil2Value.name = `answers[${item.id}][hasil_2]`;
         risk.name = `answers[${item.id}][risk]`;
         keterangan.name = `answers[${item.id}][keterangan_gap]`;
 
-        const existing = existingChecklistAnswers[item.id];
-        if (existing) {
-            level.value = existing.level ?? '';
-            hasil1.value = existing.hasil_1 ?? '';
-            hasil2.value = existing.hasil_2 ?? '';
-            risk.value = existing.risk ?? '';
-            keterangan.value = existing.keterangan_gap ?? '';
-        }
+        // Level SELALU ikut Master Checklist (item.level), bukan isian manual.
+        level.value = item.level ?? '';
+        applyLevelBadge(levelBadge, item.level);
 
-        level.addEventListener('change', updateChecklistSummary);
-        hasil1.addEventListener('input', updateChecklistSummary);
-        hasil2.addEventListener('input', updateChecklistSummary);
+        const existing = existingChecklistAnswers[item.id];
+        hasil2.checked = existing ? Number(existing.hasil_2) === 1 : false;
+        keterangan.value = existing ? (existing.keterangan_gap ?? '') : '';
+
+        // Tindak Lanjut = rumus RISK Excel: IF(Hasil=0, Level, "-"). Checkbox
+        // Hasil sendiri TIDAK dikirim ke server (checkbox kosong = tidak ikut
+        // submit sama sekali) — nilai sesungguhnya (0/1) dititipkan ke hidden
+        // input .js-row-hasil2-value supaya "Tidak" tetap tersimpan sebagai 0,
+        // bukan hilang dari request.
+        function recomputeRisk() {
+            hasil2Value.value = hasil2.checked ? '1' : '0';
+            const value = hasil2.checked ? '' : (item.level ?? '');
+            risk.value = value;
+            applyLevelBadge(riskBadge, value, '-');
+        }
+        recomputeRisk();
+
+        hasil2.addEventListener('change', () => { recomputeRisk(); updateChecklistSummary(); });
 
         return row;
     }

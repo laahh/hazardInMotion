@@ -94,6 +94,10 @@ class OaseExecutionController extends Controller
                     fn ($cat) => [$cat->value => $c->items->where('peepo', $cat->value)->map(fn ($i) => [
                         'id' => $i->id,
                         'pertanyaan' => $i->pertanyaan,
+                        // Level ikut Master Checklist (atribut tetap per pertanyaan,
+                        // lihat OaseMasterChecklistItem) — assessor TIDAK pilih ulang
+                        // Level di sini, cuma centang Hasil; RISK dihitung dari ini.
+                        'level' => $i->level,
                     ])->values()]
                 ),
                 'item_count' => $c->items->count(),
@@ -134,7 +138,7 @@ class OaseExecutionController extends Controller
             'answers' => ['nullable', 'array'],
             'answers.*.level' => ['nullable', 'string', 'in:Red,Yellow,Blue,Green'],
             'answers.*.hasil_1' => ['nullable', 'numeric'],
-            'answers.*.hasil_2' => ['nullable', 'numeric'],
+            'answers.*.hasil_2' => ['nullable', 'numeric', 'in:0,1'],
             'answers.*.risk' => ['nullable', 'string', 'max:20'],
             'answers.*.keterangan_gap' => ['nullable', 'string'],
             'findings' => ['nullable', 'array'],
