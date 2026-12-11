@@ -471,10 +471,10 @@
         </td>
         <td class="text-center">
             <input type="checkbox" class="form-check-input js-row-hasil2">
-            <input type="hidden" class="js-row-hasil2-value" value="0">
+            <input type="hidden" class="js-row-hasil2-value">
         </td>
         <td class="text-center">
-            <span class="badge js-row-risk-badge">-</span>
+            <span class="badge js-row-risk-badge">—</span>
             <input type="hidden" class="js-row-risk">
         </td>
         <td><input type="text" class="form-control form-control-sm js-row-keterangan"></td>
@@ -589,15 +589,24 @@
         applyLevelBadge(levelBadge, item.level);
 
         const existing = existingChecklistAnswers[item.id];
-        hasil2.checked = existing ? Number(existing.hasil_2) === 1 : false;
+        const hasExistingAnswer = existing != null && existing.hasil_2 !== null && existing.hasil_2 !== undefined;
+        hasil2.checked = hasExistingAnswer ? Number(existing.hasil_2) === 1 : false;
         keterangan.value = existing ? (existing.keterangan_gap ?? '') : '';
 
-        // Tindak Lanjut = rumus RISK Excel: IF(Hasil=0, Level, "-"). Checkbox
-        // Hasil sendiri TIDAK dikirim ke server (checkbox kosong = tidak ikut
-        // submit sama sekali) — nilai sesungguhnya (0/1) dititipkan ke hidden
-        // input .js-row-hasil2-value supaya "Tidak" tetap tersimpan sebagai 0,
-        // bukan hilang dari request.
+        // Pertanyaan yang belum pernah dicentang assessor dianggap "belum
+        // dinilai" — Tindak Lanjut SENGAJA dibiarkan kosong (bukan ikut-ikutan
+        // nge-flag Level) sampai assessor benar-benar mencentang Hasil.
+        // Begitu disentuh sekali, baris itu dianggap sudah dinilai seterusnya
+        // (toggle bolak-balik tetap ikut rumus RISK Excel: IF(Hasil=0,Level,"-")).
+        let touched = hasExistingAnswer;
+
         function recomputeRisk() {
+            if (!touched) {
+                hasil2Value.value = '';
+                risk.value = '';
+                applyLevelBadge(riskBadge, null, '—');
+                return;
+            }
             hasil2Value.value = hasil2.checked ? '1' : '0';
             const value = hasil2.checked ? '' : (item.level ?? '');
             risk.value = value;
@@ -605,7 +614,7 @@
         }
         recomputeRisk();
 
-        hasil2.addEventListener('change', () => { recomputeRisk(); updateChecklistSummary(); });
+        hasil2.addEventListener('change', () => { touched = true; recomputeRisk(); updateChecklistSummary(); });
 
         return row;
     }
