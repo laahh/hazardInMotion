@@ -32,6 +32,9 @@
     .oase-level-pill--blue { background: #3b82f6; }
     .oase-level-pill--green { background: #22c55e; }
 
+    .js-row-level-badge { display: inline-block; min-width: 50px; text-align: center; font-size: 11.5px; }
+    .js-row-risk-badge { display: inline-block; min-width: 50px; max-width: 100%; white-space: normal; text-align: center; font-size: 11.5px; line-height: 1.3; }
+
     .oase-checklist-table thead th { background: #f8f9fb; font-size: 11.5px; text-transform: uppercase; letter-spacing: .02em; color: #6c757d; }
     .oase-checklist-table tbody tr.table-light td { background: #f1f3f6; font-size: 12.5px; }
 
@@ -185,7 +188,7 @@
                                 <th>Pertanyaan</th>
                                 <th style="width:100px">Level</th>
                                 <th style="width:80px">Relevant</th>
-                                <th style="width:70px">Hasil</th>
+                                <th style="width:70px">Hasil<br><span class="fw-normal" style="text-transform:none">(centang = Ya)</span></th>
                                 <th style="width:140px">Tindak Lanjut</th>
                                 <th>Keterangan/Gap</th>
                             </tr>
@@ -470,7 +473,10 @@
             <input type="hidden" class="js-row-hasil1" value="1">
         </td>
         <td class="text-center">
-            <input type="checkbox" class="form-check-input js-row-hasil2">
+            <label class="form-check d-inline-flex align-items-center gap-1 justify-content-center mb-0">
+                <input type="checkbox" class="form-check-input js-row-hasil2">
+                <span class="small text-muted">Ya</span>
+            </label>
             <input type="hidden" class="js-row-hasil2-value">
         </td>
         <td class="text-center">
@@ -604,13 +610,15 @@
             if (!touched) {
                 hasil2Value.value = '';
                 risk.value = '';
-                applyLevelBadge(riskBadge, null, '—');
+                applyLevelBadge(riskBadge, null, 'Belum dinilai');
                 return;
             }
             hasil2Value.value = hasil2.checked ? '1' : '0';
             const value = hasil2.checked ? '' : (item.level ?? '');
-            risk.value = value;
-            applyLevelBadge(riskBadge, value, '-');
+            // Disimpan tetap '-' (bukan 'Aman') supaya cocok dengan rumus RISK
+            // asli & laporan Excel — "Aman" cuma label tampilan di badge.
+            risk.value = value || '-';
+            applyLevelBadge(riskBadge, value, 'Aman');
         }
         recomputeRisk();
 
