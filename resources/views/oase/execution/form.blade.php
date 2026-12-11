@@ -188,7 +188,7 @@
                                 <th>Pertanyaan</th>
                                 <th style="width:100px">Level</th>
                                 <th style="width:80px">Relevant</th>
-                                <th style="width:70px">Hasil<br><span class="fw-normal" style="text-transform:none">(centang = Ada Temuan)</span></th>
+                                <th style="width:70px">Hasil</th>
                                 <th style="width:140px">Tindak Lanjut</th>
                                 <th>Keterangan/Gap</th>
                             </tr>
@@ -455,10 +455,10 @@
 {{--
     Level & Relevant SENGAJA bukan input bebas: Level ikut Master Checklist
     item (atribut tetap per pertanyaan, lihat OaseMasterChecklistController),
-    Relevant selalu 1. Hasil TIDAK meniru arti "H" di Excel rujukan (keputusan
-    user: Excel cuma contoh, bukan dituruti caranya) — di sini checkbox Hasil
-    berarti "ada temuan/gap" kalau dicentang: default TIDAK dicentang = Aman,
-    dicentang = Tindak Lanjut langsung ikut warna Level (lihat recomputeRisk).
+    Relevant selalu 1. Checkbox Hasil = checklist biasa: dicentang berarti
+    pertanyaan ini TIDAK ADA TEMUAN (aman/sesuai) — default TIDAK dicentang
+    = ada temuan, Tindak Lanjut langsung ikut warna Level (lihat
+    recomputeRisk). Dicentang = Tindak Lanjut jadi "Aman".
 --}}
 <template id="checklist-answer-row-template">
     <tr class="checklist-answer-row">
@@ -475,12 +475,12 @@
         <td class="text-center">
             <label class="form-check d-inline-flex align-items-center gap-1 justify-content-center mb-0">
                 <input type="checkbox" class="form-check-input js-row-hasil2">
-                <span class="small text-muted">Temuan</span>
+                <span class="small text-muted">Aman</span>
             </label>
             <input type="hidden" class="js-row-hasil2-value">
         </td>
         <td class="text-center">
-            <span class="badge js-row-risk-badge">Aman</span>
+            <span class="badge js-row-risk-badge">—</span>
             <input type="hidden" class="js-row-risk">
         </td>
         <td><input type="text" class="form-control form-control-sm js-row-keterangan"></td>
@@ -540,22 +540,20 @@
         }
     }
 
-    // Hasil % di sini berarti persentase AMAN (bukan ikut rumus J5 Excel —
-    // keputusan user: Excel cuma contoh, bukan dituruti caranya): pertanyaan
-    // yang TIDAK dicentang (tidak ada temuan) dibagi total Relevant. Sebaran
-    // Level di atas tabel = jumlah pertanyaan yang dicentang (ada temuan) per
-    // warna Level.
+    // Hasil % berarti persentase AMAN: pertanyaan yang dicentang (tidak ada
+    // temuan) dibagi total Relevant. Sebaran Level di atas tabel = jumlah
+    // pertanyaan yang TIDAK dicentang (ada temuan) per warna Level.
     function updateChecklistSummary() {
         const counts = { Red: 0, Yellow: 0, Blue: 0, Green: 0 };
         let relevantSum = 0;
-        let temuanSum = 0;
+        let amanSum = 0;
 
         document.querySelectorAll('#checklist-answer-body .checklist-answer-row').forEach((row) => {
             const risk = row.querySelector('.js-row-risk').value;
             if (counts[risk] !== undefined) counts[risk]++;
 
             relevantSum += parseFloat(row.querySelector('.js-row-hasil1').value) || 0;
-            temuanSum += row.querySelector('.js-row-hasil2').checked ? 1 : 0;
+            amanSum += row.querySelector('.js-row-hasil2').checked ? 1 : 0;
         });
 
         document.querySelector('#count-red b').textContent = counts.Red;
@@ -563,7 +561,7 @@
         document.querySelector('#count-blue b').textContent = counts.Blue;
         document.querySelector('#count-green b').textContent = counts.Green;
 
-        const pct = relevantSum > 0 ? Math.round(((relevantSum - temuanSum) / relevantSum) * 100) : null;
+        const pct = relevantSum > 0 ? Math.round((amanSum / relevantSum) * 100) : null;
         document.getElementById('checklist-hasil-pct').textContent = pct === null ? '—' : pct + '%';
     }
 
@@ -598,12 +596,12 @@
         hasil2.checked = existing ? Number(existing.hasil_2) === 1 : false;
         keterangan.value = existing ? (existing.keterangan_gap ?? '') : '';
 
-        // Keputusan user: TIDAK ikut arti "H" di Excel rujukan. Di sini
-        // checkbox Hasil = "ada temuan/gap". Default TIDAK dicentang = Aman;
-        // dicentang = langsung ikut warna Level (Tindak Lanjut).
+        // Checkbox Hasil = checklist biasa: dicentang berarti TIDAK ADA
+        // TEMUAN (aman/sesuai). Default TIDAK dicentang = ada temuan,
+        // Tindak Lanjut langsung ikut warna Level.
         function recomputeRisk() {
             hasil2Value.value = hasil2.checked ? '1' : '0';
-            const value = hasil2.checked ? (item.level ?? '') : '';
+            const value = hasil2.checked ? '' : (item.level ?? '');
             // Disimpan tetap '-' (bukan 'Aman') supaya konsisten dengan kolom
             // RISK di laporan Excel — "Aman" cuma label tampilan di badge.
             risk.value = value || '-';

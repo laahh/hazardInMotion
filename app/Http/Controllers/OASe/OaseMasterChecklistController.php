@@ -20,9 +20,9 @@ use Illuminate\View\View;
  * formulir Excel rujukan, tapi atribut TETAP milik pertanyaan di sini
  * (bukan milik 1 event), bukan diisi assessor per event.
  * HASIL, RISK (Tindak Lanjut), dan KETERANGAN/GAP TIDAK ada di sini: itu
- * diisi assessor per event di Execution Tracker. Cara hitungnya di sana
- * SENGAJA tidak meniru rumus Excel (keputusan user) — centang Hasil berarti
- * "ada temuan" dan langsung ikut warna Level ini, bukan IF(HASIL=0,...).
+ * diisi assessor per event di Execution Tracker, lewat checkbox Hasil
+ * (dicentang = TIDAK ada temuan/aman) yang langsung ikut warna Level ini
+ * kalau TIDAK dicentang — lihat OaseExecutionController::edit().
  */
 class OaseMasterChecklistController extends Controller
 {
