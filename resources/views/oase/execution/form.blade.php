@@ -593,13 +593,25 @@
         applyLevelBadge(levelBadge, item.level);
 
         const existing = existingChecklistAnswers[item.id];
-        hasil2.checked = existing ? Number(existing.hasil_2) === 1 : false;
+        const hasExistingAnswer = existing != null && existing.hasil_2 !== null && existing.hasil_2 !== undefined;
+        hasil2.checked = hasExistingAnswer ? Number(existing.hasil_2) === 1 : false;
         keterangan.value = existing ? (existing.keterangan_gap ?? '') : '';
 
-        // Checkbox Hasil = checklist biasa: dicentang berarti TIDAK ADA
-        // TEMUAN (aman/sesuai). Default TIDAK dicentang = ada temuan,
-        // Tindak Lanjut langsung ikut warna Level.
+        // Checkbox Hasil = checklist biasa: dicentang berarti TIDAK ADA TEMUAN
+        // (aman/sesuai). Pertanyaan yang BELUM PERNAH diklik sama sekali
+        // dianggap belum dinilai — Tindak Lanjut dibiarkan kosong, bukan
+        // langsung merah. Begitu dicentang sekali (lalu boleh di-uncheck lagi),
+        // baris itu dianggap sudah dinilai seterusnya: tercentang = Aman,
+        // tidak tercentang = ikut warna Level.
+        let touched = hasExistingAnswer;
+
         function recomputeRisk() {
+            if (!touched) {
+                hasil2Value.value = '';
+                risk.value = '';
+                applyLevelBadge(riskBadge, null, '—');
+                return;
+            }
             hasil2Value.value = hasil2.checked ? '1' : '0';
             const value = hasil2.checked ? '' : (item.level ?? '');
             // Disimpan tetap '-' (bukan 'Aman') supaya konsisten dengan kolom
@@ -609,7 +621,7 @@
         }
         recomputeRisk();
 
-        hasil2.addEventListener('change', () => { recomputeRisk(); updateChecklistSummary(); });
+        hasil2.addEventListener('change', () => { touched = true; recomputeRisk(); updateChecklistSummary(); });
 
         return row;
     }
