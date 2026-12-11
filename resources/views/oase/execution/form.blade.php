@@ -568,7 +568,7 @@
         document.getElementById('checklist-hasil-pct').textContent = pct === null ? '—' : pct + '%';
     }
 
-    function buildAnswerRow(item, no) {
+    function buildAnswerRow(item, no, peepoValue) {
         const template = document.getElementById('checklist-answer-row-template');
         const frag = template.content.cloneNode(true);
         const row = frag.querySelector('tr');
@@ -640,7 +640,26 @@
         }
         recomputeRisk();
 
-        hasil2.addEventListener('change', () => { touched = true; recomputeRisk(); updateChecklistSummary(); });
+        // Begitu assessor menandai pertanyaan ini "ada temuan" (uncheck Hasil),
+        // langsung bikinkan 1 baris Finding terisi (Deskripsi/PEEPO/Risk) di
+        // Langkah 2 — supaya tidak perlu diketik ulang manual. Dicek dulu
+        // via data-auto-item-id supaya toggle bolak-balik tidak menduplikasi
+        // baris Finding yang sama; kalau di-Aman-kan lagi, baris yang
+        // terlanjur dibuat TIDAK dihapus otomatis (assessor yang hapus
+        // manual kalau memang tidak jadi) supaya catatan yang sudah diisi
+        // tidak hilang diam-diam.
+        hasil2.addEventListener('change', () => {
+            touched = true;
+            recomputeRisk();
+            updateChecklistSummary();
+            if (!hasil2.disabled && !hasil2.checked) {
+                const already = document.querySelector(`#findings-wrap .finding-row[data-auto-item-id="${item.id}"]`);
+                if (!already) {
+                    const description = (keterangan.value || '').trim() || item.pertanyaan;
+                    addFindingRow({ description, peepo: peepoValue, risk: item.level }, item.id);
+                }
+            }
+        });
         hasil1.addEventListener('change', () => { recomputeRisk(); updateChecklistSummary(); });
 
         return row;
@@ -677,7 +696,7 @@
             headerRow.innerHTML = `<td colspan="7"><strong>${peepoLabels[peepo]}</strong></td>`;
             body.appendChild(headerRow);
 
-            items.forEach((item, i) => body.appendChild(buildAnswerRow(item, i + 1)));
+            items.forEach((item, i) => body.appendChild(buildAnswerRow(item, i + 1, peepo)));
         });
 
         if (totalItems === 0) {
@@ -848,7 +867,7 @@
         input.addEventListener('blur', () => setTimeout(hideResults, 150));
     }
 
-    function addFindingRow(prefill) {
+    function addFindingRow(prefill, autoItemId) {
         const template = document.getElementById('finding-row-template').innerHTML;
         const html = template
             .replaceAll('__NAME__', `findings[${findingIndex}]`)
@@ -860,6 +879,10 @@
         wrap.appendChild(div.firstElementChild);
 
         const row = wrap.lastElementChild;
+        // Dipakai checklist Langkah 1 (lihat buildAnswerRow) supaya 1
+        // pertanyaan yang ditandai "ada temuan" cuma bikin 1 baris Finding,
+        // tidak dobel kalau checkbox-nya di-toggle bolak-balik.
+        if (autoItemId) row.dataset.autoItemId = autoItemId;
 
         if (prefill) {
             Object.entries(prefill).forEach(([field, value]) => {
