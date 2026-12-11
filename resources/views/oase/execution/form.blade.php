@@ -82,6 +82,11 @@
         </div>
         <div class="col-sm-4 text-sm-end">
             <a href="{{ route('oase.execution.index') }}" class="btn btn-outline-secondary">&larr; Execution Tracker</a>
+            @if($event->actual_date !== null)
+            <a href="{{ route('oase.execution.report', $event) }}" class="btn btn-outline-primary">
+                <i data-feather="download"></i> Download Laporan (Excel)
+            </a>
+            @endif
         </div>
     </div>
 </div>

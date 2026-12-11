@@ -128,6 +128,11 @@
                             <a href="{{ route('oase.execution.edit', $event) }}" class="btn btn-sm btn-primary">
                                 {{ $isDone ? 'Edit Actual + Findings' : 'Input Actual + Findings' }}
                             </a>
+                            @if($isDone)
+                            <a href="{{ route('oase.execution.report', $event) }}" class="btn btn-sm btn-outline-secondary">
+                                <i data-feather="download"></i> Laporan
+                            </a>
+                            @endif
                             <div class="text-muted small mt-1">{{ $event->findings_count }} findings</div>
                         </td>
                     </tr>

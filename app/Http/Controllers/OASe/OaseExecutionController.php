@@ -13,11 +13,13 @@ use App\Models\OASe\OaseEvent;
 use App\Models\OASe\OaseMasterChecklist;
 use App\Services\OASe\OaseAccessScope;
 use App\Services\OASe\OaseCodeGenerator;
+use App\Services\OASe\OaseExecutionReportExcelService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Execution Tracker (PDF hlm. 6, "02 Execution Tracker"): assessor mengisi
@@ -232,5 +234,13 @@ class OaseExecutionController extends Controller
         });
 
         return redirect()->route('oase.execution.index')->with('success', "Aktualisasi {$event->event_code} dan seluruh finding berhasil disimpan.");
+    }
+
+    /** Download Formulir Operasional Assessment (checklist + finding) 1 event dalam bentuk Excel. */
+    public function downloadReport(OaseEvent $event, OaseExecutionReportExcelService $report): StreamedResponse
+    {
+        $event->load(['checklist.items', 'checklistAnswers', 'findings']);
+
+        return $report->download($event);
     }
 }

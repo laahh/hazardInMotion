@@ -199,12 +199,12 @@
                         <td><span class="status-pill {{ $finding->status }}">{{ $finding->statusEnum()->label() }}</span></td>
                         <td><code>{{ $finding->event->event_code ?? '-' }}</code></td>
                         <td>
-                            <div class="d-flex flex-column gap-1">
-                                <button type="button" class="btn btn-sm btn-outline-secondary beats-toggle collapsed d-inline-flex align-items-center gap-1" data-bs-toggle="collapse" data-bs-target="#beatsPanel{{ $finding->id }}" aria-expanded="false" aria-controls="beatsPanel{{ $finding->id }}">
+                            <div class="d-flex flex-nowrap gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-secondary beats-toggle collapsed d-inline-flex align-items-center gap-1 text-nowrap" data-bs-toggle="collapse" data-bs-target="#beatsPanel{{ $finding->id }}" aria-expanded="false" aria-controls="beatsPanel{{ $finding->id }}">
                                     BEATS ({{ $finding->beatsReports->count() }})
                                     <i data-feather="chevron-down" class="beats-toggle-icon"></i>
                                 </button>
-                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#capaPanel{{ $finding->id }}">
+                                <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" data-bs-toggle="collapse" data-bs-target="#capaPanel{{ $finding->id }}">
                                     Edit CAPA
                                 </button>
                             </div>
