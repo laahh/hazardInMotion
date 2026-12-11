@@ -16,11 +16,13 @@ use Illuminate\View\View;
 
 /**
  * Master Checklist OASe (mis. "Mini CA"): bank pertanyaan PEEPO + Level
- * (Red/Yellow/Blue/Green) per pertanyaan — persis kolom "Level" di formulir
- * Excel rujukan, atribut TETAP milik pertanyaan (bukan milik 1 event).
- * HASIL, RISK, dan KETERANGAN/GAP TIDAK ada di sini: itu diisi assessor
- * per event di Execution Tracker, dengan RISK dihitung dari Level di sini
- * lewat rumus IF(HASIL=0, Level, "-").
+ * (Red/Yellow/Blue/Green) per pertanyaan — terinspirasi kolom "Level" di
+ * formulir Excel rujukan, tapi atribut TETAP milik pertanyaan di sini
+ * (bukan milik 1 event), bukan diisi assessor per event.
+ * HASIL, RISK (Tindak Lanjut), dan KETERANGAN/GAP TIDAK ada di sini: itu
+ * diisi assessor per event di Execution Tracker. Cara hitungnya di sana
+ * SENGAJA tidak meniru rumus Excel (keputusan user) — centang Hasil berarti
+ * "ada temuan" dan langsung ikut warna Level ini, bukan IF(HASIL=0,...).
  */
 class OaseMasterChecklistController extends Controller
 {
