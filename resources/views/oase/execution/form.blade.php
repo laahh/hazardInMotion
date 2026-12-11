@@ -35,7 +35,8 @@
     .js-row-level-badge { display: inline-block; min-width: 50px; text-align: center; font-size: 11.5px; }
     .js-row-risk-badge { display: inline-block; min-width: 50px; max-width: 100%; white-space: normal; text-align: center; font-size: 11.5px; line-height: 1.3; }
 
-    .oase-checklist-table thead th { background: #f8f9fb; font-size: 11.5px; text-transform: uppercase; letter-spacing: .02em; color: #6c757d; }
+    .oase-checklist-table thead th, .oase-finding-table thead th { background: #f8f9fb; font-size: 11.5px; text-transform: uppercase; letter-spacing: .02em; color: #6c757d; }
+    .oase-finding-table td { vertical-align: top; padding-top: .6rem; }
     .oase-checklist-table tbody tr.table-light td { background: #f1f3f6; font-size: 12.5px; }
 
     .oase-checklist-empty { display: none; text-align: center; padding: 2.5rem 1rem; color: #9ca3af; }
@@ -216,7 +217,28 @@
                 </button>
             </div>
             <div class="card-body">
-                <div id="findings-wrap" class="d-flex flex-column gap-3"></div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm align-middle mb-0 oase-finding-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px">No.</th>
+                                <th style="min-width:220px">Deskripsi Temuan</th>
+                                <th style="min-width:140px">PEEPO</th>
+                                <th style="min-width:110px">Risk</th>
+                                <th style="min-width:160px">Kriteria</th>
+                                <th style="min-width:180px">Detail Kriteria</th>
+                                <th style="min-width:170px">Analisa Sistemik</th>
+                                <th style="min-width:150px">Pengendalian</th>
+                                <th style="min-width:140px">Follow-up</th>
+                                <th style="min-width:170px">PIC</th>
+                                <th style="min-width:140px">Due Date</th>
+                                <th style="width:90px">Critical</th>
+                                <th style="width:50px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="findings-wrap"></tbody>
+                    </table>
+                </div>
                 <p class="text-muted small mb-0 mt-2" id="no-finding-hint">Tidak ada temuan? Biarkan daftar finding kosong — seluruh data tetap disimpan sekaligus.</p>
             </div>
         </div>
@@ -330,126 +352,124 @@
     </div>
 </form>
 
+{{--
+    Dulu kartu bertumpuk (div per field + label), sekarang 1 baris tabel per
+    finding supaya ringkas dan tinggal pilih dari dropdown (lihat
+    addFindingRow — di-parse lewat context <tbody>, BUKAN <div>, karena <tr>
+    mentah dibuang browser kalau di-parse di luar konteks tabel).
+--}}
 <template id="finding-row-template">
-    <div class="finding-row border rounded-3 p-3 position-relative">
-        <input type="hidden" name="__NAME__[id]">
-        <div class="row g-2">
-            <div class="col-md-6">
-                <label class="form-label small">Deskripsi Temuan</label>
-                <textarea name="__NAME__[description]" class="form-control" rows="2" required></textarea>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small">PEEPO</label>
-                <select name="__NAME__[peepo]" class="form-select">
-                    <option value="">-</option>
-                    <option>People</option>
-                    <option>Equipment</option>
-                    <option>Environment</option>
-                    <option>Procedure</option>
-                    <option>Organization</option>
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small">Risk</label>
-                <select name="__NAME__[risk]" class="form-select" required>
-                    <option value="Red">Red</option>
-                    <option value="Yellow" selected>Yellow</option>
-                    <option value="Blue">Blue</option>
-                    <option value="Green">Green</option>
-                </select>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label small">Kriteria</label>
-                <select name="__NAME__[criteria]" class="form-select" data-options="criteria">
-                    <option value="">— Pilih —</option>
-                    <option>0</option>
-                    <option>Bersifat administratif</option>
-                    <option>Frekuensi</option>
-                    <option>Jumlah</option>
-                    <option>Lingkungan</option>
-                    <option>Pekerja</option>
-                    <option>Peralatan</option>
-                    <option>Peraturan</option>
-                    <option>Resources</option>
-                    <option>System</option>
-                    <option>Tidak memenuhi persyaratan Be GeMS</option>
-                </select>
-            </div>
-            <div class="col-md-8">
-                <label class="form-label small">Detail Kriteria</label>
-                <select name="__NAME__[criteria_detail]" class="form-select" data-options="criteriaDetail">
-                    <option value="">— Pilih —</option>
-                    <option>14 Hari</option>
-                    <option>30 Hari</option>
-                    <option>60 Hari</option>
-                    <option>Berpotensi FA/MTI/RWI</option>
-                    <option>Berpotensi LTI/Fatality (incl. pelanggaran GR)</option>
-                    <option>Berpotensi kerusakan minor pada unit/equipment</option>
-                    <option>Berpotensi unit/equipment dioperasikan dengan fungsi terbatas</option>
-                    <option>Berpotensi unit/equipment tidak dapat dioperasikan</option>
-                    <option>Bersifat administratif</option>
-                    <option>High</option>
-                    <option>Lama Penyelesaian</option>
-                    <option>Low</option>
-                    <option>Medium</option>
-                    <option>Pemenuhan sumber daya &gt; 80% s/d &lt; 100% dari perencanaan</option>
-                    <option>Sistem manajemen tidak konsisten</option>
-                    <option>Sistem manajemen tidak memadai</option>
-                    <option>Tidak memenuhi persyaratan Be GeMS</option>
-                    <option>Tidak memiliki/melaksanakan sistem manajemen</option>
-                </select>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label small">Analisa Sistemik</label>
-                <select name="__NAME__[analysis]" class="form-select" data-options="analysis">
-                    <option value="">— Pilih —</option>
-                    <option>Leadership - Direct</option>
-                    <option>Leadership - Middle</option>
-                    <option>Leadership - Top</option>
-                    <option>People - Awareness</option>
-                    <option>People - Knowledge</option>
-                    <option>People - Resource</option>
-                    <option>People - Understanding</option>
-                    <option>Process - No System</option>
-                    <option>Process - System Not Running</option>
-                    <option>Technology - Not Available</option>
-                    <option>Technology - Not Running</option>
-                </select>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label small">Pengendalian</label>
-                <select name="__NAME__[control]" class="form-select" data-options="control">
-                    <option value="">— Pilih —</option>
-                    <option>Administrasi</option>
-                    <option>Alat Pelindung Diri</option>
-                    <option>Eliminasi</option>
-                    <option>Praktik Kerja</option>
-                    <option>Rekayasa</option>
-                    <option>Substitusi</option>
-                </select>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label small">Follow-up</label>
-                <input type="text" name="__NAME__[followup]" class="form-control">
-            </div>
-            <div class="col-md-3 position-relative">
-                <label class="form-label small">PIC</label>
-                <input type="text" class="form-control js-oase-pic-search" autocomplete="off" placeholder="Cari nama/SID karyawan&hellip;">
-                <input type="hidden" name="__NAME__[owner]" class="js-oase-pic-value">
-                <ul class="list-group js-oase-pic-results position-absolute w-100 shadow-sm"
-                    style="z-index: 1000; display: none; max-height: 220px; overflow-y: auto; top: 100%;"></ul>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small">Due Date</label>
-                <input type="date" name="__NAME__[due_date]" class="form-control">
-            </div>
-            <div class="col-12 form-check">
-                <input type="checkbox" class="form-check-input" name="__NAME__[critical_flag]" value="1" id="critical___INDEX__">
-                <label class="form-check-label text-danger fw-bold" for="critical___INDEX__">Critical Finding - Stop aktivitas berbahaya</label>
-            </div>
-        </div>
-        <button type="button" class="btn btn-sm btn-link text-danger position-absolute top-0 end-0" onclick="this.closest('.finding-row').remove()">Hapus</button>
-    </div>
+    <tr class="finding-row">
+        <td class="text-center">
+            <span class="js-finding-no fw-bold">—</span>
+            <input type="hidden" name="__NAME__[id]">
+        </td>
+        <td>
+            <textarea name="__NAME__[description]" class="form-control form-control-sm" rows="2" required></textarea>
+        </td>
+        <td>
+            <select name="__NAME__[peepo]" class="form-select form-select-sm">
+                <option value="">-</option>
+                <option>People</option>
+                <option>Equipment</option>
+                <option>Environment</option>
+                <option>Procedure</option>
+                <option>Organization</option>
+            </select>
+        </td>
+        <td>
+            <select name="__NAME__[risk]" class="form-select form-select-sm" required>
+                <option value="Red">Red</option>
+                <option value="Yellow" selected>Yellow</option>
+                <option value="Blue">Blue</option>
+                <option value="Green">Green</option>
+            </select>
+        </td>
+        <td>
+            <select name="__NAME__[criteria]" class="form-select form-select-sm" data-options="criteria">
+                <option value="">— Pilih —</option>
+                <option>0</option>
+                <option>Bersifat administratif</option>
+                <option>Frekuensi</option>
+                <option>Jumlah</option>
+                <option>Lingkungan</option>
+                <option>Pekerja</option>
+                <option>Peralatan</option>
+                <option>Peraturan</option>
+                <option>Resources</option>
+                <option>System</option>
+                <option>Tidak memenuhi persyaratan Be GeMS</option>
+            </select>
+        </td>
+        <td>
+            <select name="__NAME__[criteria_detail]" class="form-select form-select-sm" data-options="criteriaDetail">
+                <option value="">— Pilih —</option>
+                <option>14 Hari</option>
+                <option>30 Hari</option>
+                <option>60 Hari</option>
+                <option>Berpotensi FA/MTI/RWI</option>
+                <option>Berpotensi LTI/Fatality (incl. pelanggaran GR)</option>
+                <option>Berpotensi kerusakan minor pada unit/equipment</option>
+                <option>Berpotensi unit/equipment dioperasikan dengan fungsi terbatas</option>
+                <option>Berpotensi unit/equipment tidak dapat dioperasikan</option>
+                <option>Bersifat administratif</option>
+                <option>High</option>
+                <option>Lama Penyelesaian</option>
+                <option>Low</option>
+                <option>Medium</option>
+                <option>Pemenuhan sumber daya &gt; 80% s/d &lt; 100% dari perencanaan</option>
+                <option>Sistem manajemen tidak konsisten</option>
+                <option>Sistem manajemen tidak memadai</option>
+                <option>Tidak memenuhi persyaratan Be GeMS</option>
+                <option>Tidak memiliki/melaksanakan sistem manajemen</option>
+            </select>
+        </td>
+        <td>
+            <select name="__NAME__[analysis]" class="form-select form-select-sm" data-options="analysis">
+                <option value="">— Pilih —</option>
+                <option>Leadership - Direct</option>
+                <option>Leadership - Middle</option>
+                <option>Leadership - Top</option>
+                <option>People - Awareness</option>
+                <option>People - Knowledge</option>
+                <option>People - Resource</option>
+                <option>People - Understanding</option>
+                <option>Process - No System</option>
+                <option>Process - System Not Running</option>
+                <option>Technology - Not Available</option>
+                <option>Technology - Not Running</option>
+            </select>
+        </td>
+        <td>
+            <select name="__NAME__[control]" class="form-select form-select-sm" data-options="control">
+                <option value="">— Pilih —</option>
+                <option>Administrasi</option>
+                <option>Alat Pelindung Diri</option>
+                <option>Eliminasi</option>
+                <option>Praktik Kerja</option>
+                <option>Rekayasa</option>
+                <option>Substitusi</option>
+            </select>
+        </td>
+        <td>
+            <input type="text" name="__NAME__[followup]" class="form-control form-control-sm">
+        </td>
+        <td class="position-relative">
+            <input type="text" class="form-control form-control-sm js-oase-pic-search" autocomplete="off" placeholder="Cari nama/SID&hellip;">
+            <input type="hidden" name="__NAME__[owner]" class="js-oase-pic-value">
+            <ul class="list-group js-oase-pic-results position-absolute shadow-sm"
+                style="z-index: 1000; display: none; max-height: 220px; overflow-y: auto; top: 100%; left: 0; min-width: 220px;"></ul>
+        </td>
+        <td>
+            <input type="date" name="__NAME__[due_date]" class="form-control form-control-sm">
+        </td>
+        <td class="text-center">
+            <input type="checkbox" class="form-check-input" name="__NAME__[critical_flag]" value="1" title="Critical Finding - Stop aktivitas berbahaya">
+        </td>
+        <td class="text-center">
+            <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="this.closest('.finding-row').remove(); renumberFindings();">Hapus</button>
+        </td>
+    </tr>
 </template>
 
 {{--
@@ -874,9 +894,12 @@
             .replaceAll('__INDEX__', findingIndex);
 
         const wrap = document.getElementById('findings-wrap');
-        const div = document.createElement('div');
-        div.innerHTML = html;
-        wrap.appendChild(div.firstElementChild);
+        // wrap SEKARANG <tbody> (tabel finding) — <tr> mentah dibuang browser
+        // kalau di-parse lewat innerHTML sebuah <div> biasa, jadi parsing-nya
+        // WAJIB lewat elemen <tbody> juga supaya konteksnya benar.
+        const tempBody = document.createElement('tbody');
+        tempBody.innerHTML = html;
+        wrap.appendChild(tempBody.firstElementChild);
 
         const row = wrap.lastElementChild;
         // Dipakai checklist Langkah 1 (lihat buildAnswerRow) supaya 1
@@ -904,8 +927,15 @@
 
         initPicSearch(row);
         window.oaseSelect2(row);
+        renumberFindings();
 
         findingIndex++;
+    }
+
+    function renumberFindings() {
+        document.querySelectorAll('#findings-wrap .finding-row').forEach((row, i) => {
+            row.querySelector('.js-finding-no').textContent = i + 1;
+        });
     }
 
     const existingFindings = @json($existingFindingsData);
