@@ -61,6 +61,12 @@
         font-weight: 700; color: #1f2937; border: none; padding: .85rem 1rem;
     }
     .shell .oase-finding-table td { vertical-align: top; padding-top: .6rem; }
+    {{--
+        Follow-up & Due Date tidak wajib diisi (keputusan user) — disembunyikan
+        saja lewat CSS, field-nya tetap ada di DOM supaya data yang sudah
+        pernah terisi tidak hilang/batal terkirim saat form disubmit ulang.
+    --}}
+    .oase-finding-table .oase-col-optional { display: none; }
     .shell .oase-checklist-table tbody td {
         font-size: 14px; border: none; border-bottom: 1px solid #eef0f2; padding: .8rem 1rem;
     }
@@ -291,9 +297,9 @@
                                 <th style="min-width:180px">Detail Kriteria</th>
                                 <th style="min-width:170px">Analisa Sistemik</th>
                                 <th style="min-width:150px">Pengendalian</th>
-                                <th style="min-width:140px">Follow-up</th>
+                                <th style="min-width:140px" class="oase-col-optional">Follow-up</th>
                                 <th style="min-width:170px">PIC</th>
-                                <th style="min-width:140px">Due Date</th>
+                                <th style="min-width:140px" class="oase-col-optional">Due Date</th>
                                 <th style="width:90px">Critical</th>
                                 <th style="width:50px"></th>
                             </tr>
@@ -513,7 +519,7 @@
                 <option>Substitusi</option>
             </select>
         </td>
-        <td>
+        <td class="oase-col-optional">
             <input type="text" name="__NAME__[followup]" class="form-control form-control-sm">
         </td>
         <td class="position-relative">
@@ -522,7 +528,7 @@
             <ul class="list-group js-oase-pic-results position-absolute shadow-sm"
                 style="z-index: 1000; display: none; max-height: 220px; overflow-y: auto; top: 100%; left: 0; min-width: 220px;"></ul>
         </td>
-        <td>
+        <td class="oase-col-optional">
             <input type="date" name="__NAME__[due_date]" class="form-control form-control-sm">
         </td>
         <td class="text-center">
