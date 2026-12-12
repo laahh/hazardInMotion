@@ -90,6 +90,31 @@
     .shell .oase-finding-table .select2-selection--single.risk-blue .select2-selection__rendered { color: #2563eb; }
     .shell .oase-finding-table .select2-selection--single.risk-green { background-color: #dcfce7; border-color: #bbf7d0; }
     .shell .oase-finding-table .select2-selection--single.risk-green .select2-selection__rendered { color: #16a34a; }
+
+    {{-- Kesimpulan: banner, baris select+justifikasi, tabel Assesse, legend. --}}
+    .oase-conclusion-banner {
+        border-radius: 10px; padding: .7rem 1rem; font-weight: 700; font-size: 13.5px; margin-bottom: .6rem;
+    }
+    .oase-conclusion-banner--danger { background: #fde2e2; color: #b91c1c; }
+    .oase-conclusion-banner--info { background: #d9f2e9; color: #0f6b52; }
+
+    .oase-conclusion-row { padding: .85rem 0; border-bottom: 1px solid #eef0f2; }
+    .oase-conclusion-row:last-of-type { border-bottom: none; }
+
+    .shell .oase-conclusion-select-wrap .select2-selection--single.risk-red { background-color: #fde2e2; border-color: #f8c9c9; }
+    .shell .oase-conclusion-select-wrap .select2-selection--single.risk-red .select2-selection__rendered { color: #dc2626; }
+    .shell .oase-conclusion-select-wrap .select2-selection--single.risk-blue { background-color: #dbeafe; border-color: #bfdbfe; }
+    .shell .oase-conclusion-select-wrap .select2-selection--single.risk-blue .select2-selection__rendered { color: #2563eb; }
+    .shell .oase-conclusion-select-wrap .select2-selection--single.risk-green { background-color: #dcfce7; border-color: #bbf7d0; }
+    .shell .oase-conclusion-select-wrap .select2-selection--single.risk-green .select2-selection__rendered { color: #16a34a; }
+
+    .shell .oase-conclusion-table thead th { background: #eaf5f0; font-size: 13px; font-weight: 700; color: #1f2937; border: none; padding: .7rem 1rem; }
+    .shell .oase-conclusion-table td { border: none; border-bottom: 1px solid #eef0f2; padding: .6rem 1rem; }
+    .oase-conclusion-table .form-control-sm { border-radius: 8px; }
+
+    .oase-legend-table { display: flex; flex-direction: column; gap: .6rem; }
+    .oase-legend-row { display: flex; align-items: flex-start; gap: .75rem; font-size: 12.5px; color: #475467; }
+    .oase-legend-row .oase-chip { flex-shrink: 0; min-width: 62px; }
     .shell .oase-checklist-table tbody td {
         font-size: 14px; border: none; border-bottom: 1px solid #eef0f2; padding: .8rem 1rem;
     }
@@ -400,6 +425,126 @@
             </div>
         </div>
 
+        {{--
+            "2. Kesimpulan", "3. Catatan Tambahan" & "4. ASSESSE" dari template
+            Excel Formulir Operasional Assessment & Spesifik Observation —
+            disederhanakan jadi 1 select berwarna + 1 catatan justifikasi per
+            baris (bukan tabel warna blok mentah ala Excel), supaya tetap
+            "clean" dan konsisten dengan chip pastel yang sudah dipakai di
+            Langkah 1 & 2.
+        --}}
+        @php
+            $conclusionRows = [
+                [
+                    'field' => 'conclusion_system_evaluation',
+                    'note_field' => 'conclusion_system_evaluation_note',
+                    'label' => 'System & Evaluation',
+                    'description' => 'Menilai perencanaan risiko, kesiapan, pengawasan, dan mekanisme tindak lanjut.',
+                    'options' => ['Memadai', 'Memadai dengan Catatan', 'Tidak Memadai'],
+                ],
+                [
+                    'field' => 'conclusion_critical_control',
+                    'note_field' => 'conclusion_critical_control_note',
+                    'label' => 'Critical Control Effectiveness',
+                    'description' => 'Memastikan tahapan kerja memadai, kontrol tersedia dan digunakan, serta deviasi dikenali dan direspon.',
+                    'options' => ['Direncanakan & Diterapkan', 'Direncanakan & Tidak Diterapkan', 'Tidak Direncanakan'],
+                ],
+                [
+                    'field' => 'conclusion_residual_risk',
+                    'note_field' => 'conclusion_residual_risk_note',
+                    'label' => 'Significant Residual Risk',
+                    'description' => 'Mengevaluasi apakah terdapat risiko sisa (significant) yang belum teridentifikasi.',
+                    'options' => ['Tidak Ada', 'Ada - Non Kritis', 'Ada - Kritis'],
+                ],
+            ];
+        @endphp
+        <div class="card panel-card mb-3">
+            <div class="card-header pb-0">
+                <h5>Kesimpulan Assessment</h5>
+                <span class="text-muted small">Kesimpulan akhir, catatan tambahan, dan daftar pihak yang mengikuti assessment ini</span>
+            </div>
+            <div class="card-body">
+                <div class="oase-conclusion-banner oase-conclusion-banner--danger">
+                    Hentikan pekerjaan jika hasil assessment tidak memadai!
+                </div>
+                <div class="oase-conclusion-banner oase-conclusion-banner--info">
+                    Setiap temuan dalam assessment ini dimasukkan dalam BEATS.
+                </div>
+
+                @foreach($conclusionRows as $row)
+                <div class="row g-3 align-items-start oase-conclusion-row">
+                    <div class="col-md-4">
+                        <label class="form-label small mb-1 fw-semibold">{{ $row['label'] }}</label>
+                        <p class="text-muted small mb-0">{{ $row['description'] }}</p>
+                    </div>
+                    <div class="col-md-3 oase-conclusion-select-wrap">
+                        <select name="{{ $row['field'] }}" class="form-select js-conclusion-select">
+                            <option value="">— Pilih —</option>
+                            @foreach($row['options'] as $option)
+                            <option value="{{ $option }}" @selected(old($row['field'], $event->{$row['field']}) === $option)>{{ $option }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <textarea name="{{ $row['note_field'] }}" class="form-control" rows="2" placeholder="Penjelasan / justifikasi…">{{ old($row['note_field'], $event->{$row['note_field']}) }}</textarea>
+                    </div>
+                </div>
+                @endforeach
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label small mb-1">Catatan Tambahan</label>
+                        <textarea name="conclusion_notes" class="form-control" rows="2" placeholder="Opsional">{{ old('conclusion_notes', $event->conclusion_notes) }}</textarea>
+                    </div>
+                </div>
+
+                <hr class="my-3">
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <label class="form-label small mb-0 fw-semibold">Assesse (pihak yang mengikuti assessment)</label>
+                    <button type="button" class="btn btn-sm oase-pill-btn oase-pill-btn--accent" onclick="addAssesseeRow()">
+                        <i data-feather="plus"></i> Tambah Assesse
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0 oase-conclusion-table">
+                        <thead>
+                            <tr>
+                                <th style="width:48px">No.</th>
+                                <th>Nama</th>
+                                <th>Jabatan</th>
+                                <th style="width:60px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="assessees-wrap"></tbody>
+                    </table>
+                </div>
+                <p class="text-muted small mb-0 mt-2" id="no-assessee-hint">Belum ada assesse? Biarkan daftar kosong jika memang tidak ada.</p>
+
+                <hr class="my-3">
+
+                <label class="form-label small mb-2 d-block">Panduan Warna Level / Risk</label>
+                <div class="oase-legend-table">
+                    <div class="oase-legend-row">
+                        <span class="oase-chip oase-chip--red">Red</span>
+                        <span><strong>STOP &amp; Eskalasi ke PJO</strong> — Critical Control tidak tersedia, tidak berfungsi, atau tidak dapat dipastikan efektif sehingga pekerjaan berpotensi menyebabkan Major/Fatality.</span>
+                    </div>
+                    <div class="oase-legend-row">
+                        <span class="oase-chip oase-chip--yellow">Yellow</span>
+                        <span><strong>STOP dan Eskalasi ke Sup/Kabag</strong> — Terdapat kelemahan signifikan yang dapat menyebabkan Critical Control gagal atau tidak dijalankan dengan benar.</span>
+                    </div>
+                    <div class="oase-legend-row">
+                        <span class="oase-chip oase-chip--blue">Blue</span>
+                        <span><strong>STOP Sementara hingga perbaikan selesai</strong> — Terdapat kelemahan sistem pendukung yang memengaruhi keandalan pengendalian, tetapi tidak secara langsung membuktikan kegagalan.</span>
+                    </div>
+                    <div class="oase-legend-row">
+                        <span class="oase-chip oase-chip--green">Green</span>
+                        <span><strong>Jadwalkan tindakan perbaikan</strong> — Terdapat kelemahan administratif atau peluang peningkatan sistem tanpa mengurangi efektivitas Critical Control yang sedang digunakan.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         @if(!empty($event->critical_controls))
         <div class="card panel-card mb-3">
             <div class="card-header pb-0">
@@ -559,6 +704,17 @@
         </td>
         <td class="text-center">
             <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="this.closest('.finding-row').remove(); renumberFindings();">Hapus</button>
+        </td>
+    </tr>
+</template>
+
+<template id="assessee-row-template">
+    <tr class="assessee-row">
+        <td class="text-center js-assessee-no">—</td>
+        <td><input type="text" name="__NAME__[name]" class="form-control form-control-sm" placeholder="Nama"></td>
+        <td><input type="text" name="__NAME__[position]" class="form-control form-control-sm" placeholder="Jabatan"></td>
+        <td class="text-center">
+            <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="this.closest('.assessee-row').remove(); renumberAssessees();">Hapus</button>
         </td>
     </tr>
 </template>
@@ -1060,6 +1216,52 @@
             row.querySelector('.js-finding-no').textContent = i + 1;
         });
     }
+
+    let assesseeIndex = 0;
+
+    function addAssesseeRow(prefill) {
+        const template = document.getElementById('assessee-row-template').innerHTML
+            .replaceAll('__NAME__', `assessees[${assesseeIndex}]`);
+
+        const tempBody = document.createElement('tbody');
+        tempBody.innerHTML = template;
+        document.getElementById('assessees-wrap').appendChild(tempBody.firstElementChild);
+
+        const row = document.getElementById('assessees-wrap').lastElementChild;
+        if (prefill) {
+            row.querySelector('input[name$="[name]"]').value = prefill.name ?? '';
+            row.querySelector('input[name$="[position]"]').value = prefill.position ?? '';
+        }
+
+        renumberAssessees();
+        assesseeIndex++;
+    }
+
+    function renumberAssessees() {
+        document.querySelectorAll('#assessees-wrap .assessee-row').forEach((row, i) => {
+            row.querySelector('.js-assessee-no').textContent = i + 1;
+        });
+    }
+
+    const existingAssessees = @json($event->assessees ?? []);
+    existingAssessees.forEach(a => addAssesseeRow(a));
+
+    // Select Kesimpulan juga dibungkus Select2 (sama seperti select Risk di
+    // tabel Finding) — urutan opsi SENGAJA konsisten hijau/biru/merah di
+    // ketiga baris, jadi warnanya cukup dipetakan dari selectedIndex, bukan
+    // dari isi teksnya yang beda-beda per baris.
+    document.querySelectorAll('.js-conclusion-select').forEach((select) => {
+        const colorByIndex = [null, 'green', 'blue', 'red'];
+        const applyConclusionColor = () => {
+            const box = select.nextElementSibling ? select.nextElementSibling.querySelector('.select2-selection--single') : null;
+            if (!box) return;
+            box.classList.remove('risk-green', 'risk-blue', 'risk-red');
+            const color = colorByIndex[select.selectedIndex];
+            if (color) box.classList.add('risk-' + color);
+        };
+        applyConclusionColor();
+        jQuery(select).on('change', applyConclusionColor);
+    });
 
     const existingFindings = @json($existingFindingsData);
 

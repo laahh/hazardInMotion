@@ -33,6 +33,14 @@ class OaseEvent extends Model
         'status',
         'stop_operation',
         'notes',
+        'conclusion_system_evaluation',
+        'conclusion_system_evaluation_note',
+        'conclusion_critical_control',
+        'conclusion_critical_control_note',
+        'conclusion_residual_risk',
+        'conclusion_residual_risk_note',
+        'conclusion_notes',
+        'assessees',
         'created_by',
     ];
 
@@ -40,6 +48,7 @@ class OaseEvent extends Model
         'references' => 'array',
         'critical_controls' => 'array',
         'control_results' => 'array',
+        'assessees' => 'array',
         'planned_date' => 'date',
         'actual_date' => 'date',
     ];

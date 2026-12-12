@@ -139,6 +139,16 @@ class OaseExecutionController extends Controller
             'control_results' => ['nullable', 'array'],
             'control_results.*' => ['nullable', 'string', 'in:Pending,Comply,Non-Comply,N/A'],
             'checklist_id' => ['nullable', 'integer', 'exists:oase_master_checklists,id'],
+            'conclusion_system_evaluation' => ['nullable', 'string', 'in:Memadai,Memadai dengan Catatan,Tidak Memadai'],
+            'conclusion_system_evaluation_note' => ['nullable', 'string'],
+            'conclusion_critical_control' => ['nullable', 'string', 'in:Direncanakan & Diterapkan,Direncanakan & Tidak Diterapkan,Tidak Direncanakan'],
+            'conclusion_critical_control_note' => ['nullable', 'string'],
+            'conclusion_residual_risk' => ['nullable', 'string', 'in:Tidak Ada,Ada - Non Kritis,Ada - Kritis'],
+            'conclusion_residual_risk_note' => ['nullable', 'string'],
+            'conclusion_notes' => ['nullable', 'string'],
+            'assessees' => ['nullable', 'array'],
+            'assessees.*.name' => ['nullable', 'string', 'max:150'],
+            'assessees.*.position' => ['nullable', 'string', 'max:150'],
             'answers' => ['nullable', 'array'],
             'answers.*.level' => ['nullable', 'string', 'in:Red,Yellow,Blue,Green'],
             'answers.*.hasil_1' => ['nullable', 'numeric', 'in:0,1'],
@@ -174,6 +184,12 @@ class OaseExecutionController extends Controller
                 $controlResults[] = ['control' => $criticalControls[$i], 'result' => $result];
             }
 
+            // Baris Assessee kosong (belum diisi nama/jabatan sama sekali) tidak
+            // ikut disimpan, supaya klik "+ Tambah" lalu batal tidak nyampah.
+            $assessees = collect($data['assessees'] ?? [])
+                ->filter(fn ($row) => filled($row['name'] ?? null) || filled($row['position'] ?? null))
+                ->values()->all();
+
             $event->fill([
                 'actual_date' => $actualDate,
                 'actual_week' => (int) $actualDate->format('W'),
@@ -182,6 +198,14 @@ class OaseExecutionController extends Controller
                 'notes' => $data['notes'] ?? null,
                 'control_results' => $controlResults,
                 'master_checklist_id' => $data['checklist_id'] ?? null,
+                'conclusion_system_evaluation' => $data['conclusion_system_evaluation'] ?? null,
+                'conclusion_system_evaluation_note' => $data['conclusion_system_evaluation_note'] ?? null,
+                'conclusion_critical_control' => $data['conclusion_critical_control'] ?? null,
+                'conclusion_critical_control_note' => $data['conclusion_critical_control_note'] ?? null,
+                'conclusion_residual_risk' => $data['conclusion_residual_risk'] ?? null,
+                'conclusion_residual_risk_note' => $data['conclusion_residual_risk_note'] ?? null,
+                'conclusion_notes' => $data['conclusion_notes'] ?? null,
+                'assessees' => $assessees,
             ])->save();
 
             foreach ($data['answers'] ?? [] as $itemId => $answer) {
