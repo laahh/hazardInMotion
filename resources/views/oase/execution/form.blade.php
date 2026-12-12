@@ -29,11 +29,11 @@
         se-lebar sel (bukan badge kecil di tengah).
     --}}
     .oase-form-banner {
-        background: #151b1f; color: #fff; border-radius: 4px;
+        background: #626a70; color: #fff; border-radius: 4px;
         padding: .85rem 1.1rem; margin-bottom: 1rem; text-align: center;
     }
     .oase-form-banner__title { font-size: 14.5px; font-weight: 800; letter-spacing: .02em; color: #fff; margin: 0; }
-    .oase-form-banner__subtitle { font-size: 11px; font-weight: 600; color: var(--oase-brand2, #f4a313); margin: .2rem 0 0; }
+    .oase-form-banner__subtitle { font-size: 11px; font-weight: 600; color: #ffd98e; margin: .2rem 0 0; }
 
     .oase-level-summary { width: auto; border-collapse: collapse; margin: 0; }
     .oase-level-summary th, .oase-level-summary td {
@@ -56,7 +56,7 @@
     .oase-checklist-table thead th, .oase-finding-table thead th { background: #f8f9fb; font-size: 11.5px; text-transform: uppercase; letter-spacing: .02em; color: #6c757d; }
     .oase-finding-table td { vertical-align: top; padding-top: .6rem; }
     .oase-checklist-table tbody tr.table-light td {
-        background: #151b1f; color: #fff; font-size: 12px; font-weight: 800;
+        background: #6c757d; color: #fff; font-size: 12px; font-weight: 800;
         letter-spacing: .03em; padding-top: .5rem; padding-bottom: .5rem;
     }
 
