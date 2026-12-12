@@ -87,14 +87,14 @@
     .step-nav-btn.is-done .step-nav-btn__circle { border-color: #22c55e; background: #22c55e; color: #fff; }
     .step-nav-btn.is-done .step-nav-btn__title { color: #1f2937; }
 
-    .step-nav-connector { flex: 1 1 32px; max-width: 72px; height: 2px; background: #d7dbe0; margin: 0 .25rem; transition: background .2s ease; }
+    .step-nav-connector { flex: 0 0 48px; height: 2px; background: #d7dbe0; margin: 0 .5rem; transition: background .2s ease; }
     .step-nav-connector.is-done { background: #22c55e; }
 </style>
 @endsection
 
 @section('content')
 <div class="page-header">
-    <div class="row align-items-start">
+    <div class="row align-items-center">
         <div class="col-sm-8">
             <div class="eyebrow mb-1">Execution Tracker &middot; Aktualisasi</div>
             <h3>{{ $event->event_code }}</h3>
@@ -105,7 +105,7 @@
                 <li class="breadcrumb-item active">{{ $event->event_code }}</li>
             </ol>
         </div>
-        <div class="col-sm-4 text-sm-end">
+        <div class="col-sm-4 d-flex flex-wrap gap-2 justify-content-sm-end mt-3 mt-sm-0">
             <a href="{{ route('oase.execution.index') }}" class="btn btn-outline-secondary">&larr; Execution Tracker</a>
             @if($event->actual_date !== null)
             <a href="{{ route('oase.execution.report', $event) }}" class="btn btn-outline-primary">
