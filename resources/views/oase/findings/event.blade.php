@@ -42,6 +42,13 @@
         .beats-form-grid { grid-template-columns: repeat(2, minmax(130px, 1fr)); }
         .beats-form-grid .beats-wide { grid-column: span 2; }
     }
+
+    {{-- Modal Edit BEATS dibuat lebih lega daripada panel Tambah yang sempit (collapse di dalam tabel). --}}
+    .modal .beats-form-card { border: none; background: transparent; padding: 0; }
+    .modal .beats-form-grid { gap: 1rem 1.25rem; }
+    .modal .beats-form-grid label { font-size: 13px; }
+    .modal .beats-form-grid input, .modal .beats-form-grid select, .modal .beats-form-grid textarea { font-size: 13.5px; padding: 8px 10px; }
+    .modal .beats-form-grid textarea { min-height: 80px; }
 </style>
 @endsection
 
