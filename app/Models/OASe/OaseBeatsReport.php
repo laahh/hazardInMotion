@@ -63,8 +63,12 @@ class OaseBeatsReport extends Model
         'reported_at' => 'datetime',
         'auto_input_at' => 'datetime',
         'is_observasi_area_kritis' => 'boolean',
-        // Dienkripsi Laravel saat disimpan, bukan plaintext seperti isc_hazard_reports.password.
-        'password' => 'encrypted',
+        // Disimpan apa adanya (plaintext), SAMA seperti isc_hazard_reports.password
+        // — skrip otomasi auto-input BEATS terpisah (di luar Laravel ini) butuh
+        // password asli untuk login, bukan ciphertext yang cuma Laravel ini
+        // yang bisa buka pakai APP_KEY-nya sendiri. Cast 'encrypted' SEBELUMNYA
+        // dipakai di sini membuat kolom ini tersimpan sebagai ciphertext yang
+        // tidak bisa dibaca skrip otomasi tsb — itu sebabnya dihapus.
     ];
 
     public function finding(): BelongsTo

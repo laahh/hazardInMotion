@@ -67,9 +67,16 @@
                 </label>
 
                 <label class="position-relative">Pelapor BEATS (SID)
+                    {{--
+                        Default-nya SID user yang sedang login (dicocokkan by
+                        nama, lihat OaseFindingController::byEvent()) —
+                        assessor yang sama dengan pelapor tidak perlu cari
+                        manual lagi; tetap bisa diganti lewat pencarian kalau
+                        pelapor sebenarnya orang lain.
+                    --}}
                     <input type="text" class="js-oase-pelapor-search" autocomplete="off"
-                        placeholder="Cari SID/nama pelapor&hellip;">
-                    <input type="hidden" name="sid_pelapor" class="js-oase-pelapor-value">
+                        placeholder="Cari SID/nama pelapor&hellip;" value="{{ $defaultPelapor['label'] ?? '' }}">
+                    <input type="hidden" name="sid_pelapor" class="js-oase-pelapor-value" value="{{ $defaultPelapor['value'] ?? '' }}">
                     <ul class="list-group js-oase-pelapor-results position-absolute w-100 shadow-sm"
                         style="z-index: 1000; display: none; max-height: 220px; overflow-y: auto; top: 100%;"></ul>
                 </label>

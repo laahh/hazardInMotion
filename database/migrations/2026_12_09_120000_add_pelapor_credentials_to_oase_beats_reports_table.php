@@ -13,8 +13,9 @@ use Illuminate\Support\Facades\Schema;
  * aplikasi ini), lalu kredensial login BEATS-nya (username/password, dari
  * bcbeats.bep_vw_karyawan_sysuser_user_role) ikut disimpan supaya skrip
  * otomasi TERPISAH (di luar Laravel ini) bisa login ke BEATS sungguhan dan
- * mengisi form itu sendiri. Beda dari isc_hazard_reports: password di sini
- * dienkripsi (cast 'encrypted' di model), bukan disimpan apa adanya.
+ * mengisi form itu sendiri. Password disimpan apa adanya (plaintext), SAMA
+ * seperti isc_hazard_reports.password — bukan dienkripsi; lihat model
+ * OaseBeatsReport untuk alasannya.
  *
  * auto_input_status/auto_input_note/auto_input_at diisi BALIK oleh skrip
  * otomasi tsb setelah mencoba submit ke BEATS sungguhan (pending saat baru

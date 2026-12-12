@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\OASe\OaseEvent;
 use App\Models\OASe\OaseFinding;
 use App\Services\OASe\OaseAccessScope;
+use App\Services\OASe\OaseBeatsLookupService;
 use App\Services\OASe\OaseCapaStatusService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -95,7 +96,7 @@ class OaseFindingController extends Controller
         ]);
     }
 
-    public function byEvent(Request $request, OaseEvent $event): View
+    public function byEvent(Request $request, OaseEvent $event, OaseBeatsLookupService $lookup): View
     {
         $scope = new OaseAccessScope($request->user());
 
@@ -118,9 +119,18 @@ class OaseFindingController extends Controller
             ))
             ->values();
 
+        // Pelapor BEATS (SID) di form "Tambah Laporan Hazard/Inspeksi"
+        // default-nya dicocokkan ke user yang sedang login (by nama, karena
+        // users.name di aplikasi ini TIDAK menyimpan SID) — assessor yang
+        // sama dengan pelapor tidak perlu cari manual tiap kali menambah
+        // draft; tetap bisa diganti lewat pencarian kalau pelapor
+        // sebenarnya orang lain.
+        $defaultPelapor = collect($lookup->pelaporOptions($request->user()->name))->first();
+
         return view('oase.findings.event', [
             'event' => $event,
             'findings' => $findings,
+            'defaultPelapor' => $defaultPelapor,
         ]);
     }
 
