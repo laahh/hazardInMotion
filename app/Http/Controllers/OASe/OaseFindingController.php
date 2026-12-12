@@ -7,6 +7,7 @@ namespace App\Http\Controllers\OASe;
 use App\Enums\OaseFindingStatus;
 use App\Enums\OaseSiteCode;
 use App\Http\Controllers\Controller;
+use App\Models\OASe\OaseEvent;
 use App\Models\OASe\OaseFinding;
 use App\Services\OASe\OaseAccessScope;
 use App\Services\OASe\OaseCapaStatusService;
@@ -18,6 +19,11 @@ use Illuminate\View\View;
  * Finding & CAPA (PDF hlm. 7 & 9). Safety Operation mengawal penyelesaian:
  * owner/due_date/status bisa diubah, closed_date SELALU dihitung server
  * (tidak pernah diterima dari input) lewat OaseCapaStatusService.
+ *
+ * Index menampilkan EVENT (induk) dulu, bukan finding mentah — klik "Detail"
+ * baru masuk ke daftar finding milik event itu (lihat byEvent()), atas
+ * permintaan eksplisit user supaya navigasinya ikut struktur Execution
+ * Tracker (per event), bukan tabel finding datar seperti sebelumnya.
  */
 class OaseFindingController extends Controller
 {
@@ -25,14 +31,14 @@ class OaseFindingController extends Controller
     {
         $scope = new OaseAccessScope($request->user());
 
-        $baseQuery = fn () => OaseFinding::query()
+        $findingsScope = fn () => OaseFinding::query()
             ->when($scope->allowedSites(), fn ($q, $sites) => $q->whereIn('site', $sites))
             ->when($scope->restrictedToOwnEvents(), fn ($q) => $q->whereHas(
                 'event',
                 fn ($eq) => $eq->where('assessor_user_id', $request->user()->getKey())
             ));
 
-        $allScoped = $baseQuery()->with('beatsReports')->get();
+        $allScoped = $findingsScope()->with('beatsReports')->get();
         $open = $allScoped->filter(fn (OaseFinding $f) => $f->status !== 'closed');
         $closed = $allScoped->filter(fn (OaseFinding $f) => $f->status === 'closed');
         $overdueOpen = $open->filter(fn (OaseFinding $f) => $f->isOverdue());
@@ -50,24 +56,72 @@ class OaseFindingController extends Controller
             'beats_reported' => $reported->count(),
         ];
 
-        $findings = $baseQuery()
-            ->with(['event', 'beatsReports'])
-            ->when($request->filled('q'), fn ($q) => $q->where(fn ($qq) => $qq
-                ->where('description', 'like', '%' . $request->query('q') . '%')
-                ->orWhere('owner', 'like', '%' . $request->query('q') . '%')
-                ->orWhere('peepo', 'like', '%' . $request->query('q') . '%')))
-            ->when($request->filled('site'), fn ($q) => $q->where('site', $request->query('site')))
+        // Event yang punya minimal 1 finding sesuai filter status/risk yang
+        // dipilih (filter itu tetap bekerja atas data finding, cuma yang
+        // ditampilkan jadi daftar event induknya, bukan finding satu-satu).
+        $eventIds = $findingsScope()
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
             ->when($request->filled('risk'), fn ($q) => $q->where('risk', $request->query('risk')))
-            ->orderByDesc('created_date')
+            ->pluck('event_id')
+            ->unique();
+
+        $events = OaseEvent::query()
+            ->whereIn('id', $eventIds)
+            ->when($request->filled('q'), fn ($q) => $q->where(fn ($qq) => $qq
+                ->where('theme', 'like', '%' . $request->query('q') . '%')
+                ->orWhere('company', 'like', '%' . $request->query('q') . '%')
+                ->orWhere('assessor_name', 'like', '%' . $request->query('q') . '%')))
+            ->when($request->filled('site'), fn ($q) => $q->where('site', $request->query('site')))
+            ->withCount([
+                'findings as findings_total',
+                'findings as findings_open' => fn ($q) => $q->where('status', '!=', 'closed'),
+                'findings as findings_closed' => fn ($q) => $q->where('status', 'closed'),
+                'findings as findings_critical' => fn ($q) => $q->where('critical_flag', true),
+                'findings as findings_overdue' => fn ($q) => $q->where('status', '!=', 'closed')
+                    ->whereNotNull('due_date')
+                    ->where('due_date', '<', now()->toDateString()),
+            ])
+            ->orderByDesc('planned_date')
             ->paginate(20)
             ->withQueryString();
 
         return view('oase.findings.index', [
-            'findings' => $findings,
+            'events' => $events,
             'statuses' => OaseFindingStatus::cases(),
             'metrics' => $metrics,
             'sites' => OaseSiteCode::options(),
+        ]);
+    }
+
+    public function byEvent(Request $request, OaseEvent $event): View
+    {
+        $scope = new OaseAccessScope($request->user());
+
+        abort_if(
+            $scope->allowedSites() !== null && ! in_array($event->site, $scope->allowedSites(), true),
+            403
+        );
+        abort_if(
+            $scope->restrictedToOwnEvents() && $event->assessor_user_id !== $request->user()->getKey(),
+            403
+        );
+
+        $riskOrder = ['Red' => 0, 'Yellow' => 1, 'Blue' => 2, 'Green' => 3];
+
+        $findings = $event->findings()
+            ->with('beatsReports')
+            ->get()
+            ->sortBy(fn (OaseFinding $f) => sprintf(
+                '%d-%d-%d',
+                $riskOrder[$f->risk] ?? 4,
+                $f->isOverdue() ? 0 : 1,
+                $f->status === 'closed' ? 1 : 0
+            ))
+            ->values();
+
+        return view('oase.findings.event', [
+            'event' => $event,
+            'findings' => $findings,
         ]);
     }
 

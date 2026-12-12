@@ -49,6 +49,7 @@ Route::prefix('oase')
 
         Route::prefix('findings')->name('findings.')->group(function () {
             Route::get('/', [OaseFindingController::class, 'index'])->name('index');
+            Route::get('/event/{event}', [OaseFindingController::class, 'byEvent'])->name('by-event');
             Route::get('/{finding}', [OaseFindingController::class, 'show'])->name('show');
 
             Route::middleware('oase.permission:oase.capa.manage')->group(function () {
