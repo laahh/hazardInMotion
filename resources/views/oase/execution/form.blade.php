@@ -16,7 +16,7 @@
     }
     .oase-checklist-toolbar__select { min-width: 240px; flex: 0 0 auto; }
     .oase-checklist-toolbar__meta { display: flex; flex-wrap: wrap; gap: 1.5rem; }
-    .oase-meta-item__label { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; color: #6c757d; margin-bottom: 2px; }
+    .oase-meta-item__label { display: block; font-size: 12.5px; color: #6c757d; margin-bottom: 2px; }
     .oase-meta-item__value { display: block; font-weight: 600; font-size: 13.5px; }
     .oase-meta-item--stat .oase-meta-item__value { font-size: 20px; font-weight: 700; line-height: 1; }
 
@@ -119,6 +119,21 @@
     .step-pane .card-header h5 { font-size: 20px; font-weight: 800; }
     .step-pane .card-header .text-muted.small { font-size: 12.5px; }
     .oase-checklist-toolbar__select .form-select { border-radius: 10px; padding: .5rem .8rem; }
+    {{--
+        Select2 membungkus <select> asli jadi widget sendiri (.select2-container),
+        jadi override .form-select di atas TIDAK kena ke tampilannya — harus
+        menarget class select2 langsung, dengan rantai selector yang sama
+        persis dengan aturan global di layouts/masterOase.blade.php supaya
+        menang spesifisitas.
+    --}}
+    .oase-checklist-toolbar__select .select2-container .select2-selection--single {
+        height: 40px; border-radius: 10px; border-color: #e2e5e9;
+    }
+    .oase-checklist-toolbar__select .select2-container--default .select2-selection--single .select2-selection__rendered {
+        line-height: 38px; font-size: 14px; font-weight: 600; padding-left: 14px;
+    }
+    .oase-checklist-toolbar__select .select2-container--default .select2-selection--single .select2-selection__arrow { height: 38px; }
+    .oase-checklist-toolbar__select .select2-selection__clear { display: none; }
 </style>
 @endsection
 
@@ -203,7 +218,7 @@
                     </div>
                     <div class="oase-checklist-toolbar__meta">
                         <div class="oase-meta-item">
-                            <span class="oase-meta-item__label">Assessor</span>
+                            <span class="oase-meta-item__label">Asesor</span>
                             <span class="oase-meta-item__value">{{ $event->assessor_name }}</span>
                         </div>
                         <div class="oase-meta-item">
