@@ -72,30 +72,30 @@
                 <form method="POST" action="{{ route('oase.findings.update', $finding) }}">
                     @csrf
                     @method('PUT')
-                    <div class="row g-2">
-                        <div class="col-md-6">
+                    <div class="row g-3">
+                        <div class="col-md-3">
                             <label class="form-label small">PIC</label>
                             <input type="text" name="owner" class="form-control" value="{{ $finding->owner }}">
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <label class="form-label small">Due Date</label>
                             <input type="date" name="due_date" class="form-control" value="{{ optional($finding->due_date)->format('Y-m-d') }}">
                         </div>
-                        <div class="col-12">
-                            <label class="form-label small">Follow-up</label>
-                            <textarea name="followup" class="form-control" rows="2">{{ $finding->followup }}</textarea>
-                        </div>
-                        <div class="col-md-8">
-                            <label class="form-label small">Evidence</label>
-                            <input type="text" name="evidence" class="form-control" value="{{ $finding->evidence }}" placeholder="Nama file / catatan bukti">
-                        </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label class="form-label small">Status</label>
                             <select name="status" class="form-select">
                                 <option value="open" @selected($finding->status === 'open')>Open</option>
                                 <option value="in_progress" @selected($finding->status === 'in_progress')>In Progress</option>
                                 <option value="closed" @selected($finding->status === 'closed')>Closed</option>
                             </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">Evidence</label>
+                            <input type="text" name="evidence" class="form-control" value="{{ $finding->evidence }}" placeholder="Nama file / catatan bukti">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small">Follow-up</label>
+                            <textarea name="followup" class="form-control" rows="2">{{ $finding->followup }}</textarea>
                         </div>
                     </div>
                     <div class="mt-3">
@@ -146,12 +146,29 @@
                         <form method="POST" action="{{ route('oase.beats.update', $beats) }}" class="mt-2">
                             @csrf
                             @method('PUT')
-                            <textarea name="deskripsi_temuan" class="form-control form-control-sm mb-2" rows="2">{{ $beats->deskripsi_temuan }}</textarea>
-                            <input type="text" name="klasifikasi" class="form-control form-control-sm mb-2" value="{{ $beats->klasifikasi }}" placeholder="Klasifikasi">
-                            <input type="text" name="lokasi" class="form-control form-control-sm mb-2" value="{{ $beats->lokasi }}" placeholder="Lokasi">
-                            <input type="text" name="pic_sid" class="form-control form-control-sm mb-2" value="{{ $beats->pic_sid }}" placeholder="SID PIC{{ $beats->pic_nama ? " ({$beats->pic_nama})" : '' }}">
-                            <input type="text" name="sid_pelapor" class="form-control form-control-sm mb-2" value="{{ $beats->sid_pelapor }}" placeholder="SID Pelapor BEATS (wajib sebelum Laporkan)">
-                            <div class="d-flex gap-2">
+                            <div class="row g-2">
+                                <div class="col-12">
+                                    <label class="form-label small mb-1">Deskripsi Temuan</label>
+                                    <textarea name="deskripsi_temuan" class="form-control form-control-sm" rows="2">{{ $beats->deskripsi_temuan }}</textarea>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">Klasifikasi</label>
+                                    <input type="text" name="klasifikasi" class="form-control form-control-sm" value="{{ $beats->klasifikasi }}" placeholder="Klasifikasi">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">Lokasi</label>
+                                    <input type="text" name="lokasi" class="form-control form-control-sm" value="{{ $beats->lokasi }}" placeholder="Lokasi">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">SID PIC{{ $beats->pic_nama ? " ({$beats->pic_nama})" : '' }}</label>
+                                    <input type="text" name="pic_sid" class="form-control form-control-sm" value="{{ $beats->pic_sid }}" placeholder="SID PIC">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">SID Pelapor BEATS</label>
+                                    <input type="text" name="sid_pelapor" class="form-control form-control-sm" value="{{ $beats->sid_pelapor }}" placeholder="Wajib sebelum Laporkan">
+                                </div>
+                            </div>
+                            <div class="d-flex gap-2 mt-2">
                                 <button type="submit" class="btn btn-sm btn-outline-primary">Simpan Draft</button>
                                 <button type="submit" formaction="{{ route('oase.beats.report', $beats) }}" class="btn btn-sm btn-success">Laporkan</button>
                             </div>
@@ -167,13 +184,15 @@
                 <p class="text-muted small mb-0">Belum ada laporan BEATS untuk temuan ini.</p>
                 @endforelse
 
-                <form method="POST" action="{{ route('oase.beats.store', $finding) }}" class="mt-3 border-top pt-3">
+                <form method="POST" action="{{ route('oase.beats.store', $finding) }}" class="mt-3 border-top pt-3 d-flex align-items-end gap-2">
                     @csrf
-                    <label class="form-label small fw-bold">Draft BEATS Baru</label>
-                    <select name="report_type" class="form-select form-select-sm mb-2" required>
-                        <option value="hazard">Hazard</option>
-                        <option value="inspeksi">Inspeksi</option>
-                    </select>
+                    <div class="flex-grow-1">
+                        <label class="form-label small fw-bold">Draft BEATS Baru</label>
+                        <select name="report_type" class="form-select form-select-sm" required>
+                            <option value="hazard">Hazard</option>
+                            <option value="inspeksi">Inspeksi</option>
+                        </select>
+                    </div>
                     <button type="submit" class="btn btn-sm btn-outline-primary">+ Tambah Draft</button>
                 </form>
             </div>
