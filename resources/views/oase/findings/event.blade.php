@@ -18,6 +18,8 @@
     tr.beats-panel-row > td, tr.capa-panel-row > td { padding: 0 !important; border-top: none; }
     .beats-panel-body { background: #f8f9fa; border-top: 1px solid #e9ecef; border-bottom: 1px solid #e9ecef; }
     .capa-panel-body { background: #fff; border-top: 1px solid #e9ecef; border-bottom: 1px solid #e9ecef; }
+    .capa-form-card { border: 1px solid #cbd6da; background: #f8f9fa; padding: 16px; border-radius: 4px; }
+    .capa-form-card .form-label { font-weight: 600; color: #344953; }
 
     /* Gaya form Tambah Laporan Hazard/Inspeksi — mengikuti .beats-grid pada
        prototipe resmi OASe (public/theme-viho/index.html). */
@@ -140,46 +142,51 @@
                         <td colspan="13">
                             <div class="collapse" id="capaPanel{{ $finding->id }}">
                                 <div class="p-3 capa-panel-body">
-                                    <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <h6 class="mb-0">Edit CAPA / {{ $finding->finding_code }}</h6>
-                                        <button type="button" class="btn btn-sm btn-link text-decoration-none" data-bs-toggle="collapse" data-bs-target="#capaPanel{{ $finding->id }}">Collapse &uarr;</button>
+                                    <div class="d-flex justify-content-between align-items-start mb-3">
+                                        <div>
+                                            <h6 class="mb-0">Edit CAPA</h6>
+                                            <span class="text-muted small">{{ $finding->finding_code }} &middot; {{ \Illuminate\Support\Str::limit($finding->description, 70) }}</span>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-link text-decoration-none" data-bs-toggle="collapse" data-bs-target="#capaPanel{{ $finding->id }}">Tutup &uarr;</button>
                                     </div>
-                                    <form method="POST" action="{{ route('oase.findings.update', $finding) }}" class="row g-2">
-                                        @csrf
-                                        @method('PUT')
-                                        <div class="col-md-3">
-                                            <label class="form-label small mb-1">PIC</label>
-                                            <input type="text" name="owner" class="form-control form-control-sm" value="{{ $finding->owner }}">
-                                        </div>
-                                        <div class="col-md-3">
-                                            <label class="form-label small mb-1">Due Date</label>
-                                            <input type="date" name="due_date" class="form-control form-control-sm" value="{{ optional($finding->due_date)->format('Y-m-d') }}">
-                                        </div>
-                                        <div class="col-md-3">
-                                            <label class="form-label small mb-1">Status</label>
-                                            <select name="status" class="form-select form-select-sm">
-                                                <option value="open" @selected($finding->status === 'open')>Open</option>
-                                                <option value="in_progress" @selected($finding->status === 'in_progress')>In Progress</option>
-                                                <option value="closed" @selected($finding->status === 'closed')>Closed</option>
-                                            </select>
-                                        </div>
-                                        <div class="col-md-3">
-                                            <label class="form-label small mb-1">Evidence</label>
-                                            <input type="text" name="evidence" class="form-control form-control-sm" value="{{ $finding->evidence }}" placeholder="Nama file / catatan bukti">
-                                        </div>
-                                        <div class="col-md-12">
-                                            <label class="form-label small mb-1">Follow-up</label>
-                                            <textarea name="followup" class="form-control form-control-sm" rows="2">{{ $finding->followup }}</textarea>
-                                        </div>
-                                        <div class="col-12 d-flex justify-content-between align-items-center mt-1">
-                                            <span class="small text-muted">
-                                                @if($finding->closed_date)
-                                                Tanggal closed: {{ $finding->closed_date->format('d M Y') }} (dihitung otomatis)
-                                                @endif
-                                            </span>
-                                            <button type="submit" class="btn btn-sm btn-primary">Simpan CAPA</button>
-                                        </div>
-                                    </form>
+                                    <div class="capa-form-card">
+                                        <form method="POST" action="{{ route('oase.findings.update', $finding) }}" class="row g-3">
+                                            @csrf
+                                            @method('PUT')
+                                            <div class="col-md-3">
+                                                <label class="form-label small mb-1">PIC</label>
+                                                <input type="text" name="owner" class="form-control" value="{{ $finding->owner }}">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label small mb-1">Due Date</label>
+                                                <input type="date" name="due_date" class="form-control" value="{{ optional($finding->due_date)->format('Y-m-d') }}">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label small mb-1">Status</label>
+                                                <select name="status" class="form-select">
+                                                    <option value="open" @selected($finding->status === 'open')>Open</option>
+                                                    <option value="in_progress" @selected($finding->status === 'in_progress')>In Progress</option>
+                                                    <option value="closed" @selected($finding->status === 'closed')>Closed</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label small mb-1">Evidence</label>
+                                                <input type="text" name="evidence" class="form-control" value="{{ $finding->evidence }}" placeholder="Nama file / catatan bukti">
+                                            </div>
+                                            <div class="col-12">
+                                                <label class="form-label small mb-1">Follow-up</label>
+                                                <textarea name="followup" class="form-control" rows="3">{{ $finding->followup }}</textarea>
+                                            </div>
+                                            <div class="col-12 d-flex justify-content-between align-items-center pt-2 mt-1 border-top">
+                                                <span class="small text-muted">
+                                                    @if($finding->closed_date)
+                                                    Tanggal closed: {{ $finding->closed_date->format('d M Y') }} (dihitung otomatis)
+                                                    @endif
+                                                </span>
+                                                <button type="submit" class="btn btn-primary">Simpan CAPA</button>
+                                            </div>
+                                        </form>
+                                    </div>
                                 </div>
                             </div>
                         </td>
