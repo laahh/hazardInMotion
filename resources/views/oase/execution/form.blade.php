@@ -361,6 +361,40 @@
     </div>
 
     <div class="step-pane" data-step-pane="3" style="display:none">
+        @if(!empty($event->critical_controls))
+        <div class="card panel-card mb-3">
+            <div class="card-header pb-0">
+                <h5>Verifikasi Critical Control</h5>
+                <span class="text-muted small">Reference: {{ collect($event->references)->filter()->implode(' · ') ?: '—' }}</span>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm align-middle mb-0">
+                        <thead>
+                            <tr><th style="width:48px">No.</th><th>Critical Control</th><th style="width:200px">Hasil</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach($event->critical_controls as $i => $control)
+                            <tr>
+                                <td>{{ $i + 1 }}</td>
+                                <td>{{ $control }}</td>
+                                <td>
+                                    @php $currentResult = old("control_results.$i", $event->controlResultFor($control)); @endphp
+                                    <select name="control_results[{{ $i }}]" class="form-select form-select-sm">
+                                        @foreach(['Pending', 'Comply', 'Non-Comply', 'N/A'] as $option)
+                                        <option value="{{ $option }}" @selected($currentResult === $option)>{{ $option }}</option>
+                                        @endforeach
+                                    </select>
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        @endif
+
         <div class="card panel-card mb-3">
             <div class="card-header pb-0">
                 <h5>Ringkasan</h5>
@@ -545,39 +579,6 @@
             </div>
         </div>
 
-        @if(!empty($event->critical_controls))
-        <div class="card panel-card mb-3">
-            <div class="card-header pb-0">
-                <h5>Verifikasi Critical Control</h5>
-                <span class="text-muted small">Reference: {{ collect($event->references)->filter()->implode(' · ') ?: '—' }}</span>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-bordered table-sm align-middle mb-0">
-                        <thead>
-                            <tr><th style="width:48px">No.</th><th>Critical Control</th><th style="width:200px">Hasil</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach($event->critical_controls as $i => $control)
-                            <tr>
-                                <td>{{ $i + 1 }}</td>
-                                <td>{{ $control }}</td>
-                                <td>
-                                    @php $currentResult = old("control_results.$i", $event->controlResultFor($control)); @endphp
-                                    <select name="control_results[{{ $i }}]" class="form-select form-select-sm">
-                                        @foreach(['Pending', 'Comply', 'Non-Comply', 'N/A'] as $option)
-                                        <option value="{{ $option }}" @selected($currentResult === $option)>{{ $option }}</option>
-                                        @endforeach
-                                    </select>
-                                </td>
-                            </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-        @endif
     </div>
 
     <div class="d-flex gap-2 mb-4">
