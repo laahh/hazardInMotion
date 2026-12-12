@@ -30,8 +30,8 @@
         display: flex; flex-direction: column; gap: 2px; padding: .5rem .9rem;
         border-radius: 10px; min-width: 64px;
     }
-    .oase-mini-stat span { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
-    .oase-mini-stat b { font-size: 18px; font-weight: 800; }
+    .oase-mini-stat span { font-size: 12.5px; font-weight: 700; }
+    .oase-mini-stat b { font-size: 19px; font-weight: 800; }
     .oase-mini-stat--red { background: #fde2e2; } .oase-mini-stat--red span, .oase-mini-stat--red b { color: #dc2626; }
     .oase-mini-stat--yellow { background: #fef3c7; } .oase-mini-stat--yellow span, .oase-mini-stat--yellow b { color: #b45309; }
     .oase-mini-stat--blue { background: #dbeafe; } .oase-mini-stat--blue span, .oase-mini-stat--blue b { color: #2563eb; }
@@ -50,11 +50,23 @@
     .oase-progress { width: 90px; height: 5px; background: #e5e7eb; border-radius: 999px; margin-top: 5px; overflow: hidden; }
     .oase-progress__bar { display: block; height: 100%; width: 0; background: #0f9d78; border-radius: 999px; transition: width .3s ease; }
 
-    .oase-checklist-table thead th, .oase-finding-table thead th { background: #eaf5f0; font-size: 13px; font-weight: 700; color: #1f2937; }
-    .oase-finding-table td { vertical-align: top; padding-top: .6rem; }
-    .oase-checklist-table tbody tr.table-light td {
-        background: #e3f2ec; font-size: 13px; font-weight: 700; color: #0f172a;
-        cursor: pointer; user-select: none;
+    {{--
+        Selector di-prefix .shell supaya menang spesifisitas atas aturan
+        tabel global (.shell .table thead th / .shell .table td di
+        layouts/masterOase.blade.php), bukan cuma mengandalkan urutan sumber.
+    --}}
+    .shell .oase-checklist-table, .shell .oase-finding-table { border: none; }
+    .shell .oase-checklist-table thead th, .shell .oase-finding-table thead th {
+        background: #eaf5f0; font-size: 13px; text-transform: none; letter-spacing: normal;
+        font-weight: 700; color: #1f2937; border: none; padding: .85rem 1rem;
+    }
+    .shell .oase-finding-table td { vertical-align: top; padding-top: .6rem; }
+    .shell .oase-checklist-table tbody td {
+        font-size: 14px; border: none; border-bottom: 1px solid #eef0f2; padding: .8rem 1rem;
+    }
+    .shell .oase-checklist-table tbody tr.table-light td {
+        background: #e3f2ec; font-size: 14px; font-weight: 700; color: #0f172a;
+        border-bottom-color: #cfe7dd; cursor: pointer; user-select: none;
     }
     .oase-category-chevron { display: inline-block; width: 1em; margin-right: .5rem; transition: transform .2s ease; }
     .oase-category-chevron.is-collapsed { transform: rotate(-90deg); }
@@ -79,11 +91,9 @@
         font-weight: 700; font-size: 13.5px; transition: all .15s ease;
     }
     .step-nav-btn__text { display: flex; flex-direction: column; line-height: 1.15; text-align: left; border-bottom: 2px solid transparent; padding-bottom: 6px; }
-    .step-nav-btn__eyebrow { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #9aa0a6; font-weight: 600; }
-    .step-nav-btn__title { font-size: 13.5px; font-weight: 600; color: #9aa0a6; }
+    .step-nav-btn__title { font-size: 15px; font-weight: 700; color: #9aa0a6; }
 
     .step-nav-btn.is-active .step-nav-btn__circle { border-color: #0f9d78; background: #0f9d78; color: #fff; }
-    .step-nav-btn.is-active .step-nav-btn__eyebrow { color: #0f9d78; }
     .step-nav-btn.is-active .step-nav-btn__title { color: #1f2937; }
     .step-nav-btn.is-active .step-nav-btn__text { border-bottom-color: #0f9d78; }
 
@@ -95,7 +105,9 @@
 
     .oase-stepper-nav { padding-bottom: 1.25rem; border-bottom: 1px solid #e5e7eb; }
 
+    .page-header { background: transparent; border: none; box-shadow: none; }
     .page-header h3 { font-size: 30px; font-weight: 800; }
+    .page-header .breadcrumb { background: transparent; padding: 0; margin-bottom: 6px; }
     .page-header .breadcrumb-item a { color: #0f9d78; font-weight: 600; }
     .page-header .breadcrumb-item.active { color: var(--oase-ink, #151b1f); font-weight: 600; }
 
@@ -144,7 +156,6 @@
     <button type="button" class="step-nav-btn" data-step="1">
         <span class="step-nav-btn__circle">1</span>
         <span class="step-nav-btn__text">
-            <span class="step-nav-btn__eyebrow">Langkah 1</span>
             <span class="step-nav-btn__title">Checklist</span>
         </span>
     </button>
@@ -152,7 +163,6 @@
     <button type="button" class="step-nav-btn" data-step="2">
         <span class="step-nav-btn__circle">2</span>
         <span class="step-nav-btn__text">
-            <span class="step-nav-btn__eyebrow">Langkah 2</span>
             <span class="step-nav-btn__title">Finding</span>
         </span>
     </button>
@@ -160,7 +170,6 @@
     <button type="button" class="step-nav-btn" data-step="3">
         <span class="step-nav-btn__circle">3</span>
         <span class="step-nav-btn__text">
-            <span class="step-nav-btn__eyebrow">Langkah 3</span>
             <span class="step-nav-btn__title">Aktualisasi</span>
         </span>
     </button>
@@ -174,7 +183,7 @@
         <div class="card panel-card mb-3">
             <div class="card-header pb-0">
                 <h5>Checklist Assessment</h5>
-                <span class="text-muted small">Formulir Operasional Assessment &amp; Spesifik Observation — isi dulu sebelum mendaftarkan Finding</span>
+                <span class="text-muted small">Asesmen operasional dan observasi spesifik.</span>
             </div>
             <div class="card-body">
                 <div class="oase-checklist-toolbar">
@@ -220,16 +229,16 @@
                 </div>
 
                 <div class="table-responsive" id="checklist-table-wrap">
-                    <table class="table table-bordered table-sm align-middle mb-0 oase-checklist-table">
+                    <table class="table align-middle mb-0 oase-checklist-table">
                         <thead>
                             <tr>
                                 <th style="width:48px">No.</th>
                                 <th>Pertanyaan</th>
                                 <th style="width:100px">Level</th>
-                                <th style="width:80px">Relevant</th>
-                                <th style="width:70px">Hasil</th>
-                                <th style="width:140px">Tindak Lanjut</th>
-                                <th>Keterangan/Gap</th>
+                                <th style="width:90px">Relevan</th>
+                                <th style="width:80px">Hasil</th>
+                                <th style="width:150px">Tindak Lanjut</th>
+                                <th>Keterangan / Gap</th>
                             </tr>
                         </thead>
                         <tbody id="checklist-answer-body"></tbody>
