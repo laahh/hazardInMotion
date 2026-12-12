@@ -60,13 +60,36 @@
         background: #eaf5f0; font-size: 13px; text-transform: none; letter-spacing: normal;
         font-weight: 700; color: #1f2937; border: none; padding: .85rem 1rem;
     }
-    .shell .oase-finding-table td { vertical-align: top; padding-top: .6rem; }
+    .shell .oase-finding-table td {
+        vertical-align: top; font-size: 13.5px; border: none;
+        border-bottom: 1px solid #eef0f2; padding: .75rem .85rem;
+    }
     {{--
         Follow-up & Due Date tidak wajib diisi (keputusan user) — disembunyikan
         saja lewat CSS, field-nya tetap ada di DOM supaya data yang sudah
         pernah terisi tidak hilang/batal terkirim saat form disubmit ulang.
     --}}
     .oase-finding-table .oase-col-optional { display: none; }
+
+    .oase-finding-table .form-select-sm, .oase-finding-table .form-control-sm, .oase-finding-table textarea { border-radius: 8px; }
+    .oase-finding-table input[type="checkbox"]:checked { background-color: #0f9d78; border-color: #0f9d78; }
+
+    {{--
+        Select Risk dibungkus Select2 (lihat window.oaseSelect2 di
+        layouts/masterOase.blade.php) — <select> aslinya disembunyikan, jadi
+        warna harus ditarget ke .select2-selection--single yang dibikinkan
+        Select2, bukan ke <select> itu sendiri. .shell dipakai supaya
+        spesifisitasnya pasti menang dari aturan select2 global.
+    --}}
+    .shell .oase-finding-table .select2-selection--single { font-weight: 700; }
+    .shell .oase-finding-table .select2-selection--single.risk-red { background-color: #fde2e2; border-color: #f8c9c9; }
+    .shell .oase-finding-table .select2-selection--single.risk-red .select2-selection__rendered { color: #dc2626; }
+    .shell .oase-finding-table .select2-selection--single.risk-yellow { background-color: #fef3c7; border-color: #fde79b; }
+    .shell .oase-finding-table .select2-selection--single.risk-yellow .select2-selection__rendered { color: #b45309; }
+    .shell .oase-finding-table .select2-selection--single.risk-blue { background-color: #dbeafe; border-color: #bfdbfe; }
+    .shell .oase-finding-table .select2-selection--single.risk-blue .select2-selection__rendered { color: #2563eb; }
+    .shell .oase-finding-table .select2-selection--single.risk-green { background-color: #dcfce7; border-color: #bbf7d0; }
+    .shell .oase-finding-table .select2-selection--single.risk-green .select2-selection__rendered { color: #16a34a; }
     .shell .oase-checklist-table tbody td {
         font-size: 14px; border: none; border-bottom: 1px solid #eef0f2; padding: .8rem 1rem;
     }
@@ -280,13 +303,13 @@
                     <h5>Finding</h5>
                     <span class="text-muted small">Daftarkan semua temuan hasil assessment ini — disimpan bersamaan dengan aktualisasi</span>
                 </div>
-                <button type="button" class="btn btn-sm btn-outline-primary" onclick="addFindingRow()">
+                <button type="button" class="btn btn-sm oase-pill-btn oase-pill-btn--accent" onclick="addFindingRow()">
                     <i data-feather="plus"></i> Tambah Finding
                 </button>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
-                    <table class="table table-bordered table-sm align-middle mb-0 oase-finding-table">
+                    <table class="table align-middle mb-0 oase-finding-table">
                         <thead>
                             <tr>
                                 <th style="width:40px">No.</th>
@@ -446,7 +469,7 @@
             </select>
         </td>
         <td>
-            <select name="__NAME__[risk]" class="form-select form-select-sm" required>
+            <select name="__NAME__[risk]" class="form-select form-select-sm js-finding-risk-select" required>
                 <option value="Red">Red</option>
                 <option value="Yellow" selected>Yellow</option>
                 <option value="Blue">Blue</option>
@@ -1013,6 +1036,21 @@
         initPicSearch(row);
         window.oaseSelect2(row);
         renumberFindings();
+
+        // Warnai select Risk sesuai nilai yang dipilih (merah/kuning/biru/
+        // hijau) supaya tabel Finding lebih mudah dipindai sekilas, konsisten
+        // dengan chip Level di tabel Checklist. Select2 menyembunyikan
+        // <select> aslinya dan menampilkan .select2-selection--single
+        // sendiri, jadi class warna dipasang di situ, bukan di <select>.
+        const riskSelect = row.querySelector('.js-finding-risk-select');
+        const applyRiskColor = () => {
+            const box = riskSelect.nextElementSibling ? riskSelect.nextElementSibling.querySelector('.select2-selection--single') : null;
+            if (!box) return;
+            box.classList.remove('risk-red', 'risk-yellow', 'risk-blue', 'risk-green');
+            box.classList.add('risk-' + riskSelect.value.toLowerCase());
+        };
+        applyRiskColor();
+        jQuery(riskSelect).on('change', applyRiskColor);
 
         findingIndex++;
     }
