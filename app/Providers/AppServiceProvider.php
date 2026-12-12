@@ -113,12 +113,13 @@ class AppServiceProvider extends ServiceProvider
                 ->when($scope->restrictedToOwnEvents(), fn ($q) => $q->where('assessor_user_id', $user->getKey()))
                 ->count();
 
+            // Findings & CAPA SELALU dibatasi ke event milik user yang login
+            // (lihat OaseFindingController), lepas dari permission — badge-nya
+            // harus mengikuti aturan yang sama supaya tidak selisih dengan isi
+            // halamannya.
             $navFindCount = \App\Models\OASe\OaseFinding::query()
                 ->when($scope->allowedSites(), fn ($q, $sites) => $q->whereIn('site', $sites))
-                ->when($scope->restrictedToOwnEvents(), fn ($q) => $q->whereHas(
-                    'event',
-                    fn ($eq) => $eq->where('assessor_user_id', $user->getKey())
-                ))
+                ->whereHas('event', fn ($eq) => $eq->where('assessor_user_id', $user->getKey()))
                 ->where('status', '!=', 'closed')
                 ->count();
 
