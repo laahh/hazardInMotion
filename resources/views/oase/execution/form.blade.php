@@ -21,21 +21,46 @@
     .oase-meta-item--stat .oase-meta-item__value { font-size: 20px; font-weight: 700; line-height: 1; }
 
     {{--
-        Level/Risk & legend Red-Yellow-Blue-Green dipakai ulang dari komponen
-        yang SUDAH ada di seluruh modul OASe (.risk dot+teks dan .status-pill
-        di layouts/masterOase.blade.php, sama seperti kolom Risk di Findings &
-        CAPA) — bukan warna blok solid ala sel Excel, supaya menyatu dengan
-        bahasa visual halaman lain, bukan terasa seperti komponen asing.
+        Palet teal/emerald + chip pastel bulat mengikuti mockup desain yang
+        diberikan user — menggantikan pendekatan .risk dot+teks/.status-pill
+        sebelumnya. Di-scope ke halaman ini saja (style block per halaman),
+        tidak mengubah tema global modul OASe.
     --}}
     .oase-mini-stat {
-        display: flex; align-items: center; gap: .5rem; padding: .45rem .75rem;
-        border: 1px solid var(--oase-stroke, #d8dcde); border-radius: 4px; background: #fff;
+        display: flex; flex-direction: column; gap: 2px; padding: .5rem .9rem;
+        border-radius: 10px; min-width: 64px;
     }
-    .oase-mini-stat b { font-size: 15px; font-weight: 800; color: var(--oase-ink, #151b1f); }
+    .oase-mini-stat span { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+    .oase-mini-stat b { font-size: 18px; font-weight: 800; }
+    .oase-mini-stat--red { background: #fde2e2; } .oase-mini-stat--red span, .oase-mini-stat--red b { color: #dc2626; }
+    .oase-mini-stat--yellow { background: #fef3c7; } .oase-mini-stat--yellow span, .oase-mini-stat--yellow b { color: #b45309; }
+    .oase-mini-stat--blue { background: #dbeafe; } .oase-mini-stat--blue span, .oase-mini-stat--blue b { color: #2563eb; }
+    .oase-mini-stat--green { background: #dcfce7; } .oase-mini-stat--green span, .oase-mini-stat--green b { color: #16a34a; }
 
-    .oase-checklist-table thead th, .oase-finding-table thead th { background: #f8f9fb; font-size: 11.5px; text-transform: uppercase; letter-spacing: .02em; color: #6c757d; }
+    .oase-chip {
+        display: inline-flex; align-items: center; justify-content: center;
+        padding: .3rem .85rem; border-radius: 8px; font-size: 12.5px; font-weight: 700; line-height: 1.2;
+    }
+    .oase-chip--red { background: #fde2e2; color: #dc2626; }
+    .oase-chip--yellow { background: #fef3c7; color: #b45309; }
+    .oase-chip--blue { background: #dbeafe; color: #2563eb; }
+    .oase-chip--green { background: #dcfce7; color: #16a34a; }
+    .oase-chip--muted { background: #f1f3f5; color: #6b7280; }
+
+    .oase-progress { width: 90px; height: 5px; background: #e5e7eb; border-radius: 999px; margin-top: 5px; overflow: hidden; }
+    .oase-progress__bar { display: block; height: 100%; width: 0; background: #0f9d78; border-radius: 999px; transition: width .3s ease; }
+
+    .oase-checklist-table thead th, .oase-finding-table thead th { background: #eaf5f0; font-size: 13px; font-weight: 700; color: #1f2937; }
     .oase-finding-table td { vertical-align: top; padding-top: .6rem; }
-    .oase-checklist-table tbody tr.table-light td { background: #f1f3f6; font-size: 12.5px; }
+    .oase-checklist-table tbody tr.table-light td {
+        background: #e3f2ec; font-size: 13px; font-weight: 700; color: #0f172a;
+        cursor: pointer; user-select: none;
+    }
+    .oase-category-chevron { display: inline-block; width: 1em; margin-right: .5rem; transition: transform .2s ease; }
+    .oase-category-chevron.is-collapsed { transform: rotate(-90deg); }
+
+    .oase-checklist-table .form-select-sm, .oase-checklist-table .form-control-sm { border-radius: 8px; }
+    .js-row-hasil2:checked { background-color: #0f9d78; border-color: #0f9d78; }
 
     .oase-checklist-empty { display: none; text-align: center; padding: 2.5rem 1rem; color: #9ca3af; }
     .oase-checklist-empty svg { width: 30px; height: 30px; opacity: .5; }
@@ -53,19 +78,35 @@
         border: 2px solid #d7dbe0; background: #fff; color: #9aa0a6;
         font-weight: 700; font-size: 13.5px; transition: all .15s ease;
     }
-    .step-nav-btn__text { display: flex; flex-direction: column; line-height: 1.15; text-align: left; }
+    .step-nav-btn__text { display: flex; flex-direction: column; line-height: 1.15; text-align: left; border-bottom: 2px solid transparent; padding-bottom: 6px; }
     .step-nav-btn__eyebrow { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #9aa0a6; font-weight: 600; }
     .step-nav-btn__title { font-size: 13.5px; font-weight: 600; color: #9aa0a6; }
 
-    .step-nav-btn.is-active .step-nav-btn__circle { border-color: #d97706; background: #d97706; color: #fff; }
-    .step-nav-btn.is-active .step-nav-btn__eyebrow { color: #d97706; }
+    .step-nav-btn.is-active .step-nav-btn__circle { border-color: #0f9d78; background: #0f9d78; color: #fff; }
+    .step-nav-btn.is-active .step-nav-btn__eyebrow { color: #0f9d78; }
     .step-nav-btn.is-active .step-nav-btn__title { color: #1f2937; }
+    .step-nav-btn.is-active .step-nav-btn__text { border-bottom-color: #0f9d78; }
 
     .step-nav-btn.is-done .step-nav-btn__circle { border-color: #22c55e; background: #22c55e; color: #fff; }
     .step-nav-btn.is-done .step-nav-btn__title { color: #1f2937; }
 
     .step-nav-connector { flex: 0 0 48px; height: 2px; background: #d7dbe0; margin: 0 .5rem; transition: background .2s ease; }
     .step-nav-connector.is-done { background: #22c55e; }
+
+    .oase-stepper-nav { padding-bottom: 1.25rem; border-bottom: 1px solid #e5e7eb; }
+
+    .page-header h3 { font-size: 30px; font-weight: 800; }
+    .page-header .breadcrumb-item a { color: #0f9d78; font-weight: 600; }
+    .page-header .breadcrumb-item.active { color: var(--oase-ink, #151b1f); font-weight: 600; }
+
+    .oase-pill-btn { border-radius: 999px !important; padding: .55rem 1.25rem; font-weight: 700; }
+    .oase-pill-btn--accent { background: #0f9d78; border-color: #0f9d78; color: #fff; }
+    .oase-pill-btn--accent:hover { background: #0c8567; border-color: #0c8567; color: #fff; }
+
+    .step-pane .card.panel-card { border-radius: 14px; border-color: #e8ecef; box-shadow: 0 1px 3px rgba(15, 23, 42, .06); }
+    .step-pane .card-header h5 { font-size: 20px; font-weight: 800; }
+    .step-pane .card-header .text-muted.small { font-size: 12.5px; }
+    .oase-checklist-toolbar__select .form-select { border-radius: 10px; padding: .5rem .8rem; }
 </style>
 @endsection
 
@@ -73,20 +114,19 @@
 <div class="page-header">
     <div class="row align-items-center">
         <div class="col-sm-8">
-            <div class="eyebrow mb-1">Execution Tracker &middot; Aktualisasi</div>
-            <h3>{{ $event->event_code }}</h3>
-            <p class="text-muted mb-0">{{ $event->theme }} &middot; {{ $event->site }} &middot; {{ $event->company }}</p>
-            <ol class="breadcrumb">
+            <ol class="breadcrumb mb-1">
                 <li class="breadcrumb-item"><a href="{{ route('oase.dashboard') }}">OASe &middot; Mini CA</a></li>
                 <li class="breadcrumb-item"><a href="{{ route('oase.execution.index') }}">Execution Tracker</a></li>
                 <li class="breadcrumb-item active">{{ $event->event_code }}</li>
             </ol>
+            <h3>{{ $event->event_code }}</h3>
+            <p class="text-muted mb-0">{{ $event->theme }} &middot; {{ $event->site }} &middot; {{ $event->company }}</p>
         </div>
         <div class="col-sm-4 d-flex flex-wrap gap-2 justify-content-sm-end mt-3 mt-sm-0">
-            <a href="{{ route('oase.execution.index') }}" class="btn btn-outline-secondary">&larr; Execution Tracker</a>
+            <a href="{{ route('oase.execution.index') }}" class="btn btn-outline-secondary oase-pill-btn">&larr; Execution Tracker</a>
             @if($event->actual_date !== null)
-            <a href="{{ route('oase.execution.report', $event) }}" class="btn btn-outline-primary">
-                <i data-feather="download"></i> Download Laporan (Excel)
+            <a href="{{ route('oase.execution.report', $event) }}" class="btn oase-pill-btn oase-pill-btn--accent">
+                <i data-feather="download"></i> Unduh Excel
             </a>
             @endif
         </div>
@@ -168,12 +208,13 @@
                         <div class="oase-meta-item oase-meta-item--stat">
                             <span class="oase-meta-item__label">Hasil</span>
                             <span class="oase-meta-item__value" id="checklist-hasil-pct">&mdash;</span>
+                            <div class="oase-progress"><span class="oase-progress__bar" id="checklist-hasil-bar"></span></div>
                         </div>
                         <div class="d-flex gap-2 flex-wrap">
-                            <div class="oase-mini-stat"><span class="risk red">Red</span> <span id="count-red"><b>0</b></span></div>
-                            <div class="oase-mini-stat"><span class="risk yellow">Yellow</span> <span id="count-yellow"><b>0</b></span></div>
-                            <div class="oase-mini-stat"><span class="risk blue">Blue</span> <span id="count-blue"><b>0</b></span></div>
-                            <div class="oase-mini-stat"><span class="risk green">Green</span> <span id="count-green"><b>0</b></span></div>
+                            <div class="oase-mini-stat oase-mini-stat--red"><span>Red</span> <b id="count-red">0</b></div>
+                            <div class="oase-mini-stat oase-mini-stat--yellow"><span>Yellow</span> <b id="count-yellow">0</b></div>
+                            <div class="oase-mini-stat oase-mini-stat--blue"><span>Blue</span> <b id="count-blue">0</b></div>
+                            <div class="oase-mini-stat oase-mini-stat--green"><span>Green</span> <b id="count-green">0</b></div>
                         </div>
                     </div>
                 </div>
@@ -546,21 +587,20 @@
     // $defaultChecklistId sama dengan yang dipakai atribut `selected` di atas.
     const initialChecklistId = @json((string) old('checklist_id', $defaultChecklistId ?? ''));
 
-    // Warna Level/Risk pakai komponen .risk (dot + teks) & .status-pill yang
-    // sudah ada di seluruh modul OASe (lihat layouts/masterOase.blade.php,
-    // dipakai juga di kolom Risk Findings & CAPA) — bukan blok warna solid,
-    // supaya tampilannya menyatu dengan halaman lain, bukan komponen asing.
+    // Warna Level/Risk pakai chip pastel bulat (.oase-chip) sesuai mockup
+    // desain yang diberikan user, dipakai sama untuk kolom Level & Tindak
+    // Lanjut supaya konsisten.
     const levelColors = { Red: 'red', Yellow: 'yellow', Blue: 'blue', Green: 'green' };
 
     function applyLevelBadge(el, level, emptyText) {
         if (level && levelColors[level]) {
-            el.className = 'risk ' + levelColors[level];
+            el.className = 'oase-chip oase-chip--' + levelColors[level];
             el.textContent = level;
         } else if (emptyText === 'Aman') {
-            el.className = 'status-pill closed';
+            el.className = 'oase-chip oase-chip--green';
             el.textContent = emptyText;
         } else {
-            el.className = 'text-muted small';
+            el.className = 'oase-chip oase-chip--muted';
             el.textContent = emptyText ?? '—';
         }
     }
@@ -581,13 +621,14 @@
             amanSum += row.querySelector('.js-row-hasil2').checked ? 1 : 0;
         });
 
-        document.querySelector('#count-red b').textContent = counts.Red;
-        document.querySelector('#count-yellow b').textContent = counts.Yellow;
-        document.querySelector('#count-blue b').textContent = counts.Blue;
-        document.querySelector('#count-green b').textContent = counts.Green;
+        document.getElementById('count-red').textContent = counts.Red;
+        document.getElementById('count-yellow').textContent = counts.Yellow;
+        document.getElementById('count-blue').textContent = counts.Blue;
+        document.getElementById('count-green').textContent = counts.Green;
 
         const pct = relevantSum > 0 ? Math.round((amanSum / relevantSum) * 100) : null;
         document.getElementById('checklist-hasil-pct').textContent = pct === null ? '—' : pct + '%';
+        document.getElementById('checklist-hasil-bar').style.width = (pct ?? 0) + '%';
     }
 
     function buildAnswerRow(item, no, peepoValue) {
@@ -715,10 +756,22 @@
 
             const headerRow = document.createElement('tr');
             headerRow.className = 'table-light';
-            headerRow.innerHTML = `<td colspan="7"><strong>${peepoLabels[peepo]}</strong></td>`;
+            headerRow.innerHTML = `<td colspan="7"><span class="oase-category-chevron">&#9662;</span><strong>${peepoLabels[peepo]}</strong></td>`;
             body.appendChild(headerRow);
 
-            items.forEach((item, i) => body.appendChild(buildAnswerRow(item, i + 1, peepo)));
+            const categoryRows = items.map((item, i) => {
+                const row = buildAnswerRow(item, i + 1, peepo);
+                body.appendChild(row);
+                return row;
+            });
+
+            // Klik baris kategori untuk collapse/expand pertanyaan di
+            // bawahnya — cuma tampilan, tidak mempengaruhi data tersimpan.
+            headerRow.addEventListener('click', () => {
+                const chevron = headerRow.querySelector('.oase-category-chevron');
+                const collapsed = chevron.classList.toggle('is-collapsed');
+                categoryRows.forEach((row) => { row.style.display = collapsed ? 'none' : ''; });
+            });
         });
 
         if (totalItems === 0) {
