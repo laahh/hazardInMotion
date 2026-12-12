@@ -111,10 +111,10 @@
                         $draftCount = $finding->beatsReports->where('status', 'draft')->count();
                         $reportedCount = $finding->beatsReports->where('status', 'reported')->count();
                     @endphp
-                    <tr id="row-finding-{{ $finding->id }}" class="{{ $finding->critical_flag ? 'table-danger' : '' }}">
+                    <tr id="row-finding-{{ $finding->id }}">
                         <td><a href="{{ route('oase.findings.show', $finding) }}"><code>{{ $finding->finding_code }}</code></a></td>
                         <td>{{ \Illuminate\Support\Str::limit($finding->description, 50) }}</td>
-                        <td>{{ $finding->critical_flag ? 'CRITICAL' : '—' }}</td>
+                        <td>{!! $finding->critical_flag ? '<span class="badge bg-danger">CRITICAL</span>' : '—' !!}</td>
                         <td>{{ $finding->peepo ?: '-' }}</td>
                         <td><span class="risk {{ strtolower($finding->risk) }}">{{ $finding->risk }}</span></td>
                         <td>{{ $finding->criteria ?: '-' }}</td>
