@@ -32,9 +32,13 @@ class OaseExecutionController extends Controller
     {
         $scope = new OaseAccessScope($request->user());
 
+        // Execution Tracker sengaja selalu dibatasi ke event milik user yang
+        // login (assessor_user_id), lepas dari permission 'oase.events.view-all'
+        // — halaman ini adalah worklist eksekusi pribadi, bukan monitor lintas
+        // assessor (itu peran Event Planner/Dashboard/Findings & CAPA).
         $baseQuery = fn () => OaseEvent::query()
             ->when($scope->allowedSites(), fn ($q, $sites) => $q->whereIn('site', $sites))
-            ->when($scope->restrictedToOwnEvents(), fn ($q) => $q->where('assessor_user_id', $request->user()->getKey()));
+            ->where('assessor_user_id', $request->user()->getKey());
 
         $allAssigned = $baseQuery()->get();
         $realized = $allAssigned->filter(fn (OaseEvent $e) => $e->actual_date !== null || $e->status === 'done');

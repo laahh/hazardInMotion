@@ -5,8 +5,6 @@
 @section('css')
 <style>
     .oase-execution-table td { vertical-align: middle; }
-    .oase-execution-table .js-report-link { color: var(--oase-brand); font-weight: 600; }
-    .oase-execution-table .js-report-link:hover { color: var(--oase-brand2); }
 </style>
 @endsection
 
@@ -134,17 +132,17 @@
                         <td><span class="status-pill {{ $compliance['class'] }}">{{ $compliance['label'] }}</span></td>
                         <td><span class="status-pill {{ $event->status }}">{{ $event->statusEnum()->label() }}</span></td>
                         <td>
-                            <a href="{{ route('oase.execution.edit', $event) }}" class="btn btn-sm btn-primary d-block w-100">
-                                {{ $isDone ? 'Edit Actual + Findings' : 'Input Actual + Findings' }}
-                            </a>
-                            <div class="d-flex align-items-center justify-content-between mt-1">
-                                <span class="text-muted small">{{ $event->findings_count }} findings</span>
+                            <div class="d-flex align-items-stretch gap-2">
+                                <a href="{{ route('oase.execution.edit', $event) }}" class="btn btn-sm btn-primary flex-grow-1 text-center">
+                                    {{ $isDone ? 'Edit Actual + Findings' : 'Input Actual + Findings' }}
+                                </a>
                                 @if($isDone)
-                                <a href="{{ route('oase.execution.report', $event) }}" class="js-report-link small text-decoration-none d-inline-flex align-items-center gap-1">
-                                    <i data-feather="download"></i> Laporan
+                                <a href="{{ route('oase.execution.report', $event) }}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center" title="Download Laporan">
+                                    <i data-feather="download"></i>
                                 </a>
                                 @endif
                             </div>
+                            <div class="text-muted small mt-1">{{ $event->findings_count }} findings</div>
                         </td>
                     </tr>
                     @empty
