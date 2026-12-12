@@ -17,6 +17,7 @@
     .beats-toggle:not(.collapsed) .beats-toggle-icon { transform: rotate(180deg); }
     tr.beats-panel-row > td, tr.capa-panel-row > td { padding: 0 !important; border-top: none; }
     .beats-panel-body { background: #f8f9fa; border-top: 1px solid #e9ecef; border-bottom: 1px solid #e9ecef; }
+    .beats-panel-body .table td { color: var(--oase-ink, #151b1f) !important; }
     .capa-panel-body { background: #fff; border-top: 1px solid #e9ecef; border-bottom: 1px solid #e9ecef; }
     .capa-form-card { border: 1px solid #cbd6da; background: #f8f9fa; padding: 16px; border-radius: 4px; }
     .capa-form-card .form-label { font-weight: 600; color: #344953; }
