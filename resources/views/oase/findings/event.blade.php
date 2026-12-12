@@ -244,7 +244,7 @@
                                                             @csrf
                                                             <button type="submit" class="btn btn-sm btn-success">Laporkan</button>
                                                         </form>
-                                                        <a href="{{ route('oase.findings.show', $finding) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editBeats{{ $beats->id }}">Edit</button>
                                                         <form method="POST" action="{{ route('oase.beats.destroy', $beats) }}" class="d-inline" onsubmit="return confirm('Hapus draft {{ $beats->report_code }}? Tindakan ini tidak bisa dibatalkan.');">
                                                             @csrf
                                                             @method('DELETE')
@@ -264,6 +264,10 @@
 
                                     @include('oase.findings._beats-add-form', ['finding' => $finding, 'type' => 'hazard'])
                                     @include('oase.findings._beats-add-form', ['finding' => $finding, 'type' => 'inspeksi'])
+
+                                    @foreach($finding->beatsReports->where('status', '!=', 'reported') as $beats)
+                                        @include('oase.findings._beats-edit-modal', ['beats' => $beats])
+                                    @endforeach
                                 </div>
                             </div>
                         </td>
@@ -368,12 +372,7 @@
         if (!lokasiSelect || lokasiSelect.dataset.loaded) return;
         lokasiSelect.dataset.loaded = '1';
 
-        fetchJson(urls.lokasi + '?site=' + encodeURIComponent(lokasiSelect.dataset.site || ''))
-            .then((data) => fillSelect(lokasiSelect, data.options, '— Pilih —'));
-
-        lokasiSelect.addEventListener('change', () => {
-            const opt = lokasiSelect.selectedOptions[0];
-            const id = opt ? opt.dataset.id : '';
+        function loadDetail(id) {
             detailSelect.disabled = true;
             fillSelect(detailSelect, [], '— Pilih Lokasi dulu —');
             if (!id) return;
@@ -382,6 +381,22 @@
                 detailSelect.disabled = false;
                 fillSelect(detailSelect, data.options, '— Pilih —');
             });
+        }
+
+        fetchJson(urls.lokasi + '?site=' + encodeURIComponent(lokasiSelect.dataset.site || ''))
+            .then((data) => {
+                fillSelect(lokasiSelect, data.options, '— Pilih —');
+                // Modal Edit: Lokasi sudah terisi dari data tersimpan — begitu
+                // opsi aslinya termuat & ter-restore, langsung muat Detail
+                // Lokasi-nya juga (bukan nunggu user ganti pilihan Lokasi),
+                // supaya tidak kelihatan kosong padahal datanya ada.
+                const opt = lokasiSelect.selectedOptions[0];
+                if (lokasiSelect.value && opt) loadDetail(opt.dataset.id);
+            });
+
+        lokasiSelect.addEventListener('change', () => {
+            const opt = lokasiSelect.selectedOptions[0];
+            loadDetail(opt ? opt.dataset.id : '');
         });
     }
 
@@ -391,11 +406,7 @@
         if (!select || select.dataset.loaded) return;
         select.dataset.loaded = '1';
 
-        fetchJson(urls.ketidaksesuaian).then((data) => fillSelect(select, data.options, '— Pilih —'));
-
-        select.addEventListener('change', () => {
-            const opt = select.selectedOptions[0];
-            const id = opt ? opt.dataset.id : '';
+        function loadSub(id) {
             subSelect.disabled = true;
             fillSelect(subSelect, [], '— Pilih Ketidaksesuaian dulu —');
             if (!id) return;
@@ -404,6 +415,19 @@
                 subSelect.disabled = false;
                 fillSelect(subSelect, data.options, '— Pilih —');
             });
+        }
+
+        fetchJson(urls.ketidaksesuaian).then((data) => {
+            fillSelect(select, data.options, '— Pilih —');
+            // Sama seperti Lokasi/Detail Lokasi: di modal Edit, langsung muat
+            // Sub Ketidaksesuaian begitu nilai Ketidaksesuaian ter-restore.
+            const opt = select.selectedOptions[0];
+            if (select.value && opt) loadSub(opt.dataset.id);
+        });
+
+        select.addEventListener('change', () => {
+            const opt = select.selectedOptions[0];
+            loadSub(opt ? opt.dataset.id : '');
         });
     }
 
@@ -514,16 +538,28 @@
         });
     }
 
+    function initAllLookups(panel) {
+        initToolsPengamatan(panel);
+        initLokasi(panel);
+        initKetidaksesuaian(panel);
+        initQuickAction(panel);
+        initPicIdentitySearch(panel);
+        initPelaporSearch(panel);
+        initAreaPjaBc(panel);
+        initAreaPjaMitra(panel);
+    }
+
     document.querySelectorAll('[id^="addHazard"], [id^="addInspeksi"]').forEach((panel) => {
-        panel.addEventListener('shown.bs.collapse', () => {
-            initToolsPengamatan(panel);
-            initLokasi(panel);
-            initKetidaksesuaian(panel);
-            initQuickAction(panel);
-            initPicIdentitySearch(panel);
-            initPelaporSearch(panel);
-            initAreaPjaBc(panel);
-            initAreaPjaMitra(panel);
+        panel.addEventListener('shown.bs.collapse', () => initAllLookups(panel));
+    });
+
+    // Modal Edit BEATS: dropdown lookup-nya baru dimuat saat modal dibuka
+    // (bukan semua modal sekaligus saat halaman load), sama seperti form
+    // Tambah di atas.
+    document.querySelectorAll('[id^="editBeats"].modal').forEach((modal) => {
+        modal.addEventListener('shown.bs.modal', () => {
+            const panel = modal.querySelector('.js-beats-edit-panel');
+            if (panel) initAllLookups(panel);
         });
     });
 })();

@@ -94,10 +94,24 @@ class OaseBeatsController extends Controller
     {
         abort_if($beats->isLocked(), 422, 'BEATS yang sudah dilaporkan tidak bisa diedit.');
 
+        // Field sama persis dengan form "Tambah Laporan Hazard/Inspeksi"
+        // (lihat oase.findings._beats-add-form) — modal Edit di event.blade.php
+        // memakai field yang sama, supaya semua yang bisa diisi saat Tambah
+        // juga bisa diubah lagi saat Edit.
         $data = $request->validate([
             'deskripsi_temuan' => ['required', 'string'],
             'klasifikasi' => ['nullable', 'string', 'max:150'],
+            'tools_pengamatan' => ['nullable', 'string', 'max:50'],
             'lokasi' => ['nullable', 'string', 'max:255'],
+            'detail_lokasi' => ['nullable', 'string', 'max:255'],
+            'area_pja_bc' => ['nullable', 'string', 'max:255'],
+            'area_pja_mitra' => ['nullable', 'string', 'max:255'],
+            'ketidaksesuaian' => ['nullable', 'string', 'max:255'],
+            'sub_ketidaksesuaian' => ['nullable', 'string', 'max:255'],
+            'quick_action' => ['nullable', 'string', 'max:255'],
+            'keterangan_lokasi' => ['nullable', 'string', 'max:2000'],
+            'is_observasi_area_kritis' => ['nullable', 'boolean'],
+            'foto' => ['nullable', 'file', 'max:500', 'mimes:jpg,jpeg,png,webp'],
             'sid_pelapor' => ['nullable', 'string', 'max:64'],
             'pic_sid' => ['nullable', 'string', 'max:64'],
         ]);
@@ -109,6 +123,16 @@ class OaseBeatsController extends Controller
         if (array_key_exists('pic_sid', $data)) {
             $data = [...$data, ...$this->resolvePic($data['pic_sid'], $beats->finding)];
         }
+
+        if ($request->file('foto') instanceof UploadedFile) {
+            if ($beats->foto_path && ! str_starts_with($beats->foto_path, 'http')) {
+                Storage::disk('public')->delete($beats->foto_path);
+            }
+            $data['foto_path'] = $request->file('foto')->store('oase-beats-reports', 'public');
+        }
+        unset($data['foto']);
+
+        $data['is_observasi_area_kritis'] = (bool) ($data['is_observasi_area_kritis'] ?? false);
 
         $beats->fill($data)->save();
 
