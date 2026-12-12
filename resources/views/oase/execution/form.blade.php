@@ -21,44 +21,21 @@
     .oase-meta-item--stat .oase-meta-item__value { font-size: 20px; font-weight: 700; line-height: 1; }
 
     {{--
-        Banner & tabel Level/Legend di bawah ini sengaja meniru tampilan
-        template Excel resmi ("Formulir Operasional Assessment & Spesifik
-        Observation") atas permintaan eksplisit user: judul pita gelap+amber
-        di atas, legend Red/Yellow/Blue/Green sebagai mini-tabel berkop warna
-        (bukan pill), dan kolom Level/Tindak Lanjut sebagai blok warna penuh
-        se-lebar sel (bukan badge kecil di tengah).
+        Level/Risk & legend Red-Yellow-Blue-Green dipakai ulang dari komponen
+        yang SUDAH ada di seluruh modul OASe (.risk dot+teks dan .status-pill
+        di layouts/masterOase.blade.php, sama seperti kolom Risk di Findings &
+        CAPA) — bukan warna blok solid ala sel Excel, supaya menyatu dengan
+        bahasa visual halaman lain, bukan terasa seperti komponen asing.
     --}}
-    .oase-form-banner {
-        background: #626a70; color: #fff; border-radius: 4px;
-        padding: .85rem 1.1rem; margin-bottom: 1rem; text-align: center;
+    .oase-mini-stat {
+        display: flex; align-items: center; gap: .5rem; padding: .45rem .75rem;
+        border: 1px solid var(--oase-stroke, #d8dcde); border-radius: 4px; background: #fff;
     }
-    .oase-form-banner__title { font-size: 14.5px; font-weight: 800; letter-spacing: .02em; color: #fff; margin: 0; }
-    .oase-form-banner__subtitle { font-size: 11px; font-weight: 600; color: #ffd98e; margin: .2rem 0 0; }
-
-    .oase-level-summary { width: auto; border-collapse: collapse; margin: 0; }
-    .oase-level-summary th, .oase-level-summary td {
-        border: 1px solid #1f2937; padding: .3rem .9rem; text-align: center; font-size: 12px;
-    }
-    .oase-level-summary thead th { font-weight: 800; color: #1f2937; }
-    .oase-level-summary tbody td { font-weight: 800; font-size: 14px; background: #fff; }
-    .oase-level-summary th.red { background: #ef4444; color: #fff; }
-    .oase-level-summary th.yellow { background: #f59e0b; color: #1f2937; }
-    .oase-level-summary th.blue { background: #3b82f6; color: #fff; }
-    .oase-level-summary th.green { background: #22c55e; color: #1f2937; }
-
-    .js-row-level-badge, .js-row-risk-badge {
-        display: block; width: 100%; text-align: center; font-size: 12px;
-        font-weight: 800; padding: .4rem .3rem; border-radius: 3px; line-height: 1.25;
-    }
-    .js-row-risk-badge { white-space: normal; }
-    .js-row-risk-badge.is-aman { background: #e6f7ef !important; color: #15836d !important; }
+    .oase-mini-stat b { font-size: 15px; font-weight: 800; color: var(--oase-ink, #151b1f); }
 
     .oase-checklist-table thead th, .oase-finding-table thead th { background: #f8f9fb; font-size: 11.5px; text-transform: uppercase; letter-spacing: .02em; color: #6c757d; }
     .oase-finding-table td { vertical-align: top; padding-top: .6rem; }
-    .oase-checklist-table tbody tr.table-light td {
-        background: #6c757d; color: #fff; font-size: 12px; font-weight: 800;
-        letter-spacing: .03em; padding-top: .5rem; padding-bottom: .5rem;
-    }
+    .oase-checklist-table tbody tr.table-light td { background: #f1f3f6; font-size: 12.5px; }
 
     .oase-checklist-empty { display: none; text-align: center; padding: 2.5rem 1rem; color: #9ca3af; }
     .oase-checklist-empty svg { width: 30px; height: 30px; opacity: .5; }
@@ -160,11 +137,6 @@
                 <span class="text-muted small">Formulir Operasional Assessment &amp; Spesifik Observation — isi dulu sebelum mendaftarkan Finding</span>
             </div>
             <div class="card-body">
-                <div class="oase-form-banner">
-                    <p class="oase-form-banner__title">FORMULIR OPERASIONAL ASSESSMENT &amp; SPESIFIK OBSERVATION</p>
-                    <p class="oase-form-banner__subtitle">Tujuan: Menemukan GAP (bahaya, resiko, langkah kerja) dalam operasional &amp; ditindaklanjuti dengan perbaikan yang memadai &amp; tuntas</p>
-                </div>
-
                 <div class="oase-checklist-toolbar">
                     <div class="oase-checklist-toolbar__select">
                         <label class="form-label small mb-1">Master Checklist</label>
@@ -197,25 +169,11 @@
                             <span class="oase-meta-item__label">Hasil</span>
                             <span class="oase-meta-item__value" id="checklist-hasil-pct">&mdash;</span>
                         </div>
-                        <div class="oase-meta-item">
-                            <table class="oase-level-summary">
-                                <thead>
-                                    <tr>
-                                        <th class="red">Red</th>
-                                        <th class="yellow">Yellow</th>
-                                        <th class="blue">Blue</th>
-                                        <th class="green">Green</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td id="count-red"><b>0</b></td>
-                                        <td id="count-yellow"><b>0</b></td>
-                                        <td id="count-blue"><b>0</b></td>
-                                        <td id="count-green"><b>0</b></td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <div class="oase-mini-stat"><span class="risk red">Red</span> <span id="count-red"><b>0</b></span></div>
+                            <div class="oase-mini-stat"><span class="risk yellow">Yellow</span> <span id="count-yellow"><b>0</b></span></div>
+                            <div class="oase-mini-stat"><span class="risk blue">Blue</span> <span id="count-blue"><b>0</b></span></div>
+                            <div class="oase-mini-stat"><span class="risk green">Green</span> <span id="count-green"><b>0</b></span></div>
                         </div>
                     </div>
                 </div>
@@ -525,7 +483,7 @@
         <td class="text-center js-row-no"></td>
         <td class="js-row-pertanyaan"></td>
         <td class="text-center">
-            <span class="badge js-row-level-badge">—</span>
+            <span class="js-row-level-badge">—</span>
             <input type="hidden" class="js-row-level">
         </td>
         <td class="text-center">
@@ -542,7 +500,7 @@
             <input type="hidden" class="js-row-hasil2-value">
         </td>
         <td class="text-center">
-            <span class="badge js-row-risk-badge">—</span>
+            <span class="js-row-risk-badge">—</span>
             <input type="hidden" class="js-row-risk">
         </td>
         <td><input type="text" class="form-control form-control-sm js-row-keterangan"></td>
@@ -588,23 +546,22 @@
     // $defaultChecklistId sama dengan yang dipakai atribut `selected` di atas.
     const initialChecklistId = @json((string) old('checklist_id', $defaultChecklistId ?? ''));
 
-    const levelColors = { Red: '#ef4444', Yellow: '#f59e0b', Blue: '#3b82f6', Green: '#22c55e' };
+    // Warna Level/Risk pakai komponen .risk (dot + teks) & .status-pill yang
+    // sudah ada di seluruh modul OASe (lihat layouts/masterOase.blade.php,
+    // dipakai juga di kolom Risk Findings & CAPA) — bukan blok warna solid,
+    // supaya tampilannya menyatu dengan halaman lain, bukan komponen asing.
+    const levelColors = { Red: 'red', Yellow: 'yellow', Blue: 'blue', Green: 'green' };
 
     function applyLevelBadge(el, level, emptyText) {
-        el.classList.remove('is-aman');
         if (level && levelColors[level]) {
+            el.className = 'risk ' + levelColors[level];
             el.textContent = level;
-            el.style.background = levelColors[level];
-            el.style.color = '#fff';
         } else if (emptyText === 'Aman') {
+            el.className = 'status-pill closed';
             el.textContent = emptyText;
-            el.classList.add('is-aman');
-            el.style.background = '';
-            el.style.color = '';
         } else {
+            el.className = 'text-muted small';
             el.textContent = emptyText ?? '—';
-            el.style.background = '#e9ecef';
-            el.style.color = '#6c757d';
         }
     }
 
