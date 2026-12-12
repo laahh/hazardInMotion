@@ -1,6 +1,15 @@
 @extends('layouts.masterOase')
 
 @section('title', 'Execution Tracker')
+
+@section('css')
+<style>
+    .oase-execution-table td { vertical-align: middle; }
+    .oase-execution-table .js-report-link { color: var(--oase-brand); font-weight: 600; }
+    .oase-execution-table .js-report-link:hover { color: var(--oase-brand2); }
+</style>
+@endsection
+
 @section('content')
 <div class="page-header">
     <div class="row">
@@ -88,7 +97,7 @@
         </form>
 
         <div class="table-responsive">
-            <table class="table table-bordernone table-hover align-middle">
+            <table class="table table-hover align-middle oase-execution-table">
                 <thead>
                     <tr>
                         <th>Event</th>
@@ -98,7 +107,7 @@
                         <th>Actual Date / Week</th>
                         <th>Plan Compliance</th>
                         <th>Recorded Status</th>
-                        <th>Actualization &amp; Findings</th>
+                        <th style="min-width:200px">Actualization &amp; Findings</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -119,21 +128,23 @@
                             @if($isDone)
                                 {{ $event->actual_date->format('d M Y') }}<div class="text-muted small">W{{ $event->actual_week }}</div>
                             @else
-                                <span class="text-muted">—</span>
+                                <span class="text-muted">&mdash;</span><div class="text-muted small">&nbsp;</div>
                             @endif
                         </td>
                         <td><span class="status-pill {{ $compliance['class'] }}">{{ $compliance['label'] }}</span></td>
                         <td><span class="status-pill {{ $event->status }}">{{ $event->statusEnum()->label() }}</span></td>
                         <td>
-                            <a href="{{ route('oase.execution.edit', $event) }}" class="btn btn-sm btn-primary">
+                            <a href="{{ route('oase.execution.edit', $event) }}" class="btn btn-sm btn-primary d-block w-100">
                                 {{ $isDone ? 'Edit Actual + Findings' : 'Input Actual + Findings' }}
                             </a>
-                            @if($isDone)
-                            <a href="{{ route('oase.execution.report', $event) }}" class="btn btn-sm btn-outline-secondary">
-                                <i data-feather="download"></i> Laporan
-                            </a>
-                            @endif
-                            <div class="text-muted small mt-1">{{ $event->findings_count }} findings</div>
+                            <div class="d-flex align-items-center justify-content-between mt-1">
+                                <span class="text-muted small">{{ $event->findings_count }} findings</span>
+                                @if($isDone)
+                                <a href="{{ route('oase.execution.report', $event) }}" class="js-report-link small text-decoration-none d-inline-flex align-items-center gap-1">
+                                    <i data-feather="download"></i> Laporan
+                                </a>
+                                @endif
+                            </div>
                         </td>
                     </tr>
                     @empty
