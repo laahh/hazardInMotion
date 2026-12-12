@@ -24,6 +24,10 @@ use Illuminate\View\View;
  * baru masuk ke daftar finding milik event itu (lihat byEvent()), atas
  * permintaan eksplisit user supaya navigasinya ikut struktur Execution
  * Tracker (per event), bukan tabel finding datar seperti sebelumnya.
+ *
+ * Sama seperti Execution Tracker, halaman ini SELALU dibatasi ke event milik
+ * user yang login (assessor_user_id), lepas dari permission
+ * 'oase.events.view-all' — worklist pribadi, bukan monitor lintas assessor.
  */
 class OaseFindingController extends Controller
 {
@@ -33,10 +37,7 @@ class OaseFindingController extends Controller
 
         $findingsScope = fn () => OaseFinding::query()
             ->when($scope->allowedSites(), fn ($q, $sites) => $q->whereIn('site', $sites))
-            ->when($scope->restrictedToOwnEvents(), fn ($q) => $q->whereHas(
-                'event',
-                fn ($eq) => $eq->where('assessor_user_id', $request->user()->getKey())
-            ));
+            ->whereHas('event', fn ($eq) => $eq->where('assessor_user_id', $request->user()->getKey()));
 
         $allScoped = $findingsScope()->with('beatsReports')->get();
         $open = $allScoped->filter(fn (OaseFinding $f) => $f->status !== 'closed');
@@ -67,6 +68,7 @@ class OaseFindingController extends Controller
 
         $events = OaseEvent::query()
             ->whereIn('id', $eventIds)
+            ->where('assessor_user_id', $request->user()->getKey())
             ->when($request->filled('q'), fn ($q) => $q->where(fn ($qq) => $qq
                 ->where('theme', 'like', '%' . $request->query('q') . '%')
                 ->orWhere('company', 'like', '%' . $request->query('q') . '%')
@@ -101,10 +103,7 @@ class OaseFindingController extends Controller
             $scope->allowedSites() !== null && ! in_array($event->site, $scope->allowedSites(), true),
             403
         );
-        abort_if(
-            $scope->restrictedToOwnEvents() && $event->assessor_user_id !== $request->user()->getKey(),
-            403
-        );
+        abort_if($event->assessor_user_id !== $request->user()->getKey(), 403);
 
         $riskOrder = ['Red' => 0, 'Yellow' => 1, 'Blue' => 2, 'Green' => 3];
 
