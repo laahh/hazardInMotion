@@ -112,9 +112,6 @@
     .shell .oase-conclusion-table td { border: none; border-bottom: 1px solid #eef0f2; padding: .6rem 1rem; }
     .oase-conclusion-table .form-control-sm { border-radius: 8px; }
 
-    .oase-legend-table { display: flex; flex-direction: column; gap: .6rem; }
-    .oase-legend-row { display: flex; align-items: flex-start; gap: .75rem; font-size: 12.5px; color: #475467; }
-    .oase-legend-row .oase-chip { flex-shrink: 0; min-width: 62px; }
     .shell .oase-checklist-table tbody td {
         font-size: 14px; border: none; border-bottom: 1px solid #eef0f2; padding: .8rem 1rem;
     }
@@ -554,28 +551,6 @@
                     </table>
                 </div>
                 <p class="text-muted small mb-0 mt-2" id="no-assessee-hint">Belum ada assesse? Biarkan daftar kosong jika memang tidak ada.</p>
-
-                <hr class="my-3">
-
-                <label class="form-label small mb-2 d-block">Panduan Warna Level / Risk</label>
-                <div class="oase-legend-table">
-                    <div class="oase-legend-row">
-                        <span class="oase-chip oase-chip--red">Red</span>
-                        <span><strong>STOP &amp; Eskalasi ke PJO</strong> — Critical Control tidak tersedia, tidak berfungsi, atau tidak dapat dipastikan efektif sehingga pekerjaan berpotensi menyebabkan Major/Fatality.</span>
-                    </div>
-                    <div class="oase-legend-row">
-                        <span class="oase-chip oase-chip--yellow">Yellow</span>
-                        <span><strong>STOP dan Eskalasi ke Sup/Kabag</strong> — Terdapat kelemahan signifikan yang dapat menyebabkan Critical Control gagal atau tidak dijalankan dengan benar.</span>
-                    </div>
-                    <div class="oase-legend-row">
-                        <span class="oase-chip oase-chip--blue">Blue</span>
-                        <span><strong>STOP Sementara hingga perbaikan selesai</strong> — Terdapat kelemahan sistem pendukung yang memengaruhi keandalan pengendalian, tetapi tidak secara langsung membuktikan kegagalan.</span>
-                    </div>
-                    <div class="oase-legend-row">
-                        <span class="oase-chip oase-chip--green">Green</span>
-                        <span><strong>Jadwalkan tindakan perbaikan</strong> — Terdapat kelemahan administratif atau peluang peningkatan sistem tanpa mengurangi efektivitas Critical Control yang sedang digunakan.</span>
-                    </div>
-                </div>
             </div>
         </div>
 
