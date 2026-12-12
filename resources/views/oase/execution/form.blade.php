@@ -397,6 +397,33 @@
 
         <div class="card panel-card mb-3">
             <div class="card-header pb-0">
+                <h5>Aktualisasi</h5>
+                <span class="text-muted small">Tanggal pelaksanaan sebenarnya, status stop operation, dan catatan eksekusi</span>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label small">Actual Date</label>
+                        <input type="date" name="actual_date" class="form-control" value="{{ old('actual_date', optional($event->actual_date)->format('Y-m-d')) }}" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Stop Operation</label>
+                        <select name="stop_operation" id="stop_operation" class="form-select">
+                            <option value="">Tidak ada</option>
+                            <option value="Ya" @selected(old('stop_operation', $event->stop_operation) === 'Ya')>Ya</option>
+                            <option value="Ya (Parsial)" @selected(old('stop_operation', $event->stop_operation) === 'Ya (Parsial)')>Ya (Parsial)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Catatan Eksekusi</label>
+                        <input type="text" name="notes" class="form-control" value="{{ old('notes', $event->notes) }}" placeholder="Opsional — catatan hasil pelaksanaan">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card panel-card mb-3">
+            <div class="card-header pb-0">
                 <h5>Ringkasan</h5>
                 <span class="text-muted small">Rekap Checklist &amp; Finding yang sudah diisi — cek lagi sebelum Simpan</span>
             </div>
@@ -428,33 +455,6 @@
                         </thead>
                         <tbody id="summary-findings-body"></tbody>
                     </table>
-                </div>
-            </div>
-        </div>
-
-        <div class="card panel-card mb-3">
-            <div class="card-header pb-0">
-                <h5>Aktualisasi</h5>
-                <span class="text-muted small">Tanggal pelaksanaan sebenarnya, status stop operation, dan catatan eksekusi</span>
-            </div>
-            <div class="card-body">
-                <div class="row g-3">
-                    <div class="col-md-3">
-                        <label class="form-label small">Actual Date</label>
-                        <input type="date" name="actual_date" class="form-control" value="{{ old('actual_date', optional($event->actual_date)->format('Y-m-d')) }}" required>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small">Stop Operation</label>
-                        <select name="stop_operation" id="stop_operation" class="form-select">
-                            <option value="">Tidak ada</option>
-                            <option value="Ya" @selected(old('stop_operation', $event->stop_operation) === 'Ya')>Ya</option>
-                            <option value="Ya (Parsial)" @selected(old('stop_operation', $event->stop_operation) === 'Ya (Parsial)')>Ya (Parsial)</option>
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small">Catatan Eksekusi</label>
-                        <input type="text" name="notes" class="form-control" value="{{ old('notes', $event->notes) }}" placeholder="Opsional — catatan hasil pelaksanaan">
-                    </div>
                 </div>
             </div>
         </div>
@@ -528,7 +528,7 @@
                 <div class="row g-3">
                     <div class="col-12">
                         <label class="form-label small mb-1">Catatan Tambahan</label>
-                        <textarea name="conclusion_notes" class="form-control" rows="2" placeholder="Opsional">{{ old('conclusion_notes', $event->conclusion_notes) }}</textarea>
+                        <textarea name="conclusion_notes" class="form-control" rows="5" placeholder="Opsional">{{ old('conclusion_notes', $event->conclusion_notes) }}</textarea>
                     </div>
                 </div>
 
