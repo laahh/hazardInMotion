@@ -14,9 +14,13 @@ use Illuminate\View\View;
 /**
  * Menu "Perbaikan Berkelanjutan" — worklist lintas event buat PIC yang
  * ditunjuk di step Aktualisasi (Execution Tracker) mengisi/update due date
- * item perbaikannya sendiri. Dicari by nama PIC (bukan daftar event dulu
- * baru masuk satu-satu), karena PIC bisa ditunjuk di event yang bukan dia
- * yang meng-assess.
+ * item perbaikannya sendiri.
+ *
+ * index() SELALU menampilkan SEMUA item (tidak disembunyikan sampai user
+ * mengetik sesuatu) — kolom pencarian 'pic' murni filter opsional buat
+ * mempersempit ke nama PIC tertentu, bukan syarat supaya daftar muncul.
+ * Kalau tabel masih kosong begitu halaman dibuka, itu berarti memang belum
+ * ada item yang pernah diisi di step 3 manapun, bukan bug tampilan.
  *
  * SENGAJA TIDAK dibatasi ke assessor_user_id milik user yang login (beda
  * dari Findings & CAPA) — PIC lintas event, bukan worklist pribadi
@@ -40,10 +44,11 @@ class OaseImprovementController extends Controller
         $rows = [];
         foreach ($events as $event) {
             foreach ($event->continuous_improvements ?? [] as $item) {
+                $issue = trim((string) ($item['issue'] ?? ''));
                 $perbaikan = trim((string) ($item['perbaikan'] ?? ''));
                 $pic = trim((string) ($item['pic'] ?? ''));
                 $dueDate = $item['due_date'] ?? null;
-                if ($perbaikan === '' && $pic === '' && $dueDate === null) {
+                if ($issue === '' && $perbaikan === '' && $pic === '' && $dueDate === null) {
                     continue;
                 }
                 if ($needle !== '' && ! str_contains(mb_strtolower($pic), $needle)) {
@@ -58,6 +63,7 @@ class OaseImprovementController extends Controller
                     'company' => $event->company,
                     'assessor_name' => $event->assessor_name,
                     'item_id' => $item['id'] ?? null,
+                    'issue' => $issue,
                     'perbaikan' => $perbaikan,
                     'pic' => $pic,
                     'due_date' => $dueDate,

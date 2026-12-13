@@ -7,7 +7,7 @@
     <div class="row">
         <div class="col-sm-8">
             <h3>Perbaikan Berkelanjutan</h3>
-            <p class="text-muted mb-0">Worklist PIC — isi atau ubah due date perbaikan yang ditunjuk ke Anda di step Aktualisasi, lintas semua event.</p>
+            <p class="text-muted mb-0">Semua tindakan perbaikan dari step Aktualisasi, lintas semua event — cari nama PIC untuk mempersempit ke tanggung jawab Anda sendiri.</p>
             <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a href="{{ route('oase.dashboard') }}">OASe &middot; Mini CA</a></li>
                 <li class="breadcrumb-item active">Perbaikan Berkelanjutan</li>
@@ -40,7 +40,7 @@
             <div class="col-md-4">
                 <div class="input-group">
                     <span class="input-group-text"><i data-feather="search"></i></span>
-                    <input type="text" name="pic" class="form-control" placeholder="Cari nama PIC Anda..." value="{{ $picFilter }}">
+                    <input type="text" name="pic" class="form-control" placeholder="Cari nama PIC (opsional)..." value="{{ $picFilter }}">
                 </div>
             </div>
             <div class="col-auto">
@@ -53,10 +53,6 @@
             @endif
         </form>
 
-        @if($picFilter === '')
-        <div class="alert alert-info mb-3">Ketik nama PIC Anda di kolom pencarian untuk melihat daftar perbaikan yang menjadi tanggung jawab Anda.</div>
-        @endif
-
         <div class="table-responsive">
             <table class="table table-hover align-middle">
                 <thead>
@@ -64,6 +60,7 @@
                         <th>Event</th>
                         <th>Site</th>
                         <th>Perusahaan</th>
+                        <th>Issue</th>
                         <th>Perbaikan</th>
                         <th>PIC</th>
                         <th style="width:220px">Due Date</th>
@@ -78,6 +75,7 @@
                         <td><code>{{ $row['event_code'] }}</code><div class="text-muted small">{{ \Illuminate\Support\Str::limit($row['theme'], 40) }}</div></td>
                         <td>{{ $row['site'] }}</td>
                         <td>{{ $row['company'] }}</td>
+                        <td class="fw-semibold">{{ $row['issue'] ?: '—' }}</td>
                         <td>{{ $row['perbaikan'] ?: '—' }}</td>
                         <td>{{ $row['pic'] ?: '—' }}</td>
                         <td>
@@ -95,8 +93,8 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="text-center text-muted py-4">
-                            {{ $picFilter !== '' ? 'Tidak ada perbaikan dengan nama PIC tersebut.' : 'Belum ada data.' }}
+                        <td colspan="7" class="text-center text-muted py-4">
+                            {{ $picFilter !== '' ? 'Tidak ada perbaikan dengan nama PIC tersebut.' : 'Belum ada data perbaikan berkelanjutan — belum ada yang di-assign dari step Aktualisasi manapun.' }}
                         </td>
                     </tr>
                     @endforelse

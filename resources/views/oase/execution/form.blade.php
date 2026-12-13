@@ -212,11 +212,14 @@
 </div>
 
 {{--
-    Stepper 3 langkah (pilihan user): 1) Checklist, 2) Finding, 3) Aktualisasi.
-    Tetap SATU <form> & satu kali submit (tidak dipecah jadi multi-request) —
-    stepper cuma mengatur pane mana yang terlihat; required field di pane yang
-    sedang disembunyikan (display:none) otomatis dibebaskan dari constraint
-    validation browser, jadi tidak memblokir submit di step lain.
+    Stepper 4 langkah (pilihan user): 1) Checklist, 2) Finding,
+    3) Perbaikan Berkelanjutan, 4) Aktualisasi (langkah terakhir, berisi
+    Verifikasi Critical Control, Aktualisasi, Ringkasan & Kesimpulan
+    Assessment). Tetap SATU <form> & satu kali submit (tidak dipecah jadi
+    multi-request) — stepper cuma mengatur pane mana yang terlihat; required
+    field di pane yang sedang disembunyikan (display:none) otomatis
+    dibebaskan dari constraint validation browser, jadi tidak memblokir
+    submit di step lain.
 --}}
 <div class="oase-stepper-nav">
     <button type="button" class="step-nav-btn" data-step="1">
@@ -235,6 +238,13 @@
     <span class="step-nav-connector" data-connector="2"></span>
     <button type="button" class="step-nav-btn" data-step="3">
         <span class="step-nav-btn__circle">3</span>
+        <span class="step-nav-btn__text">
+            <span class="step-nav-btn__title">Perbaikan Berkelanjutan</span>
+        </span>
+    </button>
+    <span class="step-nav-connector" data-connector="3"></span>
+    <button type="button" class="step-nav-btn" data-step="4">
+        <span class="step-nav-btn__circle">4</span>
         <span class="step-nav-btn__text">
             <span class="step-nav-btn__title">Aktualisasi</span>
         </span>
@@ -358,6 +368,38 @@
     </div>
 
     <div class="step-pane" data-step-pane="3" style="display:none">
+        <div class="card panel-card mb-3">
+            <div class="card-header pb-0 d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <div>
+                    <h5>Perbaikan Berkelanjutan</h5>
+                    <span class="text-muted small">Issue perbaikan jangka panjang beserta PIC dan due date</span>
+                </div>
+                <button type="button" class="btn btn-sm oase-pill-btn oase-pill-btn--accent" onclick="addImprovementRow()">
+                    <i data-feather="plus"></i> Tambah Perbaikan
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0 oase-conclusion-table">
+                        <thead>
+                            <tr>
+                                <th style="width:48px">No.</th>
+                                <th style="min-width:200px">Issue</th>
+                                <th>Perbaikan</th>
+                                <th style="width:170px">Due Date</th>
+                                <th style="width:200px">PIC</th>
+                                <th style="width:60px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="improvements-wrap"></tbody>
+                    </table>
+                </div>
+                <p class="text-muted small mb-0 mt-2" id="no-improvement-hint">Belum ada perbaikan berkelanjutan? Biarkan daftar kosong jika memang tidak ada.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="step-pane" data-step-pane="4" style="display:none">
         @if(!empty($event->critical_controls))
         <div class="card panel-card mb-3">
             <div class="card-header pb-0">
@@ -554,35 +596,6 @@
             </div>
         </div>
 
-        <div class="card panel-card mb-3">
-            <div class="card-header pb-0 d-flex justify-content-between align-items-start flex-wrap gap-2">
-                <div>
-                    <h5>Perbaikan Berkelanjutan</h5>
-                    <span class="text-muted small">Issue perbaikan jangka panjang beserta PIC dan due date</span>
-                </div>
-                <button type="button" class="btn btn-sm oase-pill-btn oase-pill-btn--accent" onclick="addImprovementRow()">
-                    <i data-feather="plus"></i> Tambah Perbaikan
-                </button>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table align-middle mb-0 oase-conclusion-table">
-                        <thead>
-                            <tr>
-                                <th style="width:48px">No.</th>
-                                <th>Perbaikan</th>
-                                <th style="width:170px">Due Date</th>
-                                <th style="width:200px">PIC</th>
-                                <th style="width:60px"></th>
-                            </tr>
-                        </thead>
-                        <tbody id="improvements-wrap"></tbody>
-                    </table>
-                </div>
-                <p class="text-muted small mb-0 mt-2" id="no-improvement-hint">Belum ada perbaikan berkelanjutan? Biarkan daftar kosong jika memang tidak ada.</p>
-            </div>
-        </div>
-
     </div>
 
     <div class="d-flex gap-2 mb-4">
@@ -729,6 +742,9 @@
         <td class="text-center js-improvement-no">—</td>
         <td>
             <input type="hidden" name="__NAME__[id]" class="js-improvement-id">
+            <input type="text" name="__NAME__[issue]" class="form-control form-control-sm" placeholder="Judul issue…">
+        </td>
+        <td>
             <textarea name="__NAME__[perbaikan]" class="form-control form-control-sm" rows="2" placeholder="Perbaikan / tindak lanjut…"></textarea>
         </td>
         <td><input type="date" name="__NAME__[due_date]" class="form-control form-control-sm"></td>
@@ -1021,10 +1037,11 @@
     document.getElementById('checklist-select').value = initialChecklistId;
     renderChecklist(initialChecklistId);
 
-    // Stepper: Checklist -> Finding -> Aktualisasi. Cuma UI (satu <form>,
-    // satu kali submit) — required field di pane yang disembunyikan otomatis
-    // tidak ikut constraint validation browser (lihat komentar di atas form).
-    const totalSteps = 3;
+    // Stepper: Checklist -> Finding -> Perbaikan Berkelanjutan -> Aktualisasi.
+    // Cuma UI (satu <form>, satu kali submit) — required field di pane yang
+    // disembunyikan otomatis tidak ikut constraint validation browser (lihat
+    // komentar di atas form).
+    const totalSteps = 4;
     let currentStep = 1;
     // Langkah terjauh yang sudah pernah dibuka — dipakai untuk tanda "selesai"
     // (centang hijau) di stepper, supaya progres tetap kelihatan walau user
@@ -1073,9 +1090,9 @@
     }
 
     // Ringkasan dihitung ULANG dari isi form saat ini (bukan disimpan
-    // terpisah) tiap kali masuk step 3 — supaya selalu mencerminkan hasil
-    // edit terbaru di step Checklist & Finding, termasuk baris yang baru
-    // ditambah/dihapus.
+    // terpisah) tiap kali masuk step terakhir (Aktualisasi) — supaya selalu
+    // mencerminkan hasil edit terbaru di step Checklist & Finding, termasuk
+    // baris yang baru ditambah/dihapus.
     function renderSummary() {
         const checklistSelect = document.getElementById('checklist-select');
         const checklistOption = checklistSelect.selectedOptions[0];
@@ -1284,6 +1301,7 @@
             : 'ci-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
         row.querySelector('.js-improvement-id').value = (prefill && prefill.id) ? prefill.id : randomId();
         if (prefill) {
+            row.querySelector('input[name$="[issue]"]').value = prefill.issue ?? '';
             row.querySelector('textarea[name$="[perbaikan]"]').value = prefill.perbaikan ?? '';
             row.querySelector('input[name$="[due_date]"]').value = prefill.due_date ?? '';
             row.querySelector('input[name$="[pic]"]').value = prefill.pic ?? '';

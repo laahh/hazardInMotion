@@ -154,6 +154,7 @@ class OaseExecutionController extends Controller
             'assessees.*.position' => ['nullable', 'string', 'max:150'],
             'continuous_improvements' => ['nullable', 'array'],
             'continuous_improvements.*.id' => ['nullable', 'string', 'max:64'],
+            'continuous_improvements.*.issue' => ['nullable', 'string', 'max:255'],
             'continuous_improvements.*.perbaikan' => ['nullable', 'string'],
             'continuous_improvements.*.due_date' => ['nullable', 'date'],
             'continuous_improvements.*.pic' => ['nullable', 'string', 'max:150'],
@@ -201,7 +202,7 @@ class OaseExecutionController extends Controller
             // Baris Perbaikan Berkelanjutan kosong tidak ikut disimpan, sama
             // seperti Assessee di atas.
             $continuousImprovements = collect($data['continuous_improvements'] ?? [])
-                ->filter(fn ($row) => filled($row['perbaikan'] ?? null) || filled($row['due_date'] ?? null) || filled($row['pic'] ?? null))
+                ->filter(fn ($row) => filled($row['issue'] ?? null) || filled($row['perbaikan'] ?? null) || filled($row['due_date'] ?? null) || filled($row['pic'] ?? null))
                 ->values()->all();
 
             $event->fill([
