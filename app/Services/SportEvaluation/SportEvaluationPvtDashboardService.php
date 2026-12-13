@@ -792,29 +792,41 @@ final class SportEvaluationPvtDashboardService
     }
 
     /**
-     * tested_at MySQL DATETIME bersifat naive: bisa lokal Makassar atau UTC.
-     * Terima baris jika salah satu interpretasi jatuh di salah satu tanggal filter.
+     * tested_at MySQL DATETIME bersifat naive, TAPI SUDAH DIKONFIRMASI UTC —
+     * lihat /evaluasi-well/pvt/diagnostik-waktu (dicek 13 Des 2026):
+     * @@session.time_zone & @@global.time_zone server BeWell = SYSTEM = UTC
+     * (NOW() persis sama dengan UTC_TIMESTAMP() di sana), dan tested_at tes
+     * yang baru saja dilakukan saat itu cocok dengan UTC_TIMESTAMP() saat itu,
+     * BUKAN jam lokal Asia/Makassar (WITA, UTC+8) saat itu.
+     *
+     * Kode lama di sini MENEBAK "anggap lokal dulu, baru coba UTC kalau
+     * tanggalnya tidak cocok" — tebakan itu SALAH ARAH dan nyaris tidak
+     * pernah ketahuan lewat tanggal: karena WITA = UTC+8, menafsirkan nilai
+     * UTC sebagai WITA cuma menggeser jamnya MUNDUR 8 jam, jarang menyeberangi
+     * batas hari (tanggalnya kebetulan tetap sama), jadi bug "jam tes meleset
+     * 8 jam, terasa tidak real-time" ini lolos dari cek tanggal dan baru
+     * ketahuan setelah dibandingkan langsung dengan NOW() server BeWell.
      *
      * @param  array<string, bool>  $dateSet
      */
     private function testedAtInDates(mixed $value, array $dateSet): ?Carbon
     {
-        $asLocal = $this->parseAppDateTime($value);
-        if ($asLocal !== null && isset($dateSet[$asLocal->toDateString()])) {
-            return $asLocal;
-        }
-
         $raw = $value instanceof \DateTimeInterface
             ? $value->format('Y-m-d H:i:s')
             : trim((string) $value);
-        if ($raw === '' || preg_match('/(Z|[+-]\d{2}:?\d{2})$/i', $raw) === 1) {
+        if ($raw === '') {
             return null;
         }
 
         try {
-            $asUtc = Carbon::parse($raw, 'UTC')->timezone((string) config('app.timezone'));
+            // Kalau nilainya sudah bawa offset eksplisit (tidak pernah terlihat
+            // di sampel, tapi jaga-jaga), percayakan ke offset itu. Kalau naive
+            // (kasus normal di BeWell), SELALU anggap UTC — bukan ditebak lagi.
+            $hasOffset = preg_match('/(Z|[+-]\d{2}:?\d{2})$/i', $raw) === 1;
+            $parsed = $hasOffset ? Carbon::parse($raw) : Carbon::parse($raw, 'UTC');
+            $local = $parsed->timezone((string) config('app.timezone'));
 
-            return isset($dateSet[$asUtc->toDateString()]) ? $asUtc : null;
+            return isset($dateSet[$local->toDateString()]) ? $local : null;
         } catch (Throwable) {
             return null;
         }
