@@ -38,6 +38,13 @@
         <span class="navnum">{{ $navFindCount ?? 0 }}</span>
     </a>
     @auth
+    @if(auth()->user()->hasPermission('oase.improvement.manage'))
+    <a href="{{ route('oase.improvements.index') }}" class="nav {{ request()->routeIs('oase.improvements.*') ? 'active' : '' }}">
+        <i data-feather="trending-up"></i><span>Perbaikan Berkelanjutan</span>
+    </a>
+    @endif
+    @endauth
+    @auth
     @if(auth()->user()->hasPermission('oase.leaderboard.view'))
     <a href="{{ route('oase.leaderboard') }}" class="nav {{ request()->routeIs('oase.leaderboard') ? 'active' : '' }}">
         <i data-feather="bar-chart-2"></i><span>Leaderboard</span>

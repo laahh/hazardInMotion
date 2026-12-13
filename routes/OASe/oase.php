@@ -9,6 +9,7 @@ use App\Http\Controllers\OASe\OaseDashboardController;
 use App\Http\Controllers\OASe\OaseEventController;
 use App\Http\Controllers\OASe\OaseExecutionController;
 use App\Http\Controllers\OASe\OaseFindingController;
+use App\Http\Controllers\OASe\OaseImprovementController;
 use App\Http\Controllers\OASe\OaseLeaderboardController;
 use App\Http\Controllers\OASe\OaseMasterChecklistController;
 use Illuminate\Support\Facades\Route;
@@ -81,6 +82,14 @@ Route::prefix('oase')
             Route::get('/area-pja-bc', [OaseBeatsLookupController::class, 'areaPjaBc'])->name('area-pja-bc');
             Route::get('/area-pja-mitra', [OaseBeatsLookupController::class, 'areaPjaMitra'])->name('area-pja-mitra');
         });
+
+        Route::prefix('improvements')
+            ->name('improvements.')
+            ->middleware('oase.permission:oase.improvement.manage')
+            ->group(function () {
+                Route::get('/', [OaseImprovementController::class, 'index'])->name('index');
+                Route::put('/{event}/{item}', [OaseImprovementController::class, 'updateDueDate'])->name('update-due-date');
+            });
 
         Route::get('/leaderboard', [OaseLeaderboardController::class, 'index'])
             ->middleware('oase.permission:oase.leaderboard.view')

@@ -41,6 +41,7 @@ class OaseEvent extends Model
         'conclusion_residual_risk_note',
         'conclusion_notes',
         'assessees',
+        'continuous_improvements',
         'created_by',
     ];
 
@@ -49,6 +50,7 @@ class OaseEvent extends Model
         'critical_controls' => 'array',
         'control_results' => 'array',
         'assessees' => 'array',
+        'continuous_improvements' => 'array',
         'planned_date' => 'date',
         'actual_date' => 'date',
     ];

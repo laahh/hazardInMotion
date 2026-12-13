@@ -27,6 +27,7 @@ class OaseRolesSeeder extends Seeder
             'oase.execution.input',
             'oase.beats.manage',
             'oase.capa.manage',
+            'oase.improvement.manage',
             'oase.analytics.view',
             'oase.leaderboard.view',
             'oase.access.manage',
@@ -46,6 +47,7 @@ class OaseRolesSeeder extends Seeder
         ],
         'oase-safety-operation' => [
             'oase.capa.manage',
+            'oase.improvement.manage',
             'oase.analytics.view',
             'oase.leaderboard.view',
             // Sengaja TANPA 'oase.sites.all' -> dibatasi ke site yang

@@ -554,6 +554,35 @@
             </div>
         </div>
 
+        <div class="card panel-card mb-3">
+            <div class="card-header pb-0 d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <div>
+                    <h5>Perbaikan Berkelanjutan</h5>
+                    <span class="text-muted small">Issue perbaikan jangka panjang beserta PIC dan due date</span>
+                </div>
+                <button type="button" class="btn btn-sm oase-pill-btn oase-pill-btn--accent" onclick="addImprovementRow()">
+                    <i data-feather="plus"></i> Tambah Perbaikan
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0 oase-conclusion-table">
+                        <thead>
+                            <tr>
+                                <th style="width:48px">No.</th>
+                                <th>Perbaikan</th>
+                                <th style="width:170px">Due Date</th>
+                                <th style="width:200px">PIC</th>
+                                <th style="width:60px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="improvements-wrap"></tbody>
+                    </table>
+                </div>
+                <p class="text-muted small mb-0 mt-2" id="no-improvement-hint">Belum ada perbaikan berkelanjutan? Biarkan daftar kosong jika memang tidak ada.</p>
+            </div>
+        </div>
+
     </div>
 
     <div class="d-flex gap-2 mb-4">
@@ -691,6 +720,21 @@
         <td><input type="text" name="__NAME__[position]" class="form-control form-control-sm" placeholder="Jabatan"></td>
         <td class="text-center">
             <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="this.closest('.assessee-row').remove(); renumberAssessees();">Hapus</button>
+        </td>
+    </tr>
+</template>
+
+<template id="improvement-row-template">
+    <tr class="improvement-row">
+        <td class="text-center js-improvement-no">—</td>
+        <td>
+            <input type="hidden" name="__NAME__[id]" class="js-improvement-id">
+            <textarea name="__NAME__[perbaikan]" class="form-control form-control-sm" rows="2" placeholder="Perbaikan / tindak lanjut…"></textarea>
+        </td>
+        <td><input type="date" name="__NAME__[due_date]" class="form-control form-control-sm"></td>
+        <td><input type="text" name="__NAME__[pic]" class="form-control form-control-sm" placeholder="PIC"></td>
+        <td class="text-center">
+            <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="this.closest('.improvement-row').remove(); renumberImprovements();">Hapus</button>
         </td>
     </tr>
 </template>
@@ -1221,6 +1265,42 @@
 
     const existingAssessees = @json($event->assessees ?? []);
     existingAssessees.forEach(a => addAssesseeRow(a));
+
+    let improvementIndex = 0;
+
+    function addImprovementRow(prefill) {
+        const template = document.getElementById('improvement-row-template').innerHTML
+            .replaceAll('__NAME__', `continuous_improvements[${improvementIndex}]`);
+
+        const tempBody = document.createElement('tbody');
+        tempBody.innerHTML = template;
+        document.getElementById('improvements-wrap').appendChild(tempBody.firstElementChild);
+
+        const row = document.getElementById('improvements-wrap').lastElementChild;
+        // id stabil per item — dipakai menu PIC (/oase/improvements) buat
+        // update due_date 1 item tanpa tergantung posisi/index-nya di array.
+        const randomId = () => (window.crypto && window.crypto.randomUUID)
+            ? window.crypto.randomUUID()
+            : 'ci-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        row.querySelector('.js-improvement-id').value = (prefill && prefill.id) ? prefill.id : randomId();
+        if (prefill) {
+            row.querySelector('textarea[name$="[perbaikan]"]').value = prefill.perbaikan ?? '';
+            row.querySelector('input[name$="[due_date]"]').value = prefill.due_date ?? '';
+            row.querySelector('input[name$="[pic]"]').value = prefill.pic ?? '';
+        }
+
+        renumberImprovements();
+        improvementIndex++;
+    }
+
+    function renumberImprovements() {
+        document.querySelectorAll('#improvements-wrap .improvement-row').forEach((row, i) => {
+            row.querySelector('.js-improvement-no').textContent = i + 1;
+        });
+    }
+
+    const existingImprovements = @json($event->continuous_improvements ?? []);
+    existingImprovements.forEach(item => addImprovementRow(item));
 
     // Select Kesimpulan juga dibungkus Select2 (sama seperti select Risk di
     // tabel Finding) — urutan opsi SENGAJA konsisten hijau/biru/merah di

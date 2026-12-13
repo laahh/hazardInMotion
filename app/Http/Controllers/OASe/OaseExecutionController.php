@@ -130,6 +130,9 @@ class OaseExecutionController extends Controller
             'findings' => collect($request->input('findings', []))
                 ->map(fn ($row) => [...$row, 'due_date' => ($row['due_date'] ?? '') === '' ? null : $row['due_date']])
                 ->all(),
+            'continuous_improvements' => collect($request->input('continuous_improvements', []))
+                ->map(fn ($row) => [...$row, 'due_date' => ($row['due_date'] ?? '') === '' ? null : $row['due_date']])
+                ->all(),
         ]);
 
         $data = $request->validate([
@@ -149,6 +152,11 @@ class OaseExecutionController extends Controller
             'assessees' => ['nullable', 'array'],
             'assessees.*.name' => ['nullable', 'string', 'max:150'],
             'assessees.*.position' => ['nullable', 'string', 'max:150'],
+            'continuous_improvements' => ['nullable', 'array'],
+            'continuous_improvements.*.id' => ['nullable', 'string', 'max:64'],
+            'continuous_improvements.*.perbaikan' => ['nullable', 'string'],
+            'continuous_improvements.*.due_date' => ['nullable', 'date'],
+            'continuous_improvements.*.pic' => ['nullable', 'string', 'max:150'],
             'answers' => ['nullable', 'array'],
             'answers.*.level' => ['nullable', 'string', 'in:Red,Yellow,Blue,Green'],
             'answers.*.hasil_1' => ['nullable', 'numeric', 'in:0,1'],
@@ -190,6 +198,12 @@ class OaseExecutionController extends Controller
                 ->filter(fn ($row) => filled($row['name'] ?? null) || filled($row['position'] ?? null))
                 ->values()->all();
 
+            // Baris Perbaikan Berkelanjutan kosong tidak ikut disimpan, sama
+            // seperti Assessee di atas.
+            $continuousImprovements = collect($data['continuous_improvements'] ?? [])
+                ->filter(fn ($row) => filled($row['perbaikan'] ?? null) || filled($row['due_date'] ?? null) || filled($row['pic'] ?? null))
+                ->values()->all();
+
             $event->fill([
                 'actual_date' => $actualDate,
                 'actual_week' => (int) $actualDate->format('W'),
@@ -206,6 +220,7 @@ class OaseExecutionController extends Controller
                 'conclusion_residual_risk_note' => $data['conclusion_residual_risk_note'] ?? null,
                 'conclusion_notes' => $data['conclusion_notes'] ?? null,
                 'assessees' => $assessees,
+                'continuous_improvements' => $continuousImprovements,
             ])->save();
 
             foreach ($data['answers'] ?? [] as $itemId => $answer) {

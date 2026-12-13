@@ -23,6 +23,7 @@ final class OasePermissionCatalog
         'oase.plan.manage' => 'Kelola Event Planner (buat/edit event)',
         'oase.execution.input' => 'Input Aktualisasi & Finding (Execution Tracker)',
         'oase.capa.manage' => 'Update/Tutup CAPA (Findings & CAPA)',
+        'oase.improvement.manage' => 'Update Due Date Perbaikan Berkelanjutan (PIC)',
         'oase.beats.manage' => 'Registrasi & Laporkan BEATS',
         'oase.leaderboard.view' => 'Lihat Leaderboard',
         'oase.access.manage' => 'Kelola User, Role & Akses',
