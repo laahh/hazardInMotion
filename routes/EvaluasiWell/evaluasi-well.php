@@ -124,6 +124,8 @@ Route::middleware('evaluasi-well.access')
             ->name('pvt.data');
         Route::get('/pvt/export', [SportEvaluationPvtDashboardController::class, 'export'])
             ->name('pvt.export');
+        Route::get('/pvt/diagnostik-waktu', [SportEvaluationPvtDashboardController::class, 'timeDiagnostic'])
+            ->name('pvt.time-diagnostic');
 
         Route::get('/weekly-uploads', [SportEvaluationWeeklyUploadController::class, 'index'])
             ->name('weekly-uploads.index');

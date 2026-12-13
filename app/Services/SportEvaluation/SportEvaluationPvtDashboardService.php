@@ -47,6 +47,103 @@ final class SportEvaluationPvtDashboardService
     ) {}
 
     /**
+     * Bukti selisih jam server BeWell vs app ini (Asia/Makassar), dibuat untuk
+     * dikirim user ke tim dev saat melaporkan tes PVT "tidak realtime (H+1)" —
+     * tidak bisa dipastikan dari dev karena bewell_db hanya lewat tunnel SSH
+     * manual yang hanya hidup setelah deploy.
+     *
+     * @return array<string, mixed>
+     */
+    public function timeDiagnostic(): array
+    {
+        $tz = (string) config('app.timezone');
+        $appNow = Carbon::now($tz);
+
+        $result = [
+            'app_timezone' => $tz,
+            'app_now' => $appNow->toDateTimeString(),
+            'php_default_timezone' => date_default_timezone_get(),
+            'php_now_default_tz' => date('Y-m-d H:i:s'),
+            'server_wall_clock' => date('Y-m-d H:i:s T'),
+            'bewell_up' => false,
+            'db_now' => null,
+            'db_utc_now' => null,
+            'db_session_time_zone' => null,
+            'db_global_time_zone' => null,
+            'selisih_jam_db_vs_app' => null,
+            'sample_pvt_rows' => [],
+            'error' => null,
+        ];
+
+        if (! $this->bewell->isUp()) {
+            $result['error'] = 'Koneksi bewell_db tidak terjangkau (tunnel SSH mati atau belum dibuka).';
+
+            return $result;
+        }
+
+        $result['bewell_up'] = true;
+
+        try {
+            $tzRow = DB::connection(BewellConnectionService::CONNECTION)->selectOne(
+                'SELECT NOW() AS db_now, UTC_TIMESTAMP() AS db_utc, @@session.time_zone AS session_tz, @@global.time_zone AS global_tz'
+            );
+            $dbNow = Carbon::parse((string) $tzRow->db_now);
+            $result['db_now'] = $dbNow->toDateTimeString();
+            $result['db_utc_now'] = (string) $tzRow->db_utc;
+            $result['db_session_time_zone'] = (string) $tzRow->session_tz;
+            $result['db_global_time_zone'] = (string) $tzRow->global_tz;
+            // Selisih literal (bukan konversi tz) antara jam yang DIKEMBALIKAN NOW()
+            // dan jam app ini. Positif = NOW() BeWell LEBIH CEPAT (di depan) dari
+            // app; negatif = lebih lambat (di belakang). Angka ini (dibalik
+            // tandanya) langsung dipakai sebagai nilai BEWELL_DB_TIMEZONE begitu
+            // offsetnya terkonfirmasi stabil.
+            $result['selisih_jam_db_vs_app'] = round(($dbNow->timestamp - $appNow->timestamp) / 3600, 2);
+        } catch (Throwable $e) {
+            report($e);
+            $result['error'] = 'Gagal membaca jam server BeWell: '.$e->getMessage();
+        }
+
+        try {
+            $rows = DB::connection(BewellConnectionService::CONNECTION)
+                ->table('cognitive_pvt_results as p')
+                ->join('employee_profiles as e', 'e.id', '=', 'p.user_id')
+                ->select(['e.kode_sid', 'p.tested_at'])
+                ->orderBy('p.tested_at', 'desc')
+                ->limit(5)
+                ->get();
+
+            foreach ($rows as $row) {
+                $raw = trim((string) ($row->tested_at ?? ''));
+                $asLocal = null;
+                $asUtc = null;
+                try {
+                    $asLocal = Carbon::parse($raw, $tz)->toDateTimeString();
+                } catch (Throwable) {
+                    // biarkan null
+                }
+                try {
+                    $asUtc = Carbon::parse($raw, 'UTC')->timezone($tz)->toDateTimeString();
+                } catch (Throwable) {
+                    // biarkan null
+                }
+
+                $result['sample_pvt_rows'][] = [
+                    'kode_sid' => (string) ($row->kode_sid ?? ''),
+                    'tested_at_raw' => $raw,
+                    'jika_dianggap_lokal' => $asLocal,
+                    'jika_dianggap_utc' => $asUtc,
+                    'tanggal_beda' => $asLocal !== null && $asUtc !== null
+                        && substr($asLocal, 0, 10) !== substr($asUtc, 0, 10),
+                ];
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        return $result;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function dashboard(Request $request): array
@@ -242,6 +339,7 @@ final class SportEvaluationPvtDashboardService
                 'false_starts' => $presented['false_starts'] === '' ? '-' : $presented['false_starts'],
                 'tested_at' => $presented['tested_at'],
                 'evaluation_label' => $presented['evaluation_label'],
+                'pvt_count' => $presented['pvt_count'],
             ];
         }
 
@@ -421,6 +519,11 @@ final class SportEvaluationPvtDashboardService
                 'tested_at' => $matched['tested_at'] ?? null,
                 'evaluation_label' => $matched['evaluation_label'] ?? '',
                 'passed' => $matched['passed'] ?? null,
+                // Semua tes hari itu (bukan cuma yang terpilih sebagai status resmi) —
+                // supaya tes di awal shift tidak "hilang" kalau ada tes lain
+                // (mis. jam kritis) di hari yang sama. $candidates sudah terurut
+                // naik oleh ORDER BY p.tested_at di loadPvtBySid().
+                'pvt_history' => $candidates,
             ]);
         }
 
@@ -970,6 +1073,41 @@ final class SportEvaluationPvtDashboardService
             'false_starts' => $row['false_starts'] === null ? '' : (string) $row['false_starts'],
             'tested_at' => $this->formatDateTime((string) ($row['tested_at'] ?? '')),
             'evaluation_label' => $evalLabel !== '' ? $evalLabel : '-',
+            'pvt_count' => count($row['pvt_history'] ?? []),
+            'pvt_history' => array_map(
+                fn (array $pvt): array => $this->presentPvtAttempt($pvt),
+                $row['pvt_history'] ?? [],
+            ),
+        ];
+    }
+
+    /**
+     * Satu baris riwayat tes PVT hari itu (dipakai modal "Riwayat Tes" di
+     * dashboard) — supaya tes yang kalah dari matchPvtForCheckin() (mis. tes
+     * awal shift yang tertimpa tes jam kritis) tetap bisa dilihat, bukan hilang.
+     *
+     * @param  array<string, mixed>  $pvt
+     * @return array<string, mixed>
+     */
+    private function presentPvtAttempt(array $pvt): array
+    {
+        $status = $this->resolvePvtStatus($pvt);
+        $evalLabel = trim((string) ($pvt['evaluation_label'] ?? ''));
+        $statusLabel = match ($status) {
+            'lulus' => 'Lulus',
+            'tidak_lulus' => 'Tidak lulus',
+            default => 'Belum tes',
+        };
+
+        return [
+            'tested_at' => $this->formatDateTime((string) ($pvt['tested_at'] ?? '')),
+            'status' => $status,
+            'status_label' => $statusLabel,
+            'evaluation_label' => $evalLabel !== '' ? $evalLabel : '-',
+            'mean_rt_ms' => $pvt['mean_rt_ms'] === null ? '' : (string) $pvt['mean_rt_ms'],
+            'median_rt_ms' => $pvt['median_rt_ms'] === null ? '' : (string) $pvt['median_rt_ms'],
+            'lapses' => $pvt['lapses'] === null ? '' : (string) $pvt['lapses'],
+            'false_starts' => $pvt['false_starts'] === null ? '' : (string) $pvt['false_starts'],
         ];
     }
 

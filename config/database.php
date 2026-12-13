@@ -221,6 +221,13 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // Kosong = tidak kirim SET time_zone sama sekali (perilaku lama, tidak berubah).
+            // Isi mis. "+00:00" atau "+08:00" kalau ketahuan sesi MySQL BeWell TIDAK
+            // sama dengan app.timezone (Asia/Makassar) — lihat SportEvaluationPvtDashboardService
+            // (testedAtInDates()) yang saat ini harus MENEBAK UTC-vs-lokal karena
+            // tested_at disimpan naive (tanpa offset). Baru bisa dipastikan nilainya
+            // setelah server production bisa diakses.
+            'timezone' => env('BEWELL_DB_TIMEZONE'),
             // Fail-fast: jangan biarkan PHP menunggu default TCP timeout (bisa 504).
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),

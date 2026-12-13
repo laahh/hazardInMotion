@@ -31,6 +31,16 @@ final class SportEvaluationPvtDashboardController extends Controller
         return response()->json($this->service->datatable($request));
     }
 
+    /**
+     * Halaman bukti selisih jam server BeWell vs app ini — dibuka manual
+     * setelah deploy (tunnel bewell_db tidak hidup dari dev), hasilnya
+     * discreenshot/copy lalu dikirim untuk menentukan BEWELL_DB_TIMEZONE.
+     */
+    public function timeDiagnostic(): View
+    {
+        return view('evaluasi-well.pvt.time-diagnostic', $this->service->timeDiagnostic());
+    }
+
     public function export(Request $request): JsonResponse
     {
         try {
@@ -53,6 +63,7 @@ final class SportEvaluationPvtDashboardController extends Controller
                 'False Starts',
                 'Jam Tes PVT',
                 'Label Evaluasi',
+                'Jumlah Tes Hari Itu',
             ]);
             $sheet = $spreadsheet->getActiveSheet();
 
@@ -75,6 +86,7 @@ final class SportEvaluationPvtDashboardController extends Controller
                     $row['false_starts'],
                     $row['tested_at'],
                     $row['evaluation_label'],
+                    $row['pvt_count'],
                 ], null, 'A'.$rowNum);
                 $rowNum++;
             }

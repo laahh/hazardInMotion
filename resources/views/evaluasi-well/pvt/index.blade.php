@@ -151,6 +151,35 @@
     var exportBtn = document.querySelector('#pvt-export-btn');
     var totalBadge = document.querySelector('#pvt-total-badge');
     var tableEl = document.querySelector('#pvtOperatorsTable');
+    var pvtHistoryMap = {};
+    var pvtHistoryModalEl = document.querySelector('#pvtHistoryModal');
+    var pvtHistoryListEl = document.querySelector('#pvtHistoryList');
+
+    function renderPvtHistoryModal(history) {
+        if (!pvtHistoryListEl) return;
+        pvtHistoryListEl.innerHTML = '';
+        (history || []).forEach(function (item, index) {
+            var li = document.createElement('li');
+            li.className = 'list-group-item d-flex justify-content-between align-items-center gap-12';
+            li.innerHTML = '<div>'
+                + '<div class="fw-semibold text-sm">Tes ke-' + (index + 1) + '</div>'
+                + '<div class="text-xs text-secondary-light">' + escapeHtml(item.tested_at || '-') + '</div>'
+                + '</div>'
+                + badgeHtml(item.status, item.status_label || '-');
+            pvtHistoryListEl.appendChild(li);
+        });
+        if (pvtHistoryModalEl && window.bootstrap) {
+            window.bootstrap.Modal.getOrCreateInstance(pvtHistoryModalEl).show();
+        }
+    }
+
+    if (tableEl) {
+        tableEl.addEventListener('click', function (event) {
+            var btn = event.target.closest('.js-pvt-history-btn');
+            if (!btn) return;
+            renderPvtHistoryModal(pvtHistoryMap[btn.getAttribute('data-id')] || []);
+        });
+    }
 
     if (window.jQuery) {
         window.jQuery('.js-pvt-searchable').each(function () {
@@ -372,8 +401,17 @@
                 className: 'text-center',
                 render: function (data, type, row) {
                     if (type !== 'display') return data;
+                    pvtHistoryMap[row.id] = row.pvt_history || [];
                     var sudah = row.pvt_status !== 'belum';
-                    return badgeHtml(sudah ? 'lulus' : 'belum', sudah ? 'Sudah' : 'Belum');
+                    var html = badgeHtml(sudah ? 'lulus' : 'belum', sudah ? 'Sudah' : 'Belum');
+                    var count = Number(row.pvt_count || 0);
+                    if (count > 1) {
+                        html += ' <button type="button" class="js-pvt-history-btn btn btn-link btn-sm p-0 ms-4 align-baseline" '
+                            + 'data-id="' + row.id + '" title="Lihat riwayat ' + count + ' tes hari ini">'
+                            + '<span class="badge bg-neutral-200 text-secondary-light rounded-pill">&times;' + count + '</span>'
+                            + '</button>';
+                    }
+                    return html;
                 }
             },
             {
@@ -713,6 +751,21 @@
         </thead>
         <tbody></tbody>
       </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="pvtHistoryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title mb-0">Riwayat Tes PVT Hari Ini</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-sm text-secondary-light mb-12">Status Lulus/Tidak lulus di tabel memakai tes TERAKHIR hari itu. Semua tes lain tetap tercatat di bawah ini.</p>
+        <ul class="list-group" id="pvtHistoryList"></ul>
+      </div>
     </div>
   </div>
 </div>
