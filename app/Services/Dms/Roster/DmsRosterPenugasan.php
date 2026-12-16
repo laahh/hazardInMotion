@@ -17,7 +17,12 @@ use Illuminate\Support\Facades\Schema;
  * Alur di DmsRosterMasterService::simpan():
  *   pisah($rows)            → null bila bukan format Tim Safety (tanpa kolom "Isi");
  *                             selain itu baris Shift saja (kolom Isi dibuang) untuk
- *                             bacaSheet + penugasan mentah per SID per urutan hari
+ *                             bacaSheet + penugasan mentah per SID per urutan hari per slot
+ *
+ * Satu hari bisa beberapa lokasi: tiap orang punya slot bernomor
+ * ("Lokasi 1"/"Yang dicek 1", "Lokasi 2"/"Yang dicek 2", …), satu baris
+ * tabel per slot terisi. Label tanpa nomor ("Lokasi") = slot 1, sehingga
+ * file template versi pertama tetap terbaca.
  *   cocokkan($mentah, $hasil) → validasi terhadap jadwal hasil bacaSheet
  *   simpan($uploadId, ...)  → insert, di dalam transaksi upload
  */
@@ -25,15 +30,26 @@ final class DmsRosterPenugasan
 {
     public const TABEL = 'dms_roster_master_penugasan';
 
-    public const MAKS_LOKASI = 150;
+    /** Panjang total isi sel sesudah dirapikan (semua item digabung "; "). */
+    public const MAKS_LOKASI = 500;
 
     public const MAKS_CEK = 500;
+
+    /** Panjang satu item (satu lokasi / satu hal yang dicek). */
+    public const MAKS_ITEM = 150;
+
+    /** Item per sel (dipisah ; , atau baris baru). */
+    public const MAKS_JUMLAH_ITEM = 10;
+
+    /** Pemisah item saat disimpan. */
+    public const PEMISAH = '; ';
 
     private const MAKS_GALAT = 50;
 
     /**
      * @param  list<list<mixed>>  $rows
-     * @return array{rows: list<list<mixed>>, mentah: array<string, array<int, array{baris:int, lokasi?:string, cek?:string}>>, galat: list<string>}|null
+     * @return array{rows: list<list<mixed>>, mentah: array<string, array<int, array<int, array{baris:int, lokasi?:string, cek?:string}>>>, galat: list<string>}|null
+     *         mentah[sid][urutan hari][slot]
      */
     public static function pisah(array $rows): ?array
     {
@@ -43,14 +59,11 @@ final class DmsRosterPenugasan
             return null;
         }
 
-        $label = [
-            mb_strtolower(DmsRosterTimSafetyTemplate::BARIS_LOKASI) => 'lokasi',
-            mb_strtolower(DmsRosterTimSafetyTemplate::BARIS_CEK) => 'cek',
-        ];
         $keluar = [];
         $mentah = [];
         $galat = [];
         $sidKini = null;
+        $barisSid = 0;
         $buang = static function (array $r) use ($kolIsi): array {
             array_splice($r, $kolIsi, 1);
 
@@ -63,11 +76,12 @@ final class DmsRosterPenugasan
                 continue;
             }
             $sid = mb_strtoupper(trim((string) ($row[$kolSid] ?? '')));
-            $jenis = $label[mb_strtolower(trim((string) ($row[$kolIsi] ?? '')))] ?? null;
+            [$jenis, $slot] = self::label((string) ($row[$kolIsi] ?? ''));
             if ($jenis === null) {
                 // Baris Shift (atau baris tanpa label): ikut dibaca sebagai roster.
                 if ($sid !== '') {
                     $sidKini = $sid;
+                    $barisSid = $i + 1;
                 }
                 $keluar[] = $buang($row);
 
@@ -75,7 +89,7 @@ final class DmsRosterPenugasan
             }
 
             for ($c = $kolIsi + 1; $c < count($row); $c++) {
-                $isi = trim(preg_replace('/\s+/u', ' ', (string) ($row[$c] ?? '')) ?? '');
+                $isi = implode(self::PEMISAH, self::item((string) ($row[$c] ?? '')));
                 if ($isi === '') {
                     continue;
                 }
@@ -84,7 +98,7 @@ final class DmsRosterPenugasan
                     break;
                 }
                 $urutan = $c - $kolIsi - 1;
-                $mentah[$sidKini][$urutan] = ($mentah[$sidKini][$urutan] ?? ['baris' => $i + 1]) + [$jenis => $isi];
+                $mentah[$sidKini][$urutan][$slot] = ($mentah[$sidKini][$urutan][$slot] ?? ['baris' => $i + 1]) + [$jenis => $isi];
             }
             if (count($galat) >= self::MAKS_GALAT) {
                 break;
@@ -97,11 +111,11 @@ final class DmsRosterPenugasan
     /**
      * Cocokkan penugasan mentah dengan hasil bacaSheet(): tanggal per urutan
      * kolom hari, SID harus ada, hari itu harus hari kerja (jam masuk ada,
-     * atau KG), panjang teks dibatasi.
+     * atau KG), panjang teks dibatasi. Satu baris hasil per slot terisi.
      *
-     * @param  array<string, array<int, array{baris:int, lokasi?:string, cek?:string}>>  $mentah
+     * @param  array<string, array<int, array<int, array{baris:int, lokasi?:string, cek?:string}>>>  $mentah
      * @param  array{tanggal: list<string>, karyawan: list<array{sid:string, jadwal: array<string, array{kode:string}>}>}  $hasil
-     * @return array{galat: list<string>, baris: list<array{kode_sid:string, tanggal:string, lokasi:?string, yang_dicek:?string}>}
+     * @return array{galat: list<string>, baris: list<array{kode_sid:string, tanggal:string, urutan:int, lokasi:?string, yang_dicek:?string}>}
      */
     public static function cocokkan(array $mentah, array $hasil): array
     {
@@ -112,22 +126,31 @@ final class DmsRosterPenugasan
         $galat = [];
         $baris = [];
         foreach ($mentah as $sid => $perHari) {
-            foreach ($perHari as $urutan => $p) {
+            foreach ($perHari as $urutan => $perSlot) {
+                ksort($perSlot);
                 $tgl = $hasil['tanggal'][$urutan] ?? null;
-                $lokasi = $p['lokasi'] ?? null;
-                $cek = $p['cek'] ?? null;
-                $pesan = self::galatSatu((string) $sid, $tgl, $jadwal, $lokasi, $cek);
-                if ($pesan !== null) {
-                    $galat[] = 'Baris '.$p['baris'].' ('.$sid.($tgl ? ' '.CarbonImmutable::parse($tgl)->format('d/m/Y') : '').'): '.$pesan;
-                    if (count($galat) >= self::MAKS_GALAT) {
-                        $galat[] = 'Pemeriksaan penugasan dihentikan setelah '.self::MAKS_GALAT.' kesalahan.';
+                $tempat = static fn (int $b, int $slot): string => 'Baris '.$b.' ('.$sid
+                    .($tgl ? ' '.CarbonImmutable::parse($tgl)->format('d/m/Y') : '').', slot '.$slot.'): ';
+                $pesanHari = self::galatHari((string) $sid, $tgl, $jadwal);
+                foreach ($perSlot as $slot => $p) {
+                    $lokasi = $p['lokasi'] ?? null;
+                    $cek = $p['cek'] ?? null;
+                    $pesan = $pesanHari ?? self::galatIsi($slot, $lokasi, $cek);
+                    if ($pesan !== null) {
+                        $galat[] = $tempat($p['baris'], $slot).$pesan;
+                        if (count($galat) >= self::MAKS_GALAT) {
+                            $galat[] = 'Pemeriksaan penugasan dihentikan setelah '.self::MAKS_GALAT.' kesalahan.';
 
-                        return ['galat' => $galat, 'baris' => []];
+                            return ['galat' => $galat, 'baris' => []];
+                        }
+                        if ($pesanHari !== null) {
+                            break;  // satu pesan per hari cukup bila harinya sendiri salah
+                        }
+
+                        continue;
                     }
-
-                    continue;
+                    $baris[] = ['kode_sid' => (string) $sid, 'tanggal' => (string) $tgl, 'urutan' => $slot, 'lokasi' => $lokasi, 'yang_dicek' => $cek];
                 }
-                $baris[] = ['kode_sid' => (string) $sid, 'tanggal' => (string) $tgl, 'lokasi' => $lokasi, 'yang_dicek' => $cek];
             }
         }
 
@@ -140,7 +163,7 @@ final class DmsRosterPenugasan
     }
 
     /**
-     * @param  list<array{kode_sid:string, tanggal:string, lokasi:?string, yang_dicek:?string}>  $baris
+     * @param  list<array{kode_sid:string, tanggal:string, urutan:int, lokasi:?string, yang_dicek:?string}>  $baris
      */
     public static function simpan(int $uploadId, array $baris): void
     {
@@ -162,7 +185,7 @@ final class DmsRosterPenugasan
     /**
      * @param  array<string, array<string, array{kode:string}>>  $jadwal
      */
-    private static function galatSatu(string $sid, ?string $tgl, array $jadwal, ?string $lokasi, ?string $cek): ?string
+    private static function galatHari(string $sid, ?string $tgl, array $jadwal): ?string
     {
         if ($tgl === null) {
             return 'penugasan di luar kolom tanggal.';
@@ -178,14 +201,73 @@ final class DmsRosterPenugasan
         if ($jamMasuk === null && $kode !== DmsRosterMasterService::KODE_KEGIATAN) {
             return 'Lokasi / Yang dicek diisi, tetapi shift hari itu "'.$kode.'" (bukan hari kerja).';
         }
-        if ($lokasi !== null && mb_strlen($lokasi) > self::MAKS_LOKASI) {
-            return 'Lokasi lebih dari '.self::MAKS_LOKASI.' karakter.';
+
+        return null;
+    }
+
+    private static function galatIsi(int $slot, ?string $lokasi, ?string $cek): ?string
+    {
+        if ($lokasi === null && $slot > 1) {
+            return '"Yang dicek '.$slot.'" diisi tetapi "Lokasi '.$slot.'" kosong.';
         }
-        if ($cek !== null && mb_strlen($cek) > self::MAKS_CEK) {
-            return 'Yang dicek lebih dari '.self::MAKS_CEK.' karakter.';
+        foreach (['Lokasi' => [$lokasi, self::MAKS_LOKASI], 'Yang dicek' => [$cek, self::MAKS_CEK]] as $nama => [$isi, $maks]) {
+            if ($isi === null) {
+                continue;
+            }
+            $item = explode(self::PEMISAH, $isi);
+            if (count($item) > self::MAKS_JUMLAH_ITEM) {
+                return $nama.' '.$slot.' berisi '.count($item).' item, maksimal '.self::MAKS_JUMLAH_ITEM.'.';
+            }
+            foreach ($item as $satu) {
+                if (mb_strlen($satu) > self::MAKS_ITEM) {
+                    return $nama.' '.$slot.' "'.mb_substr($satu, 0, 30).'…" lebih dari '.self::MAKS_ITEM.' karakter.';
+                }
+            }
+            if (mb_strlen($isi) > $maks) {
+                return $nama.' '.$slot.' total lebih dari '.$maks.' karakter.';
+            }
         }
 
         return null;
+    }
+
+    /**
+     * Label kolom "Isi" → [jenis, slot]: "Lokasi 2" → ['lokasi', 2],
+     * "Yang dicek" → ['cek', 1]; "Shift" / lainnya → [null, 0].
+     *
+     * @return array{0:?string, 1:int}
+     */
+    private static function label(string $teks): array
+    {
+        $pola = '/^('.preg_quote(mb_strtolower(DmsRosterTimSafetyTemplate::BARIS_LOKASI), '/')
+            .'|'.preg_quote(mb_strtolower(DmsRosterTimSafetyTemplate::BARIS_CEK), '/').')\s*(\d{0,2})$/u';
+        if (preg_match($pola, mb_strtolower(trim(preg_replace('/\s+/u', ' ', $teks) ?? '')), $m) !== 1) {
+            return [null, 0];
+        }
+        $slot = max(1, (int) ($m[2] ?: 1));
+
+        return [$m[1] === mb_strtolower(DmsRosterTimSafetyTemplate::BARIS_LOKASI) ? 'lokasi' : 'cek', $slot];
+    }
+
+    /**
+     * Pecah isi satu sel menjadi daftar item: pemisah titik koma, koma, atau
+     * baris baru (Alt+Enter di Excel / Ctrl+Enter di Google Sheets). Dropdown
+     * multi-pilih Google Sheets menulis "A, B", jadi ikut terbaca. Item kosong
+     * dan duplikat (beda huruf besar/kecil) dibuang, urutan dipertahankan.
+     *
+     * @return list<string>
+     */
+    public static function item(string $isi): array
+    {
+        $hasil = [];
+        foreach (preg_split('/[;,\r\n]+/u', $isi) ?: [] as $bagian) {
+            $bagian = trim(preg_replace('/\s+/u', ' ', $bagian) ?? '');
+            if ($bagian !== '' && ! isset($hasil[mb_strtolower($bagian)])) {
+                $hasil[mb_strtolower($bagian)] = $bagian;
+            }
+        }
+
+        return array_values($hasil);
     }
 
     /**

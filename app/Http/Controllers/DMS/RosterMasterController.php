@@ -91,13 +91,16 @@ final class RosterMasterController extends Controller
         }
 
         try {
+            // Setahun × 10 slot (21 baris per orang) ±30 detik & ±320 MB.
             @ini_set('memory_limit', '1024M');
+            @set_time_limit(300);
             $writer = new Xlsx($template->buat(
                 $dari,
                 $sampai,
                 $karyawan,
                 array_values((array) config('dms_roster.tim_safety.lokasi', [])),
                 array_values((array) config('dms_roster.tim_safety.cek', [])),
+                (int) config('dms_roster.tim_safety.slot_lokasi', DmsRosterTimSafetyTemplate::SLOT_BAWAAN),
             ));
         } catch (\InvalidArgumentException $e) {
             return $kembali->with('error', 'Template tidak dibuat: '.$e->getMessage());

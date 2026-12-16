@@ -193,15 +193,17 @@
             <table>
               <thead><tr><th>SID / Nama</th><th>Isi</th><th>01</th><th>02</th><th>03</th></tr></thead>
               <tbody>
-                <tr><td rowspan="3">Per orang<br>3 baris</td><td class="rup-format__isi">Shift</td><td>D1</td><td>D2</td><td>OFF</td></tr>
-                <tr><td class="rup-format__isi">Lokasi</td><td>Pit BMO 1</td><td>Jalan hauling</td><td></td></tr>
-                <tr><td class="rup-format__isi">Yang dicek</td><td>Pemeriksaan APD</td><td>Rambu &amp; tanggul</td><td></td></tr>
+                <tr><td rowspan="5">Per orang</td><td class="rup-format__isi">Shift</td><td>D1</td><td>D2</td><td>OFF</td></tr>
+                <tr><td class="rup-format__isi">Lokasi 1</td><td>Pit BMO 1</td><td>Jalan hauling</td><td></td></tr>
+                <tr><td class="rup-format__isi">Yang dicek 1</td><td>Pemeriksaan APD</td><td>Rambu &amp; tanggul</td><td></td></tr>
+                <tr><td class="rup-format__isi">Lokasi 2</td><td>Workshop</td><td></td><td></td></tr>
+                <tr><td class="rup-format__isi">Yang dicek 2</td><td>Housekeeping</td><td></td><td></td></tr>
               </tbody>
             </table>
           </div>
 
           <div class="rup-aksi">
-            <span class="text-xs text-secondary-light">Lokasi &amp; Yang dicek: dropdown dari sheet <b>Master</b> di Excel (boleh ditambah) atau ketik bebas. Hanya untuk hari kerja.</span>
+            <span class="text-xs text-secondary-light">Satu hari bisa {{ (int) config('dms_roster.tim_safety.slot_lokasi', 3) }} lokasi: isi <b>Lokasi 1, 2, 3</b> beserta <b>Yang dicek</b>-nya. Dropdown dari sheet <b>Master</b> atau ketik bebas; hanya untuk hari kerja.</span>
             <button type="submit" class="btn btn-outline-primary-600 radius-8 d-inline-flex align-items-center gap-2">
               <iconify-icon icon="solar:file-download-bold"></iconify-icon>Download template Tim Safety
             </button>

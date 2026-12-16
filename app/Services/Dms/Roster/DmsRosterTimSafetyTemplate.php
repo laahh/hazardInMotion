@@ -20,11 +20,12 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  * Template Excel "Roster & Penugasan Tim Safety".
  *
  * Sama dengan template Master Roster (kolom identitas, baris 4 tanggal asli,
- * kode D1–N7/OFF/…), ditambah kolom "Isi" dan TIGA baris per orang:
- *   Shift      kode roster per tanggal (dibaca seperti template biasa)
- *   Lokasi     ke mana orang itu ditugaskan hari itu
- *   Yang dicek apa yang harus diperiksa hari itu
- * Kolom identitas digabung (merge) tiga baris, jadi SID hanya ada di baris
+ * kode D1–N7/OFF/…), ditambah kolom "Isi" dan per orang 1 + 2×slot baris:
+ *   Shift           kode roster per tanggal (dibaca seperti template biasa)
+ *   Lokasi n        lokasi ke-n yang dikunjungi hari itu
+ *   Yang dicek n    apa yang harus diperiksa di lokasi ke-n
+ * (n = 1 … slot; satu hari bisa beberapa lokasi, masing-masing dropdown biasa.)
+ * Kolom identitas digabung (merge) setinggi blok, jadi SID hanya ada di baris
  * Shift. Dropdown Lokasi / Yang dicek membaca sheet "Master" (boleh ditambah
  * user, dan sel tetap boleh diketik bebas). Pembacaan balik: DmsRosterPenugasan.
  */
@@ -40,6 +41,12 @@ final class DmsRosterTimSafetyTemplate
 
     /** Batas baris sheet Master yang dibaca dropdown. */
     private const MAKS_MASTER = 500;
+
+    /** Slot lokasi per hari bila config dms_roster.tim_safety.slot_lokasi kosong. */
+    public const SLOT_BAWAAN = 3;
+
+    /** Batas atas slot (kolom urutan di DB = tinyint, dan blok tetap terbaca). */
+    public const SLOT_MAKS = 10;
 
     /** Blok orang kosong di bawah daftar, untuk menambah personil manual. */
     private const BLOK_CADANGAN = 5;
@@ -58,9 +65,11 @@ final class DmsRosterTimSafetyTemplate
      * @param  list<array{sid:string,nama:string,perusahaan:string,jabatan:string,site:string}>  $karyawan
      * @param  list<string>  $lokasi  isi awal sheet Master kolom Lokasi
      * @param  list<string>  $cek  isi awal sheet Master kolom Yang dicek
+     * @param  int  $slot  jumlah pasangan Lokasi / Yang dicek per hari
      */
-    public function buat(CarbonImmutable $dari, CarbonImmutable $sampai, array $karyawan, array $lokasi, array $cek): Spreadsheet
+    public function buat(CarbonImmutable $dari, CarbonImmutable $sampai, array $karyawan, array $lokasi, array $cek, int $slot = self::SLOT_BAWAAN): Spreadsheet
     {
+        $slot = max(1, min(self::SLOT_MAKS, $slot));
         $awal = $dari->startOfMonth();
         $akhir = $sampai->endOfMonth()->startOfDay();
         if ($akhir->lt($awal)) {
@@ -85,9 +94,10 @@ final class DmsRosterTimSafetyTemplate
         $this->judulKolom($sh, $awal, $jumlahHari, $kolIsi, $kolHari1);
 
         $blok = count($karyawan) + self::BLOK_CADANGAN;
-        $barisAkhir = 6 + $blok * 3;
+        $tinggi = 1 + 2 * $slot;
+        $barisAkhir = 6 + $blok * $tinggi;
         foreach (range(0, $blok - 1) as $i) {
-            $this->blokOrang($sh, 7 + $i * 3, $i, $karyawan[$i] ?? null, $kolIsi, $hari1, $hariN);
+            $this->blokOrang($sh, 7 + $i * $tinggi, $i, $karyawan[$i] ?? null, $slot, $kolIsi, $hari1, $hariN);
         }
 
         // Area identitas & kolom Isi.
@@ -128,7 +138,7 @@ final class DmsRosterTimSafetyTemplate
         $sh->setCellValue('A1', 'ROSTER & PENUGASAN TIM SAFETY OPERATIONS');
         $sh->getStyle('A1')->getFont()->setBold(true)->setSize(16)->getColor()->setRGB(self::NAVY);
         $sh->setCellValue('A2', 'Periode: '.$awal->format('d/m/Y').' s/d '.$akhir->format('d/m/Y')
-            .' · per orang 3 baris: Shift, Lokasi, Yang dicek');
+            .' · per orang: Shift, lalu pasangan Lokasi n + Yang dicek n (satu hari bisa beberapa lokasi)');
         $sh->mergeCells('A1:J1');
         $sh->mergeCells('A2:J2');
         $sh->getStyle('A2')->getFont()->setItalic(true)->getColor()->setRGB('595959');
@@ -196,12 +206,13 @@ final class DmsRosterTimSafetyTemplate
     }
 
     /**
-     * Satu orang = 3 baris mulai $r. $k null = blok kosong cadangan.
+     * Satu orang = 1 + 2×$slot baris mulai $r. $k null = blok kosong cadangan.
      *
      * @param  array{sid:string,nama:string,perusahaan:string,jabatan:string,site:string}|null  $k
      */
-    private function blokOrang(Worksheet $sh, int $r, int $i, ?array $k, int $kolIsi, string $hari1, string $hariN): void
+    private function blokOrang(Worksheet $sh, int $r, int $i, ?array $k, int $slot, int $kolIsi, string $hari1, string $hariN): void
     {
+        $akhir = $r + 2 * $slot;
         if ($k !== null) {
             $sh->setCellValue('A'.$r, $i + 1);
             $sh->setCellValueExplicit('B'.$r, $k['sid'], DataType::TYPE_STRING);
@@ -209,14 +220,12 @@ final class DmsRosterTimSafetyTemplate
         }
         $sh->setCellValue('I'.$r, '=IF(OR(G'.$r.'="",H'.$r.'=""),"",ROUND(MOD(H'.$r.'-G'.$r.',1)*24,2))');
         foreach (range(1, count(self::IDENTITAS)) as $c) {
-            $sh->mergeCells($this->k($c).$r.':'.$this->k($c).($r + 2));
+            $sh->mergeCells($this->k($c).$r.':'.$this->k($c).$akhir);
         }
 
         $isi = $this->k($kolIsi);
-        foreach ([self::BARIS_SHIFT, self::BARIS_LOKASI, self::BARIS_CEK] as $j => $label) {
-            $sh->setCellValue($isi.($r + $j), $label);
-        }
-        $sh->getStyle($isi.$r.':'.$isi.($r + 2))->applyFromArray([
+        $sh->setCellValue($isi.$r, self::BARIS_SHIFT);
+        $sh->getStyle($isi.$r.':'.$isi.$akhir)->applyFromArray([
             'font' => ['bold' => true, 'size' => 9, 'color' => ['rgb' => self::NAVY]],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'EEF2FF']],
         ]);
@@ -234,25 +243,29 @@ final class DmsRosterTimSafetyTemplate
             ->setFormula1('"'.implode(',', array_keys(DmsRosterMasterService::KODE)).'"');
         $sh->setDataValidation($shift, $v);
 
-        // Baris Lokasi & Yang dicek: dropdown dari sheet Master, tetap boleh diketik bebas.
-        foreach ([1 => ['A', 'Lokasi'], 2 => ['B', 'Yang dicek']] as $j => [$kolMaster, $nama]) {
-            $area = $hari1.($r + $j).':'.$hariN.($r + $j);
-            $sh->getStyle($area)->applyFromArray([
-                'font' => ['size' => 8, 'color' => ['rgb' => '334155']],
-                'alignment' => ['wrapText' => true, 'vertical' => Alignment::VERTICAL_TOP],
-            ]);
-            $d = new DataValidation();
-            $d->setType(DataValidation::TYPE_LIST)->setAllowBlank(true)->setShowDropDown(true)
-                ->setErrorStyle(DataValidation::STYLE_INFORMATION)->setShowErrorMessage(true)
-                ->setErrorTitle($nama.' di luar daftar')
-                ->setError('Isian ini tidak ada di sheet Master. Tetap dipakai apa adanya; tambahkan ke sheet Master bila sering dipakai.')
-                ->setFormula1('Master!$'.$kolMaster.'$2:$'.$kolMaster.'$'.self::MAKS_MASTER);
-            $sh->setDataValidation($area, $d);
+        // Pasangan Lokasi n / Yang dicek n: dropdown dari sheet Master, tetap boleh diketik bebas.
+        for ($n = 1; $n <= $slot; $n++) {
+            foreach ([[self::BARIS_LOKASI, 'A', 'FFFFFF'], [self::BARIS_CEK, 'B', 'F8FAFC']] as $j => [$nama, $kolMaster, $latar]) {
+                $baris = $r + 2 * ($n - 1) + 1 + $j;
+                $sh->setCellValue($isi.$baris, $nama.' '.$n);
+                $area = $hari1.$baris.':'.$hariN.$baris;
+                $sh->getStyle($area)->applyFromArray([
+                    'font' => ['size' => 8, 'color' => ['rgb' => $j === 0 ? '0F172A' : '475569'], 'bold' => $j === 0],
+                    'alignment' => ['wrapText' => true, 'vertical' => Alignment::VERTICAL_TOP],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $latar]],
+                ]);
+                $d = new DataValidation();
+                $d->setType(DataValidation::TYPE_LIST)->setAllowBlank(true)->setShowDropDown(true)
+                    ->setErrorStyle(DataValidation::STYLE_INFORMATION)->setShowErrorMessage(true)
+                    ->setErrorTitle($nama.' di luar daftar')
+                    ->setError('Isian ini tidak ada di sheet Master. Klik OK untuk tetap memakainya.')
+                    ->setFormula1('Master!$'.$kolMaster.'$2:$'.$kolMaster.'$'.self::MAKS_MASTER);
+                $sh->setDataValidation($area, $d);
+                $sh->getRowDimension($baris)->setRowHeight(24);
+            }
         }
-        $sh->getRowDimension($r + 1)->setRowHeight(24);
-        $sh->getRowDimension($r + 2)->setRowHeight(24);
         // Garis tebal pemisah antar orang.
-        $sh->getStyle('A'.($r + 2).':'.$hariN.($r + 2))->getBorders()->getBottom()
+        $sh->getStyle('A'.$akhir.':'.$hariN.$akhir)->getBorders()->getBottom()
             ->setBorderStyle(Border::BORDER_MEDIUM)->getColor()->setRGB('94A3B8');
     }
 
@@ -272,12 +285,14 @@ final class DmsRosterTimSafetyTemplate
         }
         $m->setCellValue('D2', 'Tambah / ubah daftar di kolom A (Lokasi) dan B (Yang dicek), mulai baris 2 tanpa baris kosong di tengah.');
         $m->setCellValue('D3', 'Dropdown di sheet Roster membaca baris 2–'.self::MAKS_MASTER.'. Isian di luar daftar tetap boleh diketik.');
+        $m->setCellValue('D4', 'Jangan pakai koma atau titik koma di dalam satu nama: keduanya dibaca sebagai pemisah antar-item.');
+        $m->setCellValue('D5', 'Satu hari banyak lokasi: pakai baris Lokasi 1, Lokasi 2, Lokasi 3 … di sheet Roster (masing-masing dengan Yang dicek-nya).');
         $m->getStyle('A1:B1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::NAVY]],
         ]);
         $m->getStyle('D1')->getFont()->setBold(true);
-        $m->getStyle('D2:D3')->getFont()->setItalic(true)->getColor()->setRGB('595959');
+        $m->getStyle('D2:D5')->getFont()->setItalic(true)->getColor()->setRGB('595959');
         $m->getColumnDimension('A')->setWidth(28);
         $m->getColumnDimension('B')->setWidth(38);
         $m->getColumnDimension('C')->setWidth(3);
@@ -289,9 +304,12 @@ final class DmsRosterTimSafetyTemplate
         $p = $buku->createSheet()->setTitle('Petunjuk');
         $p->fromArray([
             ['Petunjuk pengisian Roster & Penugasan Tim Safety'],
-            ['1. Setiap orang punya 3 baris. Baris "Shift" diisi kode roster (D1–D13, N1–N7, OFF, CT, S, I, KG) seperti template roster biasa.'],
-            ['2. Baris "Lokasi" = ke mana orang itu ditugaskan pada tanggal itu; baris "Yang dicek" = apa yang harus diperiksa.'],
-            ['   Pilih dari dropdown (daftar di sheet Master) atau ketik sendiri. Beberapa item boleh dipisah titik koma, mis. "Pemeriksaan APD; Housekeeping".'],
+            ['1. Setiap orang punya satu baris "Shift" lalu beberapa pasangan baris "Lokasi n" + "Yang dicek n". Baris Shift diisi kode roster (D1–D13, N1–N7, OFF, CT, S, I, KG) seperti template roster biasa.'],
+            ['2. SATU HARI BISA BANYAK LOKASI: di kolom tanggal yang sama, isi Lokasi 1 untuk lokasi pertama, Lokasi 2 untuk lokasi kedua, dan seterusnya.'],
+            ['   Di bawah tiap lokasi, "Yang dicek n" = apa yang harus diperiksa di lokasi itu. Contoh tanggal 05: Lokasi 1 = Pit / front loading, Yang dicek 1 = Pemeriksaan APD;'],
+            ['   Lokasi 2 = Workshop, Yang dicek 2 = Housekeeping. Slot yang tidak dipakai biarkan kosong.'],
+            ['   Pilih dari dropdown (daftar di sheet Master) atau ketik sendiri. Bila satu lokasi perlu beberapa hal dicek, tulis dalam satu sel dipisah titik koma,'],
+            ['   mis. "Pemeriksaan APD; Housekeeping" (maks '.DmsRosterPenugasan::MAKS_JUMLAH_ITEM.' item per sel, '.DmsRosterPenugasan::MAKS_ITEM.' karakter per item). "Yang dicek n" tanpa "Lokasi n" (n ≥ 2) ditolak.'],
             ['3. Lokasi / Yang dicek hanya boleh diisi pada hari kerja (D1–D13, N1–N7, KG). Isian pada hari OFF/CT/S/I atau shift kosong ditolak saat upload.'],
             ['4. Jangan ubah judul kolom, label kolom "Isi", dan jangan pisahkan sel identitas yang digabung. Menambah orang: pakai blok kosong di bawah, isi SID di baris Shift.'],
             ['5. Jam Kerja Awal / Akhir boleh kosong = ikut jam bawaan kode. Total Jam Kerja otomatis.'],
