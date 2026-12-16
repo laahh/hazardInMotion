@@ -619,8 +619,6 @@ return [
     'tim_safety' => [
         'sumber' => env('DMS_TIM_SAFETY_JSON', base_path('docs/personilohs.json')),
         'departemen' => 'SAFETY OPERATIONS',
-        // Pasangan baris "Lokasi n" + "Yang dicek n" per orang = lokasi maksimal per hari (1–10).
-        'slot_lokasi' => 10,
         'lokasi' => [
             'BMO 1', 'BMO 2', 'BMO 3', 'GMO', 'LMO', 'SMO', 'HO',
             'Pit / front loading', 'Disposal', 'Jalan hauling', 'Workshop',

@@ -82,7 +82,7 @@
         <div>
           <div class="rov-kartu__judul">Download template</div>
           <p class="rov-kartu__sub" data-rup-sub="perusahaan" @if ($tab !== 'perusahaan') hidden @endif>Pilih perusahaan → SID, nama, jabatan &amp; site karyawan aktif langsung terisi.</p>
-          <p class="rov-kartu__sub" data-rup-sub="safety" @if ($tab !== 'safety') hidden @endif>Personil Safety Operations terisi otomatis; tiap jadwal bisa diberi lokasi tugas &amp; yang harus dicek.</p>
+          <p class="rov-kartu__sub" data-rup-sub="safety" @if ($tab !== 'safety') hidden @endif>Personil Safety Operations terisi otomatis di sheet Roster; lokasi tugas &amp; yang dicek diisi di sheet Penugasan.</p>
         </div>
       </div>
     </div>
@@ -189,21 +189,20 @@
           </div>
           <span class="rup-bantu text-danger-600" data-rm-galat hidden></span>
 
-          <div class="rup-format" aria-label="Contoh isi Excel per orang">
+          <div class="rup-format" aria-label="Contoh isi sheet Penugasan">
             <table>
-              <thead><tr><th>SID / Nama</th><th>Isi</th><th>01</th><th>02</th><th>03</th></tr></thead>
+              <thead><tr><th colspan="5">Sheet 2 · Penugasan <span class="fw-normal">(sheet 1 Roster = roster biasa)</span></th></tr>
+                <tr><th>SID</th><th>Tanggal</th><th>Shift</th><th>Lokasi</th><th>Yang dicek</th></tr></thead>
               <tbody>
-                <tr><td rowspan="5">Per orang</td><td class="rup-format__isi">Shift</td><td>D1</td><td>D2</td><td>OFF</td></tr>
-                <tr><td class="rup-format__isi">Lokasi 1</td><td>Pit BMO 1</td><td>Jalan hauling</td><td></td></tr>
-                <tr><td class="rup-format__isi">Yang dicek 1</td><td>Pemeriksaan APD</td><td>Rambu &amp; tanggul</td><td></td></tr>
-                <tr><td class="rup-format__isi">Lokasi 2</td><td>Workshop</td><td></td><td></td></tr>
-                <tr><td class="rup-format__isi">Yang dicek 2</td><td>Housekeeping</td><td></td><td></td></tr>
+                <tr><td>TANEL</td><td>01/01/2027</td><td>D1</td><td>Pit BMO 1</td><td>Pemeriksaan APD</td></tr>
+                <tr><td>TANEL</td><td>01/01/2027</td><td>D1</td><td>Workshop</td><td>Housekeeping</td></tr>
+                <tr><td>TANEL</td><td>02/01/2027</td><td>D2</td><td>Jalan hauling</td><td>Rambu &amp; tanggul</td></tr>
               </tbody>
             </table>
           </div>
 
           <div class="rup-aksi">
-            <span class="text-xs text-secondary-light">Satu hari bisa {{ (int) config('dms_roster.tim_safety.slot_lokasi', 3) }} lokasi: isi <b>Lokasi 1, 2, 3</b> beserta <b>Yang dicek</b>-nya. Dropdown dari sheet <b>Master</b> atau ketik bebas; hanya untuk hari kerja.</span>
+            <span class="text-xs text-secondary-light">Satu baris = satu lokasi; sehari beberapa lokasi = beberapa baris dengan SID &amp; tanggal sama. Nama &amp; Shift otomatis dari sheet Roster. Lokasi &amp; Yang dicek: dropdown dari sheet <b>Master</b> atau ketik bebas.</span>
             <button type="submit" class="btn btn-outline-primary-600 radius-8 d-inline-flex align-items-center gap-2">
               <iconify-icon icon="solar:file-download-bold"></iconify-icon>Download template Tim Safety
             </button>

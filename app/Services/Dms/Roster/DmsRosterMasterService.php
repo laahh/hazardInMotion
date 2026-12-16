@@ -312,21 +312,14 @@ final class DmsRosterMasterService
             $reader = IOFactory::createReaderForFile($file->getRealPath());
             $reader->setReadDataOnly(true);
             // Sheet "Roster" diutamakan: user bisa menyimpan file saat sheet lain
-            // (Petunjuk / Master) sedang aktif.
+            // (Petunjuk / Penugasan / Master) sedang aktif.
             $buku = $reader->load($file->getRealPath());
             $rows = ($buku->getSheetByName('Roster') ?? $buku->getActiveSheet())->toArray(null, true, false, false);
+            // Template Tim Safety: sheet kedua "Penugasan" (lokasi & yang dicek per hari).
+            // Rumus Nama/Shift di sheet itu tidak dihitung — hanya kolom isian yang dibaca.
+            $rowsPenugasan = $buku->getSheetByName(DmsRosterTimSafetyTemplate::SHEET_PENUGASAN)?->toArray(null, false, false, false);
         } catch (Throwable $e) {
             return ['upload' => null, 'galat' => ['File tidak bisa dibaca sebagai Excel: '.$e->getMessage()]];
-        }
-
-        // Template Tim Safety (kolom "Isi", 3 baris per orang): baris Shift dibaca
-        // sebagai roster biasa, baris Lokasi / Yang dicek jadi penugasan.
-        $pisah = DmsRosterPenugasan::pisah($rows);
-        if ($pisah !== null) {
-            if ($pisah['galat'] !== []) {
-                return ['upload' => null, 'galat' => $pisah['galat']];
-            }
-            $rows = $pisah['rows'];
         }
 
         $hasil = $this->bacaSheet($rows);
@@ -335,8 +328,9 @@ final class DmsRosterMasterService
         }
 
         $penugasan = [];
-        if ($pisah !== null) {
-            $cocok = DmsRosterPenugasan::cocokkan($pisah['mentah'], $hasil);
+        if ($rowsPenugasan !== null) {
+            $baca = DmsRosterPenugasan::bacaSheet($rowsPenugasan);
+            $cocok = $baca['galat'] === [] ? DmsRosterPenugasan::cocokkan($baca['mentah'], $hasil) : $baca;
             if ($cocok['galat'] !== []) {
                 return ['upload' => null, 'galat' => $cocok['galat']];
             }
