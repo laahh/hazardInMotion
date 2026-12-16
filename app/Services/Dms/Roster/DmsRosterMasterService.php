@@ -311,14 +311,40 @@ final class DmsRosterMasterService
             @set_time_limit(300);
             $reader = IOFactory::createReaderForFile($file->getRealPath());
             $reader->setReadDataOnly(true);
-            $rows = $reader->load($file->getRealPath())->getActiveSheet()->toArray(null, true, false, false);
+            // Sheet "Roster" diutamakan: user bisa menyimpan file saat sheet lain
+            // (Petunjuk / Master) sedang aktif.
+            $buku = $reader->load($file->getRealPath());
+            $rows = ($buku->getSheetByName('Roster') ?? $buku->getActiveSheet())->toArray(null, true, false, false);
         } catch (Throwable $e) {
             return ['upload' => null, 'galat' => ['File tidak bisa dibaca sebagai Excel: '.$e->getMessage()]];
+        }
+
+        // Template Tim Safety (kolom "Isi", 3 baris per orang): baris Shift dibaca
+        // sebagai roster biasa, baris Lokasi / Yang dicek jadi penugasan.
+        $pisah = DmsRosterPenugasan::pisah($rows);
+        if ($pisah !== null) {
+            if ($pisah['galat'] !== []) {
+                return ['upload' => null, 'galat' => $pisah['galat']];
+            }
+            $rows = $pisah['rows'];
         }
 
         $hasil = $this->bacaSheet($rows);
         if ($hasil['galat'] !== []) {
             return ['upload' => null, 'galat' => $hasil['galat']];
+        }
+
+        $penugasan = [];
+        if ($pisah !== null) {
+            $cocok = DmsRosterPenugasan::cocokkan($pisah['mentah'], $hasil);
+            if ($cocok['galat'] !== []) {
+                return ['upload' => null, 'galat' => $cocok['galat']];
+            }
+            $penugasan = $cocok['baris'];
+            if ($penugasan !== [] && ! DmsRosterPenugasan::tabelAda()) {
+                return ['upload' => null, 'galat' => ['File berisi penugasan Tim Safety, tetapi tabel '.DmsRosterPenugasan::TABEL
+                    .' belum ada. Jalankan migrasi 2026_12_16_100000 dulu.']];
+            }
         }
 
         $jumlahJadwal = array_sum(array_map(static fn (array $k): int => count($k['jadwal']), $hasil['karyawan']));
@@ -330,7 +356,7 @@ final class DmsRosterMasterService
         // dijalankan (manual); sebelum itu total jam tidak disimpan.
         $adaTotal = self::adaKolomTotal();
 
-        $upload = DB::transaction(function () use ($file, $judul, $catatan, $oleh, $hasil, $jumlahJadwal, $adaTotal): DmsRosterMasterUpload {
+        $upload = DB::transaction(function () use ($file, $judul, $catatan, $oleh, $hasil, $jumlahJadwal, $adaTotal, $penugasan): DmsRosterMasterUpload {
             $upload = DmsRosterMasterUpload::create([
                 'judul' => $judul,
                 'periode_mulai' => $hasil['tanggal'][0],
@@ -370,6 +396,7 @@ final class DmsRosterMasterService
             if ($baris !== []) {
                 DB::table('dms_roster_master_jadwal')->insert($baris);
             }
+            DmsRosterPenugasan::simpan($upload->id, $penugasan);
 
             $path = $file->storeAs('roster-master/'.$upload->id, 'roster.'.($file->getClientOriginalExtension() ?: 'xlsx'), 'local');
             $upload->update(['path_file' => (string) $path]);
@@ -468,6 +495,7 @@ final class DmsRosterMasterService
 
         DB::transaction(static function () use ($upload): void {
             DB::table('dms_roster_master_jadwal')->where('upload_id', $upload->id)->delete();
+            DmsRosterPenugasan::hapus($upload->id);
             $upload->delete();
         });
         Storage::disk('local')->deleteDirectory('roster-master/'.$upload->id);

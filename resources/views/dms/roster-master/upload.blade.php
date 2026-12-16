@@ -30,6 +30,19 @@
   .rup-drop__sub { font-size: 12px; color: #64748B; margin-top: 2px; }
   .rup-drop:focus-within { outline: 2px solid #6366F1; outline-offset: 2px; }
 
+  /* Tab sumber template: per perusahaan / Tim Safety. */
+  .rup-tabs { display: flex; gap: 4px; padding: 0 24px; border-bottom: 1px solid #E2E8F0; }
+  .rup-tab { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border: 0; background: none; color: #64748B; font-weight: 600; font-size: 13px; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+  .rup-tab:hover { color: #0F172A; }
+  .rup-tab[aria-selected="true"] { color: var(--primary-600, #487FFF); border-bottom-color: var(--primary-600, #487FFF); }
+  .rup-site { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .rup-site span { padding: 3px 10px; border-radius: 999px; background: #F1F5F9; font-size: 12px; color: #334155; font-variant-numeric: tabular-nums; }
+  .rup-format { margin-top: 16px; border: 1px solid #E2E8F0; border-radius: 10px; overflow: hidden; font-size: 12px; }
+  .rup-format table { width: 100%; border-collapse: collapse; }
+  .rup-format th, .rup-format td { padding: 5px 8px; border-bottom: 1px solid #F1F5F9; text-align: left; }
+  .rup-format th { background: #F8FAFC; color: #64748B; font-weight: 600; }
+  .rup-format td.rup-format__isi { color: #4F46E5; font-weight: 600; white-space: nowrap; }
+
   @media (max-width: 991.98px) { .rup-langkah { grid-template-columns: 1fr; } }
   @media (max-width: 575.98px) {
     .rup-isi { padding: 16px; }
@@ -68,11 +81,20 @@
         <span class="rup-nomor">1</span>
         <div>
           <div class="rov-kartu__judul">Download template</div>
-          <p class="rov-kartu__sub">Pilih perusahaan → SID, nama, jabatan &amp; site karyawan aktif langsung terisi.</p>
+          <p class="rov-kartu__sub" data-rup-sub="perusahaan" @if ($tab !== 'perusahaan') hidden @endif>Pilih perusahaan → SID, nama, jabatan &amp; site karyawan aktif langsung terisi.</p>
+          <p class="rov-kartu__sub" data-rup-sub="safety" @if ($tab !== 'safety') hidden @endif>Personil Safety Operations terisi otomatis; tiap jadwal bisa diberi lokasi tugas &amp; yang harus dicek.</p>
         </div>
       </div>
     </div>
-    <div class="rup-isi">
+    <div class="rup-tabs" role="tablist" aria-label="Jenis template">
+      <button type="button" class="rup-tab" role="tab" id="rupTabPerusahaan" aria-controls="rupPanelPerusahaan" aria-selected="{{ $tab === 'perusahaan' ? 'true' : 'false' }}" data-rup-tab="perusahaan">
+        <iconify-icon icon="solar:buildings-2-bold"></iconify-icon>Per perusahaan
+      </button>
+      <button type="button" class="rup-tab" role="tab" id="rupTabSafety" aria-controls="rupPanelSafety" aria-selected="{{ $tab === 'safety' ? 'true' : 'false' }}" data-rup-tab="safety">
+        <iconify-icon icon="solar:shield-user-bold"></iconify-icon>Tim Safety
+      </button>
+    </div>
+    <div class="rup-isi" role="tabpanel" id="rupPanelPerusahaan" aria-labelledby="rupTabPerusahaan" data-rup-panel="perusahaan" @if ($tab !== 'perusahaan') hidden @endif>
       <form action="{{ route('dms.master-roster.template', absolute: false) }}" method="GET" id="rmTemplate">
         <div class="mb-16">
           @if ($perusahaan === null)
@@ -131,6 +153,60 @@
             <iconify-icon icon="solar:file-download-bold"></iconify-icon>Download template
           </button>
         </div>
+      </form>
+    </div>
+
+    {{-- Tab Tim Safety: personil dari file JSON personil OHS (config dms_roster.tim_safety). --}}
+    <div class="rup-isi" role="tabpanel" id="rupPanelSafety" aria-labelledby="rupTabSafety" data-rup-panel="safety" @if ($tab !== 'safety') hidden @endif>
+      <form action="{{ route('dms.master-roster.template-safety', absolute: false) }}" method="GET" id="rmTemplateSafety">
+        @if ($timSafetySite === null)
+          <span class="rup-bantu text-danger-600 mt-0">Personil Tim Safety belum bisa dibaca: {{ $timSafetyGalat }}</span>
+        @else
+          <div class="mb-16">
+            <label for="rmSafetySite" class="rup-label">Site</label>
+            <select id="rmSafetySite" name="site" class="form-select">
+              <option value="">Semua site ({{ number_format(array_sum($timSafetySite), 0, ',', '.') }} personil)</option>
+              @foreach ($timSafetySite as $nama => $jumlah)
+                <option value="{{ $nama }}">{{ $nama }} ({{ number_format($jumlah, 0, ',', '.') }})</option>
+              @endforeach
+            </select>
+            <div class="rup-site" aria-label="Personil per site">
+              @foreach ($timSafetySite as $nama => $jumlah)
+                <span>{{ $nama }} · {{ $jumlah }}</span>
+              @endforeach
+            </div>
+          </div>
+
+          <div class="rup-bulan">
+            <div>
+              <label for="rmSafetyDari" class="rup-label">Dari bulan</label>
+              <input type="month" id="rmSafetyDari" name="dari" value="{{ $bulanTemplate }}" class="form-control" required>
+            </div>
+            <div>
+              <label for="rmSafetySampai" class="rup-label">Sampai bulan</label>
+              <input type="month" id="rmSafetySampai" name="sampai" value="{{ $bulanTemplate }}" class="form-control" required>
+            </div>
+          </div>
+          <span class="rup-bantu text-danger-600" data-rm-galat hidden></span>
+
+          <div class="rup-format" aria-label="Contoh isi Excel per orang">
+            <table>
+              <thead><tr><th>SID / Nama</th><th>Isi</th><th>01</th><th>02</th><th>03</th></tr></thead>
+              <tbody>
+                <tr><td rowspan="3">Per orang<br>3 baris</td><td class="rup-format__isi">Shift</td><td>D1</td><td>D2</td><td>OFF</td></tr>
+                <tr><td class="rup-format__isi">Lokasi</td><td>Pit BMO 1</td><td>Jalan hauling</td><td></td></tr>
+                <tr><td class="rup-format__isi">Yang dicek</td><td>Pemeriksaan APD</td><td>Rambu &amp; tanggul</td><td></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="rup-aksi">
+            <span class="text-xs text-secondary-light">Lokasi &amp; Yang dicek: dropdown dari sheet <b>Master</b> di Excel (boleh ditambah) atau ketik bebas. Hanya untuk hari kerja.</span>
+            <button type="submit" class="btn btn-outline-primary-600 radius-8 d-inline-flex align-items-center gap-2">
+              <iconify-icon icon="solar:file-download-bold"></iconify-icon>Download template Tim Safety
+            </button>
+          </div>
+        @endif
       </form>
     </div>
   </div>
@@ -194,6 +270,39 @@
 
 @section('page-scripts')
 <script>
+// Tab jenis template: Per perusahaan / Tim Safety (?tab=safety membuka Tim Safety).
+(function () {
+    'use strict';
+    var tabs = document.querySelectorAll('[data-rup-tab]');
+    var pilih = function (nama) {
+        tabs.forEach(function (t) { t.setAttribute('aria-selected', t.dataset.rupTab === nama ? 'true' : 'false'); });
+        document.querySelectorAll('[data-rup-panel]').forEach(function (p) { p.hidden = p.dataset.rupPanel !== nama; });
+        document.querySelectorAll('[data-rup-sub]').forEach(function (p) { p.hidden = p.dataset.rupSub !== nama; });
+        var u = new URL(location.href);
+        if (nama === 'safety') { u.searchParams.set('tab', 'safety'); } else { u.searchParams.delete('tab'); }
+        history.replaceState(null, '', u.toString());
+    };
+    tabs.forEach(function (t) { t.addEventListener('click', function () { pilih(t.dataset.rupTab); }); });
+})();
+
+// Template Tim Safety: cegah rentang terbalik / lebih dari 12 bulan.
+(function () {
+    'use strict';
+    var f = document.getElementById('rmTemplateSafety');
+    if (!f || !f.dari) { return; }
+    f.addEventListener('submit', function (e) {
+        var d = f.dari.value.split('-'), s = f.sampai.value.split('-');
+        var selisih = (+s[0] - +d[0]) * 12 + (+s[1] - +d[1]);
+        var maks = {{ \App\Services\Dms\Roster\DmsRosterMasterService::MAKS_BULAN }};
+        var pesan = selisih < 0 ? 'Bulan akhir harus sama dengan atau sesudah bulan awal.'
+            : (selisih >= maks ? 'Rentang maksimal ' + maks + ' bulan.' : '');
+        var el = f.querySelector('[data-rm-galat]');
+        el.textContent = pesan;
+        el.hidden = pesan === '';
+        if (pesan) { e.preventDefault(); }
+    });
+})();
+
 // Template: pilihan site mengikuti perusahaan; cegah rentang terbalik / lebih dari 12 bulan.
 (function () {
     'use strict';

@@ -606,4 +606,35 @@ return [
         'jam_kerja_maks' => 9,
         'cache_ttl' => 4500,
     ],
+
+    /*
+    | Tab "Tim Safety" di Upload Roster: template roster + penugasan harian
+    | (lokasi & yang dicek) untuk personil departemen Safety Operations.
+    |
+    | Personil dibaca dari file JSON ekspor personil OHS (kunci "Data Karyawan"),
+    | difilter Departemen yang MENGANDUNG teks 'departemen' dan Status AKTIF.
+    | Daftar 'lokasi' & 'cek' hanya isi awal sheet Master di Excel — user bebas
+    | menambah baris di Excel; dropdown membaca sheet Master, bukan config ini.
+    */
+    'tim_safety' => [
+        'sumber' => env('DMS_TIM_SAFETY_JSON', base_path('docs/personilohs.json')),
+        'departemen' => 'SAFETY OPERATIONS',
+        'lokasi' => [
+            'BMO 1', 'BMO 2', 'BMO 3', 'GMO', 'LMO', 'SMO', 'HO',
+            'Pit / front loading', 'Disposal', 'Jalan hauling', 'Workshop',
+            'Fuel station', 'Pelabuhan / jetty', 'Mess / camp', 'Office',
+        ],
+        'cek' => [
+            'Inspeksi area kerja',
+            'Observasi perilaku (PTO)',
+            'Pemeriksaan APD',
+            'Verifikasi IKK / izin kerja kritis',
+            'Kesiapan alat emergency',
+            'Fit to work / fatigue',
+            'Rambu & tanggul jalan',
+            'Housekeeping',
+            'Inspeksi unit / P2H',
+            'Safety talk / P5M',
+        ],
+    ],
 ];

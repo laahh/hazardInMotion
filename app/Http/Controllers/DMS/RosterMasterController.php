@@ -16,6 +16,8 @@ use App\Services\Dms\Roster\DmsRosterMasterCache;
 use App\Services\Dms\Roster\DmsRosterMasterService;
 use App\Services\Dms\Roster\DmsRosterPeopleService;
 use App\Services\Dms\Roster\DmsRosterReviewDepartemen;
+use App\Services\Dms\Roster\DmsRosterTimSafety;
+use App\Services\Dms\Roster\DmsRosterTimSafetyTemplate;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -48,7 +50,7 @@ final class RosterMasterController extends Controller
     /**
      * Halaman Upload Roster: form upload + riwayat upload.
      */
-    public function upload(Request $request): View
+    public function upload(Request $request, DmsRosterTimSafety $timSafety): View
     {
         return view('dms.roster-master.upload', [
             'daftar' => $this->daftar($request, ''),
@@ -59,6 +61,56 @@ final class RosterMasterController extends Controller
             // ?segarkan_pt=1 memaksa ambil ulang. null = view tidak terjangkau & belum ada salinan.
             'perusahaan' => $this->karyawanAktif->perusahaan($request->boolean('segarkan_pt')),
             'perusahaanGalat' => $this->karyawanAktif->galatTerakhir(),
+            // Tab Tim Safety: jumlah personil Safety Operations per site (null = file tak terbaca).
+            'timSafetySite' => $timSafety->perSite(),
+            'timSafetyGalat' => $timSafety->galatTerakhir(),
+            'tab' => $request->query('tab') === 'safety' ? 'safety' : 'perusahaan',
+        ]);
+    }
+
+    /**
+     * Template Roster & Penugasan Tim Safety: personil Safety Operations dari
+     * file JSON personil OHS, 3 baris per orang (Shift / Lokasi / Yang dicek).
+     */
+    public function templateSafety(Request $request, DmsRosterTimSafety $tim, DmsRosterTimSafetyTemplate $template): StreamedResponse|RedirectResponse
+    {
+        $bulan = static fn (string $v): ?CarbonImmutable => preg_match('/^\d{4}-\d{2}$/', $v) === 1
+            ? CarbonImmutable::createFromFormat('!Y-m', $v)
+            : null;
+        $dari = $bulan((string) $request->query('dari', '')) ?? CarbonImmutable::now()->addMonthNoOverflow()->startOfMonth();
+        $sampai = $bulan((string) $request->query('sampai', '')) ?? $dari;
+        $site = mb_substr(trim((string) $request->query('site', '')), 0, 60);
+        $kembali = redirect()->route('dms.master-roster.upload', ['tab' => 'safety']);
+
+        $karyawan = $tim->karyawan($site);
+        if ($karyawan === null) {
+            return $kembali->with('error', 'Personil Tim Safety tidak bisa dibaca: '.$tim->galatTerakhir());
+        }
+        if ($karyawan === []) {
+            return $kembali->with('error', 'Tidak ada personil Safety Operations aktif'.($site !== '' ? ' di site "'.$site.'"' : '').'.');
+        }
+
+        try {
+            @ini_set('memory_limit', '1024M');
+            $writer = new Xlsx($template->buat(
+                $dari,
+                $sampai,
+                $karyawan,
+                array_values((array) config('dms_roster.tim_safety.lokasi', [])),
+                array_values((array) config('dms_roster.tim_safety.cek', [])),
+            ));
+        } catch (\InvalidArgumentException $e) {
+            return $kembali->with('error', 'Template tidak dibuat: '.$e->getMessage());
+        }
+
+        $nama = 'roster_penugasan_tim_safety_'
+            .($site !== '' ? Str::slug($site).'_' : '')
+            .$dari->format('Y-m').($sampai->format('Y-m') !== $dari->format('Y-m') ? '_sd_'.$sampai->format('Y-m') : '').'.xlsx';
+
+        return response()->streamDownload(static function () use ($writer): void {
+            $writer->save('php://output');
+        }, $nama, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }
 

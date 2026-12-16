@@ -833,6 +833,7 @@ Route::middleware(['auth', 'evaluasi-well.mitra-only'])->group(function () {
             Route::get('/upload', 'upload')->name('upload');
             Route::post('/upload', 'store')->name('store');
             Route::get('/template', 'template')->name('template');
+            Route::get('/template-safety', 'templateSafety')->name('template-safety');
             Route::get('/approval', 'approval')->name('approval');
             Route::get('/overview', 'overview')->name('overview');
             Route::get('/overview/jadwal', 'overviewJadwal')->name('overview.jadwal');
