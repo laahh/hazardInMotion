@@ -7,26 +7,19 @@ namespace App\Services\Dms\Roster;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
-use Throwable;
 
 /**
- * Penugasan harian Tim Safety (DmsRosterTimSafetyTemplate) dari dua sumber:
- *
- *   sheet Roster          baris "Lokasi" / "Yang dicek" di bawah baris Shift tiap
- *                         orang. Satu sel Lokasi boleh beberapa lokasi dipisah
- *                         ; , atau baris baru (pengganti multi-select) — masing-
- *                         masing jadi lokasi sendiri dengan Yang dicek yang sama.
- *   sheet Lokasi Tambahan satu baris per lokasi tambahan (Yang dicek sendiri).
- *
- * Urutan lokasi per orang per hari: sheet Roster dulu, lalu Lokasi Tambahan.
+ * Penugasan harian Tim Safety (DmsRosterTimSafetyTemplate) dari baris "Lokasi" /
+ * "Yang dicek" di bawah baris Shift tiap orang di sheet Roster. Satu sel Lokasi
+ * boleh beberapa lokasi dipisah koma (hasil dropdown multi-pilih, mis.
+ * "Disposal, BMO 1"), titik koma, atau baris baru — masing-masing jadi lokasi
+ * sendiri (urutan 1, 2, …) dengan Yang dicek yang sama.
  *
  * Alur di DmsRosterMasterService::simpan():
  *   pisah($rows)                  → null bila sheet Roster bukan format Tim Safety;
  *                                   selain itu baris Shift saja (kolom Isi dibuang)
  *                                   untuk bacaSheet + isian Lokasi mentah
- *   dariRoster($mentah, $tanggal) → entri penugasan dari sheet Roster
- *   bacaTambahan($rows)           → entri penugasan dari sheet Lokasi Tambahan
+ *   dariRoster($mentah, $tanggal) → entri penugasan per lokasi
  *   cocokkan($entri, $hasil)      → validasi terhadap jadwal + nomor urutan
  *   simpan($uploadId, ...)        → insert, di dalam transaksi upload
  */
@@ -146,55 +139,6 @@ final class DmsRosterPenugasan
         }
 
         return ['galat' => array_slice($galat, 0, self::MAKS_GALAT), 'entri' => $galat === [] ? $entri : []];
-    }
-
-    /**
-     * Baca sheet Lokasi Tambahan (hasil toArray tanpa hitung rumus). Baris
-     * tanpa Tanggal, Lokasi, dan Yang dicek dilewati (mis. hanya SID dipilih).
-     *
-     * @param  list<list<mixed>>  $rows
-     * @return array{galat: list<string>, entri: list<array{sheet:string, baris:int, sid:string, tanggal:string, lokasi:string, cek:?string}>}
-     */
-    public static function bacaTambahan(array $rows): array
-    {
-        $nama = DmsRosterTimSafetyTemplate::SHEET_TAMBAHAN;
-        $rows = array_map('array_values', array_values($rows));
-        $kolom = self::cariJudulTambahan($rows);
-        if ($kolom === null) {
-            return ['galat' => ['Sheet "'.$nama.'": judul kolom SID / Tanggal / Lokasi / Yang dicek tidak ditemukan.'], 'entri' => []];
-        }
-
-        $galat = [];
-        $entri = [];
-        foreach (array_slice($rows, $kolom['_baris'] + 1, null, true) as $i => $row) {
-            $ambil = static fn (string $k): string => trim((string) ($row[$kolom[$k]] ?? ''));
-            $sid = mb_strtoupper($ambil('sid'));
-            $lokasi = self::item($ambil('lokasi'));
-            $cek = implode(self::PEMISAH, self::item($ambil('cek')));
-            if ($ambil('tanggal') === '' && $lokasi === [] && $cek === '') {
-                continue;
-            }
-            $tgl = self::tanggal($row[$kolom['tanggal']] ?? null);
-            $pesan = match (true) {
-                $sid === '' => 'SID kosong.',
-                $tgl === null => 'Tanggal "'.$ambil('tanggal').'" tidak terbaca (pakai DD/MM/YYYY).',
-                $lokasi === [] => 'Lokasi kosong.',
-                default => null,
-            };
-            if ($pesan !== null) {
-                $galat[] = 'Sheet '.$nama.' baris '.($i + 1).': '.$pesan;
-                if (count($galat) >= self::MAKS_GALAT) {
-                    break;
-                }
-
-                continue;
-            }
-            foreach ($lokasi as $l) {
-                $entri[] = ['sheet' => $nama, 'baris' => $i + 1, 'sid' => $sid, 'tanggal' => (string) $tgl, 'lokasi' => $l, 'cek' => $cek === '' ? null : $cek];
-            }
-        }
-
-        return ['galat' => $galat, 'entri' => $galat === [] ? $entri : []];
     }
 
     /**
@@ -333,32 +277,6 @@ final class DmsRosterPenugasan
         return null;
     }
 
-    /** Nomor seri Excel, teks DD/MM/YYYY atau YYYY-MM-DD → Y-m-d; selain itu null. */
-    private static function tanggal(mixed $nilai): ?string
-    {
-        if (is_int($nilai) || is_float($nilai) || (is_string($nilai) && is_numeric(trim($nilai)))) {
-            $angka = (float) $nilai;
-            if ($angka < 1 || $angka > 2958465) {
-                return null;
-            }
-
-            return CarbonImmutable::instance(ExcelDate::excelToDateTimeObject($angka))->toDateString();
-        }
-        $teks = trim((string) $nilai);
-        foreach (['d/m/Y', 'j/n/Y', 'd-m-Y', 'Y-m-d'] as $format) {
-            try {
-                $t = CarbonImmutable::createFromFormat('!'.$format, $teks);
-                if ($t !== false && $t->format($format) === $teks) {
-                    return $t->toDateString();
-                }
-            } catch (Throwable) {
-                // bukan format ini; coba berikutnya
-            }
-        }
-
-        return null;
-    }
-
     /**
      * Sheet Roster: baris judul = baris pertama (20 teratas) yang punya sel
      * "SID"; kolom "Isi" dicari di baris yang sama.
@@ -385,30 +303,5 @@ final class DmsRosterPenugasan
         }
 
         return [0, 0, null];
-    }
-
-    /**
-     * Sheet Lokasi Tambahan: kolom dicari lewat teks judul di baris yang punya "SID".
-     *
-     * @param  list<list<mixed>>  $rows
-     * @return array{_baris:int, sid:int, tanggal:int, lokasi:int, cek:int}|null
-     */
-    private static function cariJudulTambahan(array $rows): ?array
-    {
-        $nama = ['sid' => 'sid', 'tanggal' => 'tanggal', 'lokasi' => 'lokasi', 'yang dicek' => 'cek'];
-        foreach (array_slice($rows, 0, 20) as $i => $row) {
-            $kolom = [];
-            foreach ($row as $c => $sel) {
-                $kunci = $nama[mb_strtolower(trim((string) $sel))] ?? null;
-                if ($kunci !== null && ! isset($kolom[$kunci])) {
-                    $kolom[$kunci] = $c;
-                }
-            }
-            if (isset($kolom['sid'])) {
-                return count($kolom) === 4 ? ['_baris' => $i] + $kolom : null;
-            }
-        }
-
-        return null;
     }
 }

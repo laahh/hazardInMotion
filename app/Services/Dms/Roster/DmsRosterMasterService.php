@@ -312,12 +312,9 @@ final class DmsRosterMasterService
             $reader = IOFactory::createReaderForFile($file->getRealPath());
             $reader->setReadDataOnly(true);
             // Sheet "Roster" diutamakan: user bisa menyimpan file saat sheet lain
-            // (Petunjuk / Lokasi Tambahan / Master) sedang aktif.
+            // (Petunjuk / Master) sedang aktif.
             $buku = $reader->load($file->getRealPath());
             $rows = ($buku->getSheetByName('Roster') ?? $buku->getActiveSheet())->toArray(null, true, false, false);
-            // Template Tim Safety: sheet "Lokasi Tambahan" (lokasi ke-2 dst. per hari).
-            // Rumus Nama/Shift di sheet itu tidak dihitung — hanya kolom isian yang dibaca.
-            $rowsTambahan = $buku->getSheetByName(DmsRosterTimSafetyTemplate::SHEET_TAMBAHAN)?->toArray(null, false, false, false);
         } catch (Throwable $e) {
             return ['upload' => null, 'galat' => ['File tidak bisa dibaca sebagai Excel: '.$e->getMessage()]];
         }
@@ -338,14 +335,9 @@ final class DmsRosterMasterService
         }
 
         $penugasan = [];
-        if ($pisah !== null || $rowsTambahan !== null) {
-            $dariRoster = $pisah === null ? ['galat' => [], 'entri' => []] : DmsRosterPenugasan::dariRoster($pisah['mentah'], $hasil['tanggal']);
-            $tambahan = $rowsTambahan === null ? ['galat' => [], 'entri' => []] : DmsRosterPenugasan::bacaTambahan($rowsTambahan);
-            $galatIsian = [...$dariRoster['galat'], ...$tambahan['galat']];
-            if ($galatIsian !== []) {
-                return ['upload' => null, 'galat' => $galatIsian];
-            }
-            $cocok = DmsRosterPenugasan::cocokkan([...$dariRoster['entri'], ...$tambahan['entri']], $hasil);
+        if ($pisah !== null) {
+            $isian = DmsRosterPenugasan::dariRoster($pisah['mentah'], $hasil['tanggal']);
+            $cocok = $isian['galat'] === [] ? DmsRosterPenugasan::cocokkan($isian['entri'], $hasil) : $isian;
             if ($cocok['galat'] !== []) {
                 return ['upload' => null, 'galat' => $cocok['galat']];
             }

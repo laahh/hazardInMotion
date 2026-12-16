@@ -82,7 +82,7 @@
         <div>
           <div class="rov-kartu__judul">Download template</div>
           <p class="rov-kartu__sub" data-rup-sub="perusahaan" @if ($tab !== 'perusahaan') hidden @endif>Pilih perusahaan → SID, nama, jabatan &amp; site karyawan aktif langsung terisi.</p>
-          <p class="rov-kartu__sub" data-rup-sub="safety" @if ($tab !== 'safety') hidden @endif>Personil Safety Operations terisi otomatis di sheet Roster; lokasi tugas &amp; yang dicek per tanggal, lokasi tambahan di sheet 2.</p>
+          <p class="rov-kartu__sub" data-rup-sub="safety" @if ($tab !== 'safety') hidden @endif>Personil Safety Operations terisi otomatis di sheet Roster; lokasi tugas &amp; yang dicek per tanggal (boleh beberapa, dipisah koma).</p>
         </div>
       </div>
     </div>
@@ -191,22 +191,23 @@
 
           <div class="rup-format" aria-label="Contoh isi Excel Tim Safety">
             <table>
-              <thead><tr><th colspan="4">Sheet 1 · Roster (per orang 3 baris)</th></tr>
-                <tr><th>Isi</th><th>01</th><th>02</th><th>03</th></tr></thead>
+              <thead><tr><th>Isi</th><th>01</th><th>02</th><th>03</th></tr></thead>
               <tbody>
                 <tr><td class="rup-format__isi">Shift</td><td>D1</td><td>D2</td><td>OFF</td></tr>
-                <tr><td class="rup-format__isi">Lokasi</td><td>Pit BMO 1; Workshop</td><td style="background:#BDD7EE">Jalan hauling</td><td></td></tr>
-                <tr><td class="rup-format__isi">Yang dicek</td><td>Pemeriksaan APD</td><td>Rambu &amp; tanggul</td><td></td></tr>
-              </tbody>
-              <thead><tr><th colspan="4">Sheet 2 · Lokasi Tambahan <span class="fw-normal">(lokasi ke-2 dst. dengan cek berbeda)</span></th></tr></thead>
-              <tbody>
-                <tr><td>TANEL</td><td>02/01/2027</td><td>Disposal</td><td>Housekeeping</td></tr>
+                <tr><td class="rup-format__isi">Lokasi</td><td>Disposal, BMO 1</td><td>Jalan hauling</td><td></td></tr>
+                <tr><td class="rup-format__isi">Yang dicek</td><td>Pemeriksaan APD, Housekeeping</td><td>Rambu &amp; tanggul</td><td></td></tr>
               </tbody>
             </table>
           </div>
 
           <div class="rup-aksi">
-            <span class="text-xs text-secondary-light">Lebih dari satu lokasi sehari: ketik di sel Lokasi dipisah <b>;</b> (cek sama), atau tulis lokasi ke-2 dst. di sheet <b>Lokasi Tambahan</b> (cek berbeda; sel Lokasi di sheet 1 jadi biru).</span>
+            <span class="text-xs text-secondary-light">
+              @if (\App\Services\Dms\Roster\DmsRosterTimSafetyTemplate::adaMakro())
+                File <b>.xlsm</b>: pilih beberapa lokasi dari dropdown di sel yang sama → otomatis jadi <b>Disposal, BMO 1</b>. Saat dibuka klik <i>Enable Content</i>; bila diblokir: klik kanan file → Properties → <i>Unblock</i>.
+              @else
+                Beberapa lokasi sehari: ketik di sel yang sama dipisah koma, mis. <b>Disposal, BMO 1</b>.
+              @endif
+            </span>
             <button type="submit" class="btn btn-outline-primary-600 radius-8 d-inline-flex align-items-center gap-2">
               <iconify-icon icon="solar:file-download-bold"></iconify-icon>Download template Tim Safety
             </button>
@@ -238,10 +239,10 @@
         <div class="mb-16">
           <span class="rup-label">File Excel <span class="text-danger-600">*</span></span>
           <div class="rup-drop" data-rup-drop>
-            <input type="file" id="rmFile" name="file" accept=".xlsx,.xls" required aria-label="File Excel roster">
+            <input type="file" id="rmFile" name="file" accept=".xlsx,.xlsm,.xls" required aria-label="File Excel roster">
             <iconify-icon icon="solar:file-text-bold-duotone" class="rup-drop__ikon"></iconify-icon>
             <div class="rup-drop__judul" data-rup-nama>Klik atau seret file Excel ke sini</div>
-            <div class="rup-drop__sub" data-rup-info>.xlsx / .xls · maks 10 MB · maks 1 tahun (366 hari) per file</div>
+            <div class="rup-drop__sub" data-rup-info>.xlsx / .xlsm / .xls · maks 10 MB · maks 1 tahun (366 hari) per file</div>
           </div>
         </div>
         <div>

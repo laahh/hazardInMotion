@@ -71,7 +71,8 @@ final class RosterMasterController extends Controller
     /**
      * Template Roster & Penugasan Tim Safety: personil Safety Operations dari
      * file JSON personil OHS. Sheet Roster = 3 baris per orang (Shift / Lokasi /
-     * Yang dicek); sheet Lokasi Tambahan = lokasi ke-2 dst., satu baris per lokasi.
+     * Yang dicek); beberapa lokasi sehari dipisah koma. Dengan makro multi-pilih
+     * (resources/excel/tim-safety-vbaProject.bin) file diunduh sebagai .xlsm.
      */
     public function templateSafety(Request $request, DmsRosterTimSafety $tim, DmsRosterTimSafetyTemplate $template): StreamedResponse|RedirectResponse
     {
@@ -106,14 +107,18 @@ final class RosterMasterController extends Controller
             return $kembali->with('error', 'Template tidak dibuat: '.$e->getMessage());
         }
 
+        $makro = DmsRosterTimSafetyTemplate::adaMakro();
         $nama = 'roster_penugasan_tim_safety_'
             .($site !== '' ? Str::slug($site).'_' : '')
-            .$dari->format('Y-m').($sampai->format('Y-m') !== $dari->format('Y-m') ? '_sd_'.$sampai->format('Y-m') : '').'.xlsx';
+            .$dari->format('Y-m').($sampai->format('Y-m') !== $dari->format('Y-m') ? '_sd_'.$sampai->format('Y-m') : '')
+            .($makro ? '.xlsm' : '.xlsx');
 
         return response()->streamDownload(static function () use ($writer): void {
             $writer->save('php://output');
         }, $nama, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Type' => $makro
+                ? 'application/vnd.ms-excel.sheet.macroEnabled.12'
+                : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }
 
@@ -541,11 +546,12 @@ final class RosterMasterController extends Controller
         $data = $request->validate([
             'judul' => ['required', 'string', 'max:150'],
             'catatan' => ['nullable', 'string', 'max:1000'],
-            'file' => ['required', 'file', 'mimes:xlsx,xls', 'max:10240'],
+            // .xlsm = template Tim Safety dengan makro dropdown multi-pilih.
+            'file' => ['required', 'file', 'mimes:xlsx,xlsm,xls', 'max:10240'],
         ], [
             'judul.required' => 'Judul roster wajib diisi.',
             'file.required' => 'File Excel roster wajib diupload.',
-            'file.mimes' => 'File harus Excel (.xlsx / .xls).',
+            'file.mimes' => 'File harus Excel (.xlsx / .xlsm / .xls).',
         ]);
 
         $hasil = $this->service->simpan($request->file('file'), $data['judul'], $data['catatan'] ?? null, $this->pengguna());
