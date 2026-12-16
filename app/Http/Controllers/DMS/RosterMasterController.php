@@ -70,8 +70,8 @@ final class RosterMasterController extends Controller
 
     /**
      * Template Roster & Penugasan Tim Safety: personil Safety Operations dari
-     * file JSON personil OHS. Sheet Roster = roster biasa; sheet Penugasan =
-     * satu baris per lokasi yang dikunjungi (SID, tanggal, lokasi, yang dicek).
+     * file JSON personil OHS. Sheet Roster = 3 baris per orang (Shift / Lokasi /
+     * Yang dicek); sheet Lokasi Tambahan = lokasi ke-2 dst., satu baris per lokasi.
      */
     public function templateSafety(Request $request, DmsRosterTimSafety $tim, DmsRosterTimSafetyTemplate $template): StreamedResponse|RedirectResponse
     {

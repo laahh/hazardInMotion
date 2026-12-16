@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Penugasan harian Tim Safety (tab "Tim Safety" di Upload Roster): per
- * upload roster, per SID, per tanggal, per slot — ke lokasi mana dan apa yang dicek.
+ * upload roster, per SID, per tanggal, per lokasi ke-n — ke lokasi mana dan apa yang dicek.
  * Hanya menambah tabel baru; tabel roster lain tidak disentuh.
  */
 return new class extends Migration
@@ -22,10 +22,10 @@ return new class extends Migration
             $table->unsignedBigInteger('upload_id');
             $table->string('kode_sid', 50);
             $table->date('tanggal');
-            // Slot penugasan hari itu (Lokasi 1 / 2 / 3 … di Excel): satu baris per lokasi.
+            // Lokasi ke-n hari itu (sheet Roster dulu, lalu sheet Lokasi Tambahan): satu baris per lokasi.
             $table->unsignedTinyInteger('urutan')->default(1);
-            // Satu sel boleh beberapa item, digabung "; " (DmsRosterPenugasan::PEMISAH).
-            $table->string('lokasi', 500)->nullable();
+            $table->string('lokasi', 150)->nullable();
+            // Beberapa hal yang dicek digabung "; " (DmsRosterPenugasan::PEMISAH).
             $table->string('yang_dicek', 500)->nullable();
 
             $table->unique(['upload_id', 'kode_sid', 'tanggal', 'urutan'], 'uq_drmp_upload_sid_tgl_urut');

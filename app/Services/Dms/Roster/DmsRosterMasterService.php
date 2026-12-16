@@ -312,14 +312,24 @@ final class DmsRosterMasterService
             $reader = IOFactory::createReaderForFile($file->getRealPath());
             $reader->setReadDataOnly(true);
             // Sheet "Roster" diutamakan: user bisa menyimpan file saat sheet lain
-            // (Petunjuk / Penugasan / Master) sedang aktif.
+            // (Petunjuk / Lokasi Tambahan / Master) sedang aktif.
             $buku = $reader->load($file->getRealPath());
             $rows = ($buku->getSheetByName('Roster') ?? $buku->getActiveSheet())->toArray(null, true, false, false);
-            // Template Tim Safety: sheet kedua "Penugasan" (lokasi & yang dicek per hari).
+            // Template Tim Safety: sheet "Lokasi Tambahan" (lokasi ke-2 dst. per hari).
             // Rumus Nama/Shift di sheet itu tidak dihitung — hanya kolom isian yang dibaca.
-            $rowsPenugasan = $buku->getSheetByName(DmsRosterTimSafetyTemplate::SHEET_PENUGASAN)?->toArray(null, false, false, false);
+            $rowsTambahan = $buku->getSheetByName(DmsRosterTimSafetyTemplate::SHEET_TAMBAHAN)?->toArray(null, false, false, false);
         } catch (Throwable $e) {
             return ['upload' => null, 'galat' => ['File tidak bisa dibaca sebagai Excel: '.$e->getMessage()]];
+        }
+
+        // Template Tim Safety (kolom "Isi", 3 baris per orang): baris Shift dibaca
+        // sebagai roster biasa, baris Lokasi / Yang dicek jadi penugasan.
+        $pisah = DmsRosterPenugasan::pisah($rows);
+        if ($pisah !== null) {
+            if ($pisah['galat'] !== []) {
+                return ['upload' => null, 'galat' => $pisah['galat']];
+            }
+            $rows = $pisah['rows'];
         }
 
         $hasil = $this->bacaSheet($rows);
@@ -328,9 +338,14 @@ final class DmsRosterMasterService
         }
 
         $penugasan = [];
-        if ($rowsPenugasan !== null) {
-            $baca = DmsRosterPenugasan::bacaSheet($rowsPenugasan);
-            $cocok = $baca['galat'] === [] ? DmsRosterPenugasan::cocokkan($baca['mentah'], $hasil) : $baca;
+        if ($pisah !== null || $rowsTambahan !== null) {
+            $dariRoster = $pisah === null ? ['galat' => [], 'entri' => []] : DmsRosterPenugasan::dariRoster($pisah['mentah'], $hasil['tanggal']);
+            $tambahan = $rowsTambahan === null ? ['galat' => [], 'entri' => []] : DmsRosterPenugasan::bacaTambahan($rowsTambahan);
+            $galatIsian = [...$dariRoster['galat'], ...$tambahan['galat']];
+            if ($galatIsian !== []) {
+                return ['upload' => null, 'galat' => $galatIsian];
+            }
+            $cocok = DmsRosterPenugasan::cocokkan([...$dariRoster['entri'], ...$tambahan['entri']], $hasil);
             if ($cocok['galat'] !== []) {
                 return ['upload' => null, 'galat' => $cocok['galat']];
             }
