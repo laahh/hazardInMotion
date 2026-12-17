@@ -10,6 +10,9 @@ class CoverageBuilder
 {
     private const DOMAIN = 'coverage';
 
+    /** Site di lokasi_histori yang tidak ditampilkan di Coverage Area (huruf besar). */
+    private const HIDDEN_SITES = ['JAKARTA'];
+
     public function build(
         RfidClickHouseClient $ch,
         int $snapshotId,
@@ -172,17 +175,35 @@ class CoverageBuilder
         $cutoff = RfidClickHouseClient::quote($cutoffLocal);
         $dayStart = RfidClickHouseClient::quote($dayStartLocal);
         $dayEnd = RfidClickHouseClient::quote($dayEndLocal);
+        $hiddenSites = implode(',', array_map(
+            fn (string $site) => RfidClickHouseClient::quote($site),
+            self::HIDDEN_SITES
+        ));
 
         return <<<SQL
-            WITH loc AS (
+            WITH hist AS (
+             -- Lokasi aktif diambil dari snapshot harian obds.lokasi_histori terakhir
+             -- (<= tanggal cutoff), bukan Status_Detail_Lokasi di ALL_SITE yang sering basi.
+             SELECT `Id Detil Lokasi` AS detail_id,
+               any(Site) AS site, any(`Detil Lokasi`) AS detail
+             FROM obds.lokasi_histori
+             WHERE Date = (SELECT max(Date) FROM obds.lokasi_histori WHERE Date <= toDate({$cutoff}))
+               AND status_detil_lokasi = '1'
+               AND `Id Detil Lokasi` > 0
+               AND upperUTF8(trimBoth(ifNull(Site, ''))) NOT IN ({$hiddenSites})
+             GROUP BY detail_id
+            ), master AS (
+             -- ALL_SITE hanya dipakai untuk atribut yang tidak ada di lokasi_histori.
              SELECT toInt64OrNull(toString(Id_Detil_Lokasi)) AS detail_id,
-               any(Site) AS site,any(Detail_Lokasi) AS detail,
                max(toUInt8(notEmpty(ifNull(Area_Kritis,'')))) AS critical,
                any(PIC_Detail_Lokasi) AS pic
              FROM obds.ALL_SITE
-             WHERE Status_Detail_Lokasi='Aktif'
-               AND toInt64OrNull(toString(Id_Detil_Lokasi))>0
+             WHERE toInt64OrNull(toString(Id_Detil_Lokasi))>0
              GROUP BY detail_id
+            ), loc AS (
+             SELECT hist.detail_id AS detail_id, hist.site AS site, hist.detail AS detail,
+               ifNull(master.critical, 0) AS critical, master.pic AS pic
+             FROM hist LEFT JOIN master ON master.detail_id = hist.detail_id
             ), sap AS (
              SELECT toInt64OrNull(toString(`id detail lokasi`)) AS detail_id,
                count() AS n_wtd, max(`date time`) AS last_sap,
