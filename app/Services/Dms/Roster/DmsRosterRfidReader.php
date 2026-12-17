@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace App\Services\Dms\Roster;
 
 use App\Services\PembatasanLV\PembatasanLVOlapQuery;
+use App\Services\SportEvaluation\RfidClickHouseClient;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\Log;
 
 /**
- * Query baca-saja ke bcsid.mv_checkinout_rfid untuk kartu aturan banned di
- * Ringkasan Roster. Agregasi berat dikerjakan Postgres supaya yang dikirim ke
- * PHP cuma satu baris per SID; melempar exception bila OLAP tidak terjangkau
- * (ditangkap pemanggil).
+ * Query baca-saja ke tap RFID untuk kartu aturan banned di Ringkasan Roster.
+ *
+ * Sumber tap: ClickHouse obds.aaj_vw_checkinout_rfid (selalu sampai hari
+ * berjalan), BUKAN lagi Postgres bcsid.mv_checkinout_rfid — materialized view
+ * itu berhenti ter-refresh, sehingga hari-hari terakhir terbaca "tidak ada
+ * scan", jadi cuti > 5 hari, dan semua kartu (> 70 hari, > 13 hari beruntun,
+ * 12 jam, mapping) menjadi 0. Sinkronisasi historis (DmsRosterSyncService
+ * Tahap 3) sudah lebih dulu pindah ke tabel yang sama.
+ * Pencarian karyawan aktif (cariKaryawanAktif) tetap ke Postgres OLAP.
  *
  * Pemasangan check-in ↔ check-out di semua query ini sama: sebuah CHECK IN
  * berpasangan dengan tap berikutnya bila tap itu CHECK OUT dan jaraknya
@@ -22,23 +26,22 @@ use Illuminate\Support\Facades\Log;
  */
 final class DmsRosterRfidReader
 {
+    private const TABEL = 'obds.aaj_vw_checkinout_rfid';
+
+    /** SID per query: IN-list tetap jauh di bawah max_query_size (256 KB). */
+    private const SID_PER_QUERY = 2000;
+
     public function __construct(
         private readonly PembatasanLVOlapQuery $olap,
+        private readonly RfidClickHouseClient $ch,
     ) {}
 
     /**
      * Kode shift per hari per SID dari CHECK IN pertama: offset hari => 'P'|'M'
      * (offset dihitung dari $awal).
      *
-     * Yang membatasi BUKAN waktu hitung di Postgres (±3 dtk untuk 180 hari),
-     * melainkan waktu KIRIM hasilnya ke server aplikasi: statement_timeout
-     * ikut menghitung pengiriman, dan jalur server aplikasi → RDS lambat,
-     * sehingga hasil ±7,5 MB dibatalkan (SQLSTATE 57014). Karena itu:
-     *   - hanya SID yang dinilai ($sids, ±3,7 rb) yang ditarik, bukan ±24 rb;
-     *   - tiap SID dikirim sebagai string ringkas satu huruf per hari
-     *     (P/M/o), bukan daftar "offset+kode";
-     *   - jendela dipecah per N hari (reg_live.potongan_hari, default 30),
-     *     jadi tiap query hanya mengirim ±130 KB.
+     * Jendela dipecah per N hari (reg_live.potongan_hari, default 30) dan
+     * SID dipecah per SID_PER_QUERY, jadi tiap query tetap kecil.
      *
      * @param  list<string>|null  $sids  null = semua SID (hanya untuk uji/diagnosa).
      * @param  (callable(string, float, int): void)|null  $lapor  dipanggil per potongan: rentang, detik, jumlah SID.
@@ -69,65 +72,44 @@ final class DmsRosterRfidReader
     }
 
     /**
-     * Satu potongan [$dari, $sampai) dari kodeHarian(). Postgres merakit
-     * string tepat sepanjang potongan per SID ('o' = tidak ada check-in);
-     * PHP menerjemahkannya kembali ke offset dari $awal.
+     * Satu potongan [$dari, $sampai) dari kodeHarian(). ClickHouse mengirim
+     * per SID daftar "offset+kode" hanya untuk hari yang ada check-in-nya;
+     * offset dihitung langsung dari $awal.
      *
      * @param  list<string>|null  $sids
      * @return array<string, array<int, string>>
      */
     private function kodeHarianRentang(CarbonImmutable $awal, CarbonImmutable $dari, CarbonImmutable $sampai, ?array $sids): array
     {
-        $panjang = (int) $dari->diffInDays($sampai);
-        $filterSid = $sids === null ? '' : 'AND trim(s.kode_sid) = ANY(?::text[])';
-        $bindSid = $sids === null ? [] : [$this->arrayPg($sids)];
-
-        $rows = $this->pilih(
-            "WITH hari AS (
-                 SELECT trim(s.kode_sid) AS kode_sid,
-                        s.tanggal_checkinout::date - ?::date AS o,
-                        CASE WHEN MIN(extract(hour FROM s.tanggal_checkinout) * 60
-                                      + extract(minute FROM s.tanggal_checkinout)) < ?
-                             THEN 'P' ELSE 'M' END AS k
-                 FROM bcsid.mv_checkinout_rfid s
-                 WHERE upper(trim(coalesce(s.status_lolos, ''))) = ?
-                   AND s.jenis_checkinout = 'CHECK IN'
-                   AND s.tanggal_checkinout >= ?
-                   AND s.tanggal_checkinout < ?
-                   AND s.kode_sid IS NOT NULL
-                   AND trim(s.kode_sid) <> ''
-                   {$filterSid}
-                 GROUP BY 1, 2
-             )
-             SELECT x.kode_sid, string_agg(coalesce(h.k, 'o'), '' ORDER BY g.o) AS pola
-             FROM (SELECT DISTINCT kode_sid FROM hari) x
-             CROSS JOIN generate_series(0, ?) AS g(o)
-             LEFT JOIN hari h ON h.kode_sid = x.kode_sid AND h.o = g.o
-             GROUP BY x.kode_sid",
-            [
-                $dari->toDateString(),
-                (int) config('dms_roster.populasi.batas_menit_pagi', 720),
-                $this->statusLolos(),
-                $dari->toDateTimeString(),
-                $sampai->toDateTimeString(),
-                ...$bindSid,
-                $panjang - 1,
-            ],
-        );
-
-        // Offset di dalam potongan → offset dari awal jendela.
-        $geser = (int) $awal->diffInDays($dari);
         $out = [];
-        foreach ($rows as $row) {
-            $pola = (string) $row->pola;
-            $hari = [];
-            for ($i = 0, $n = strlen($pola); $i < $n; $i++) {
-                if ($pola[$i] !== 'o') {
-                    $hari[$geser + $i] = $pola[$i];
+        $this->perPotonganSid($sids, function (string $filterSid) use ($awal, $dari, $sampai, &$out): void {
+            $rows = $this->pilih(
+                'SELECT sid AS kode_sid, arrayStringConcat(groupArray(concat(toString(o), k)), \',\') AS pola
+                 FROM (
+                     SELECT trimBoth(kode_sid) AS sid,
+                            dateDiff(\'day\', toDate('.$this->q($awal->toDateString()).'), toDate(date)) AS o,
+                            if(min(toHour(date) * 60 + toMinute(date)) < '.(int) config('dms_roster.populasi.batas_menit_pagi', 720).', \'P\', \'M\') AS k
+                     FROM '.self::TABEL.'
+                     WHERE '.$this->syaratLolos().'
+                       AND status_checkin_out = \'CHECK IN\'
+                       AND date >= '.$this->q($dari->toDateTimeString()).'
+                       AND date < '.$this->q($sampai->toDateTimeString()).'
+                       '.$filterSid.'
+                     GROUP BY sid, o
+                 )
+                 GROUP BY sid',
+            );
+
+            foreach ($rows as $row) {
+                $hari = [];
+                foreach (explode(',', (string) $row['pola']) as $item) {
+                    if ($item !== '') {
+                        $hari[(int) substr($item, 0, -1)] = substr($item, -1);
+                    }
                 }
+                $out[(string) $row['kode_sid']] = $hari;
             }
-            $out[(string) $row->kode_sid] = $hari;
-        }
+        });
 
         return $out;
     }
@@ -155,59 +137,31 @@ final class DmsRosterRfidReader
      */
     public function shiftTerakhir(CarbonImmutable $awal, CarbonImmutable $hariIni, int $maksJam, ?array $sids = null): array
     {
-        $filterSid = $sids === null ? '' : 'AND trim(s.kode_sid) = ANY(?::text[])';
-        $bindSid = $sids === null ? [] : [$this->arrayPg($sids)];
-
-        $rows = $this->pilih(
-            "SELECT p.kode_sid,
-                    (array_agg(p.t ORDER BY p.t DESC))[1]  AS masuk,
-                    (array_agg(p.nt ORDER BY p.t DESC))[1] AS keluar,
-                    (array_agg(p.g ORDER BY p.t DESC))[1]  AS gate_in,
-                    (array_agg(p.ng ORDER BY p.t DESC))[1] AS gate_out,
-                    SUM(CASE WHEN p.nt - p.t > make_interval(hours => ?) THEN 1 ELSE 0 END) AS n_lebih,
-                    COUNT(*) AS n_shift
-             FROM (
-                 SELECT trim(s.kode_sid) AS kode_sid,
-                        s.tanggal_checkinout AS t, s.gate AS g, s.jenis_checkinout AS j,
-                        lead(s.tanggal_checkinout) OVER (PARTITION BY s.kode_sid ORDER BY s.tanggal_checkinout) AS nt,
-                        lead(s.jenis_checkinout)  OVER (PARTITION BY s.kode_sid ORDER BY s.tanggal_checkinout) AS nj,
-                        lead(s.gate)              OVER (PARTITION BY s.kode_sid ORDER BY s.tanggal_checkinout) AS ng
-                 FROM bcsid.mv_checkinout_rfid s
-                 WHERE upper(trim(coalesce(s.status_lolos, ''))) = ?
-                   AND s.jenis_checkinout IN ('CHECK IN', 'CHECK OUT')
-                   AND s.tanggal_checkinout >= ?
-                   -- Sehari lebih supaya check-out shift malam hari ini ikut terbaca.
-                   AND s.tanggal_checkinout < ?
-                   AND s.kode_sid IS NOT NULL
-                   AND trim(s.kode_sid) <> ''
-                   {$filterSid}
-             ) p
-             WHERE p.j = 'CHECK IN'
-               AND p.nj = 'CHECK OUT'
-               AND p.nt - p.t < interval '24 hours'
-               AND p.t < ?
-             GROUP BY p.kode_sid",
-            [
-                $maksJam,
-                $this->statusLolos(),
-                $awal->toDateTimeString(),
-                $hariIni->addDays(2)->toDateTimeString(),
-                ...$bindSid,
-                $hariIni->addDay()->toDateTimeString(),
-            ],
-        );
-
         $out = [];
-        foreach ($rows as $row) {
-            $out[(string) $row->kode_sid] = [
-                'masuk' => (string) $row->masuk,
-                'keluar' => (string) $row->keluar,
-                'gate_in' => trim((string) ($row->gate_in ?? '')) ?: '—',
-                'gate_out' => trim((string) ($row->gate_out ?? '')) ?: '—',
-                'n_lebih' => (int) $row->n_lebih,
-                'n_shift' => (int) $row->n_shift,
-            ];
-        }
+        $this->perPotonganSid($sids, function (string $filterSid) use ($awal, $hariIni, $maksJam, &$out): void {
+            $rows = $this->pilih(
+                'SELECT kode_sid,
+                        '.$this->fmt('argMax(t, t)').' AS masuk,
+                        '.$this->fmt('argMax(nt, t)').' AS keluar,
+                        argMax(g, t) AS gate_in,
+                        argMax(ng, t) AS gate_out,
+                        countIf(dateDiff(\'second\', t, nt) > '.($maksJam * 3600).') AS n_lebih,
+                        count() AS n_shift
+                 FROM ('.$this->pasangan($awal, $hariIni, $filterSid).')
+                 GROUP BY kode_sid',
+            );
+
+            foreach ($rows as $row) {
+                $out[(string) $row['kode_sid']] = [
+                    'masuk' => (string) $row['masuk'],
+                    'keluar' => (string) $row['keluar'],
+                    'gate_in' => trim((string) ($row['gate_in'] ?? '')) ?: '—',
+                    'gate_out' => trim((string) ($row['gate_out'] ?? '')) ?: '—',
+                    'n_lebih' => (int) $row['n_lebih'],
+                    'n_shift' => (int) $row['n_shift'],
+                ];
+            }
+        });
 
         return $out;
     }
@@ -222,47 +176,9 @@ final class DmsRosterRfidReader
      */
     public function durasiHarian(CarbonImmutable $awal, CarbonImmutable $hariIni, array $sids): array
     {
-        if ($sids === []) {
-            return [];
-        }
-
-        $rows = $this->pilih(
-            "SELECT p.kode_sid, (p.t::date - ?::date) AS o,
-                    MAX(EXTRACT(EPOCH FROM (p.nt - p.t)) / 60)::int AS menit
-             FROM (
-                 SELECT trim(s.kode_sid) AS kode_sid,
-                        s.tanggal_checkinout AS t, s.jenis_checkinout AS j,
-                        lead(s.tanggal_checkinout) OVER (PARTITION BY s.kode_sid ORDER BY s.tanggal_checkinout) AS nt,
-                        lead(s.jenis_checkinout)  OVER (PARTITION BY s.kode_sid ORDER BY s.tanggal_checkinout) AS nj
-                 FROM bcsid.mv_checkinout_rfid s
-                 WHERE upper(trim(coalesce(s.status_lolos, ''))) = ?
-                   AND s.jenis_checkinout IN ('CHECK IN', 'CHECK OUT')
-                   AND s.tanggal_checkinout >= ?
-                   -- Sehari lebih supaya check-out shift malam hari ini ikut terbaca.
-                   AND s.tanggal_checkinout < ?
-                   AND trim(s.kode_sid) = ANY(?::text[])
-             ) p
-             WHERE p.j = 'CHECK IN'
-               AND p.nj = 'CHECK OUT'
-               AND p.nt - p.t < interval '24 hours'
-               AND p.t < ?
-             GROUP BY 1, 2",
-            [
-                $awal->toDateString(),
-                $this->statusLolos(),
-                $awal->toDateTimeString(),
-                $hariIni->addDays(2)->toDateTimeString(),
-                $this->arrayPg($sids),
-                $hariIni->addDay()->toDateTimeString(),
-            ],
+        return $sids === [] ? [] : $this->menitPerHari(
+            $awal, $awal, $hariIni, $sids, 'intDiv(max(dateDiff(\'second\', t, nt)), 60)',
         );
-
-        $out = [];
-        foreach ($rows as $row) {
-            $out[(string) $row->kode_sid][(int) $row->o] = (int) $row->menit;
-        }
-
-        return $out;
     }
 
     /**
@@ -277,78 +193,33 @@ final class DmsRosterRfidReader
      */
     public function rentangHarian(CarbonImmutable $awal, CarbonImmutable $dari, CarbonImmutable $hariIni, array $sids): array
     {
-        if ($sids === []) {
-            return [];
-        }
-
-        $rows = $this->pilih(
-            "SELECT p.kode_sid, (p.t::date - ?::date) AS o,
-                    (EXTRACT(EPOCH FROM (MAX(p.nt) - MIN(p.t))) / 60)::int AS menit
-             FROM (
-                 SELECT trim(s.kode_sid) AS kode_sid,
-                        s.tanggal_checkinout AS t, s.jenis_checkinout AS j,
-                        lead(s.tanggal_checkinout) OVER (PARTITION BY s.kode_sid ORDER BY s.tanggal_checkinout) AS nt,
-                        lead(s.jenis_checkinout)  OVER (PARTITION BY s.kode_sid ORDER BY s.tanggal_checkinout) AS nj
-                 FROM bcsid.mv_checkinout_rfid s
-                 WHERE upper(trim(coalesce(s.status_lolos, ''))) = ?
-                   AND s.jenis_checkinout IN ('CHECK IN', 'CHECK OUT')
-                   AND s.tanggal_checkinout >= ?
-                   -- Sehari lebih supaya check-out shift malam hari ini ikut terbaca.
-                   AND s.tanggal_checkinout < ?
-                   AND trim(s.kode_sid) = ANY(?::text[])
-             ) p
-             WHERE p.j = 'CHECK IN'
-               AND p.nj = 'CHECK OUT'
-               AND p.nt - p.t < interval '24 hours'
-               AND p.t < ?
-             GROUP BY 1, 2",
-            [
-                $awal->toDateString(),
-                $this->statusLolos(),
-                $dari->toDateTimeString(),
-                $hariIni->addDays(2)->toDateTimeString(),
-                $this->arrayPg($sids),
-                $hariIni->addDay()->toDateTimeString(),
-            ],
+        return $sids === [] ? [] : $this->menitPerHari(
+            $awal, $dari, $hariIni, $sids, 'intDiv(dateDiff(\'second\', min(t), max(nt)), 60)',
         );
-
-        $out = [];
-        foreach ($rows as $row) {
-            $out[(string) $row->kode_sid][(int) $row->o] = (int) $row->menit;
-        }
-
-        return $out;
     }
 
     /**
-     * Seluruh tap satu SID (±2 tap/hari). kode_sid dibandingkan apa adanya
-     * supaya indeksnya terpakai (±80 ms).
+     * Seluruh tap satu SID (±2 tap/hari).
      *
      * @return list<array{waktu:string,jenis:string,gate:string,lolos:bool}>
      */
     public function tapKaryawan(string $sid, CarbonImmutable $awal, CarbonImmutable $hariIni): array
     {
         $rows = $this->pilih(
-            "SELECT s.tanggal_checkinout AS waktu, s.jenis_checkinout AS jenis, s.gate,
-                    upper(trim(coalesce(s.status_lolos, ''))) = ? AS lolos
-             FROM bcsid.mv_checkinout_rfid s
-             WHERE s.kode_sid = ?
-               AND s.tanggal_checkinout >= ?
-               AND s.tanggal_checkinout < ?
-             ORDER BY s.tanggal_checkinout",
-            [
-                $this->statusLolos(),
-                $sid,
-                $awal->toDateTimeString(),
-                $hariIni->addDays(2)->toDateTimeString(),
-            ],
+            'SELECT '.$this->fmt('date').' AS waktu, status_checkin_out AS jenis, pintu_gate AS gate,
+                    '.$this->syaratLolos().' AS lolos
+             FROM '.self::TABEL.'
+             WHERE trimBoth(kode_sid) = '.$this->q(trim($sid)).'
+               AND date >= '.$this->q($awal->toDateTimeString()).'
+               AND date < '.$this->q($hariIni->addDays(2)->toDateTimeString()).'
+             ORDER BY date',
         );
 
-        return array_map(static fn (object $r): array => [
-            'waktu' => (string) $r->waktu,
-            'jenis' => strtoupper(trim((string) $r->jenis)),
-            'gate' => trim((string) ($r->gate ?? '')) ?: '—',
-            'lolos' => (bool) $r->lolos,
+        return array_map(static fn (array $r): array => [
+            'waktu' => (string) $r['waktu'],
+            'jenis' => strtoupper(trim((string) $r['jenis'])),
+            'gate' => trim((string) ($r['gate'] ?? '')) ?: '—',
+            'lolos' => (bool) $r['lolos'],
         ], $rows);
     }
 
@@ -397,15 +268,15 @@ final class DmsRosterRfidReader
     public function identitasDariRfid(string $sid, CarbonImmutable $awal): ?object
     {
         $rows = $this->pilih(
-            'SELECT s.nama_karyawan AS nama, s.perusahaan
-             FROM bcsid.mv_checkinout_rfid s
-             WHERE s.kode_sid = ? AND s.tanggal_checkinout >= ?
-             ORDER BY s.tanggal_checkinout DESC
+            'SELECT nama_karyawan AS nama, nama_perusahaan AS perusahaan
+             FROM '.self::TABEL.'
+             WHERE trimBoth(kode_sid) = '.$this->q(trim($sid)).'
+               AND date >= '.$this->q($awal->toDateTimeString()).'
+             ORDER BY date DESC
              LIMIT 1',
-            [$sid, $awal->toDateTimeString()],
         );
 
-        return $rows[0] ?? null;
+        return isset($rows[0]) ? (object) $rows[0] : null;
     }
 
     private function statusLolos(): string
@@ -414,32 +285,102 @@ final class DmsRosterRfidReader
     }
 
     /**
-     * select() ke OLAP dengan setelan sesi untuk agregasi besar, dicoba ulang
-     * SEKALI bila dihentikan statement_timeout (SQLSTATE 57014) — biasanya
-     * karena server sesaat sibuk atau materialized view sedang di-refresh.
-     * Galat lain (koneksi, sintaks) langsung diteruskan.
-     *
-     * @param  list<mixed>  $bindings
-     * @return list<object>
+     * Pasangan CHECK IN → tap berikutnya bila itu CHECK OUT dan < 24 jam,
+     * dengan check-in di [$dari, $hariIni]. Check-out dibaca sampai sehari
+     * sesudah hari ini supaya shift malam hari ini ikut terbaca.
      */
-    private function pilih(string $sql, array $bindings): array
+    private function pasangan(CarbonImmutable $dari, CarbonImmutable $hariIni, string $filterSid): string
     {
-        $setelan = [
-            // work_mem bawaan 4 MB membuat GROUP BY puluhan ribu SID tumpah ke disk.
-            'work_mem' => (string) config('dms_roster.reg_live.work_mem', '64MB'),
-            'jit' => 'off',
-        ];
+        return 'SELECT kode_sid, t, g, nt, ng
+                FROM (
+                    SELECT trimBoth(kode_sid) AS kode_sid,
+                           date AS t, pintu_gate AS g, status_checkin_out AS j,
+                           leadInFrame(date) OVER w AS nt,
+                           leadInFrame(status_checkin_out) OVER w AS nj,
+                           leadInFrame(pintu_gate) OVER w AS ng
+                    FROM '.self::TABEL.'
+                    WHERE '.$this->syaratLolos().'
+                      AND status_checkin_out IN (\'CHECK IN\', \'CHECK OUT\')
+                      AND date >= '.$this->q($dari->toDateTimeString()).'
+                      AND date < '.$this->q($hariIni->addDays(2)->toDateTimeString()).'
+                      AND kode_sid IS NOT NULL
+                      AND trimBoth(kode_sid) <> \'\'
+                      '.$filterSid.'
+                    WINDOW w AS (PARTITION BY trimBoth(kode_sid) ORDER BY date
+                                 ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+                )
+                WHERE j = \'CHECK IN\'
+                  AND nj = \'CHECK OUT\'
+                  AND dateDiff(\'second\', t, nt) < 86400
+                  AND t < '.$this->q($hariIni->addDay()->toDateTimeString());
+    }
 
-        try {
-            return $this->olap->select($sql, $bindings, $this->timeout(), $setelan);
-        } catch (QueryException $e) {
-            if ((string) $e->getCode() !== '57014') {
-                throw $e;
+    /**
+     * @param  list<string>  $sids
+     * @return array<string, array<int, int>>
+     */
+    private function menitPerHari(CarbonImmutable $awal, CarbonImmutable $dari, CarbonImmutable $hariIni, array $sids, string $ekspresiMenit): array
+    {
+        $out = [];
+        $this->perPotonganSid($sids, function (string $filterSid) use ($awal, $dari, $hariIni, $ekspresiMenit, &$out): void {
+            $rows = $this->pilih(
+                'SELECT kode_sid,
+                        dateDiff(\'day\', toDate('.$this->q($awal->toDateString()).'), toDate(t)) AS o,
+                        '.$ekspresiMenit.' AS menit
+                 FROM ('.$this->pasangan($dari, $hariIni, $filterSid).')
+                 GROUP BY kode_sid, o',
+            );
+            foreach ($rows as $row) {
+                $out[(string) $row['kode_sid']][(int) $row['o']] = (int) $row['menit'];
             }
-            Log::info('DmsRoster RFID: query timeout, dicoba ulang sekali.');
+        });
 
-            return $this->olap->select($sql, $bindings, $this->timeout(), $setelan);
+        return $out;
+    }
+
+    /**
+     * Jalankan $kerja per potongan daftar SID (IN-list ribuan SID bisa
+     * melewati max_query_size ClickHouse). null = tanpa filter SID.
+     *
+     * @param  list<string>|null  $sids
+     * @param  callable(string): void  $kerja  menerima potongan "AND trimBoth(kode_sid) IN (...)"
+     */
+    private function perPotonganSid(?array $sids, callable $kerja): void
+    {
+        if ($sids === null) {
+            $kerja('');
+
+            return;
         }
+        foreach (array_chunk(array_values(array_unique(array_map('trim', $sids))), self::SID_PER_QUERY) as $potongan) {
+            $kerja('AND trimBoth(kode_sid) IN ('.implode(',', array_map(fn (string $s): string => $this->q($s), $potongan)).')');
+        }
+    }
+
+    private function syaratLolos(): string
+    {
+        return 'upperUTF8(trimBoth(ifNull(status_passed, \'\'))) = '.$this->q($this->statusLolos());
+    }
+
+    private function fmt(string $ekspresi): string
+    {
+        return 'formatDateTime('.$ekspresi.', \'%Y-%m-%d %H:%i:%S\')';
+    }
+
+    private function q(string $nilai): string
+    {
+        return RfidClickHouseClient::quote($nilai);
+    }
+
+    /**
+     * select() ke ClickHouse OBDS. Galat (koneksi, sintaks, timeout) diteruskan
+     * sebagai RuntimeException dan ditangkap pemanggil.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function pilih(string $sql): array
+    {
+        return $this->ch->select($sql, max(5, intdiv($this->timeout(), 1000)));
     }
 
     private function timeout(): int

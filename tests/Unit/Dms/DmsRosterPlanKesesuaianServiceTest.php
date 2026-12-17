@@ -8,6 +8,7 @@ use App\Services\Dms\Roster\DmsRosterPlanKesesuaianService;
 use App\Services\Dms\Roster\DmsRosterRfidReader;
 use App\Services\Dms\Roster\DmsRosterRuleEngine;
 use App\Services\PembatasanLV\PembatasanLVOlapQuery;
+use App\Services\SportEvaluation\RfidClickHouseClient;
 use Carbon\CarbonImmutable;
 use Tests\TestCase;
 
@@ -29,7 +30,7 @@ class DmsRosterPlanKesesuaianServiceTest extends TestCase
         parent::setUp();
         $this->svc = new DmsRosterPlanKesesuaianService(
             new DmsRosterRuleEngine(),
-            new DmsRosterRfidReader(new PembatasanLVOlapQuery()),
+            new DmsRosterRfidReader(new PembatasanLVOlapQuery(), new RfidClickHouseClient()),
         );
         $this->awal = CarbonImmutable::parse('2026-01-01');
         $this->hariIni = $this->awal->addDays(99);

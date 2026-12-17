@@ -8,6 +8,7 @@ use App\Services\Dms\Roster\DmsRosterRegLiveService;
 use App\Services\Dms\Roster\DmsRosterRfidReader;
 use App\Services\Dms\Roster\DmsRosterRuleEngine;
 use App\Services\PembatasanLV\PembatasanLVOlapQuery;
+use App\Services\SportEvaluation\RfidClickHouseClient;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -28,7 +29,7 @@ class DmsRosterRegLiveServiceTest extends TestCase
         parent::setUp();
         $this->svc = new DmsRosterRegLiveService(
             new DmsRosterRuleEngine(),
-            new DmsRosterRfidReader(new PembatasanLVOlapQuery()),
+            new DmsRosterRfidReader(new PembatasanLVOlapQuery(), new RfidClickHouseClient()),
         );
     }
 
