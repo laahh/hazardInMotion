@@ -258,7 +258,42 @@ final class DmsRosterAksesPerusahaan
             }
         }
 
-        return $id === [] ? $q->whereRaw('1 = 0') : $q->whereIn('dms_roster_master_upload.id', $id);
+        // Upload yang lebih baru dari cache (scheduler belum/tidak menyegarkan
+        // ringkasan) tidak boleh hilang dari daftar Approval: dibaca langsung
+        // dari jadwalnya, sama seperti perusahaanUpload().
+        $indeks = self::indeks($cakupan);
+        foreach (self::ptUploadDiLuarCache() as $uploadId => $pts) {
+            foreach ($pts as $pt) {
+                if (($tanpa && $pt === '') || ($pt !== '' && self::masuk($pt, $indeks))) {
+                    $id[] = $uploadId;
+                    break;
+                }
+            }
+        }
+
+        return $id === [] ? $q->whereRaw('1 = 0') : $q->whereIn('dms_roster_master_upload.id', array_values(array_unique($id)));
+    }
+
+    /**
+     * Ejaan perusahaan per upload untuk upload yang id-nya lebih besar dari
+     * upload terakhir di cache ringkasan (biasanya kosong atau beberapa saja).
+     *
+     * @return array<int, list<string>>
+     */
+    private static function ptUploadDiLuarCache(): array
+    {
+        $diCache = array_keys(DmsRosterMasterCache::ringkas()['upload'] ?? []);
+        $batas = $diCache === [] ? 0 : max($diCache);
+
+        $out = [];
+        foreach (DB::table('dms_roster_master_jadwal')
+            ->where('upload_id', '>', $batas)
+            ->selectRaw("DISTINCT upload_id, TRIM(COALESCE(perusahaan, '')) AS pt")
+            ->get() as $r) {
+            $out[(int) $r->upload_id][] = (string) $r->pt;
+        }
+
+        return $out;
     }
 
     /**
