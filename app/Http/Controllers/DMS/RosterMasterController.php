@@ -17,6 +17,7 @@ use App\Services\Dms\Roster\DmsRosterMasterService;
 use App\Services\Dms\Roster\DmsRosterPeopleService;
 use App\Services\Dms\Roster\DmsRosterReviewDepartemen;
 use App\Services\Dms\Roster\DmsRosterTimSafety;
+use App\Services\Dms\Roster\DmsRosterLokasiSite;
 use App\Services\Dms\Roster\DmsRosterTimSafetyTemplate;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -74,7 +75,7 @@ final class RosterMasterController extends Controller
      * Yang dicek); beberapa lokasi sehari dipisah koma. Dengan makro multi-pilih
      * (resources/excel/tim-safety-vbaProject.bin) file diunduh sebagai .xlsm.
      */
-    public function templateSafety(Request $request, DmsRosterTimSafety $tim, DmsRosterTimSafetyTemplate $template): StreamedResponse|RedirectResponse
+    public function templateSafety(Request $request, DmsRosterTimSafety $tim, DmsRosterTimSafetyTemplate $template, DmsRosterLokasiSite $lokasiSite): StreamedResponse|RedirectResponse
     {
         $bulan = static fn (string $v): ?CarbonImmutable => preg_match('/^\d{4}-\d{2}$/', $v) === 1
             ? CarbonImmutable::createFromFormat('!Y-m', $v)
@@ -102,6 +103,8 @@ final class RosterMasterController extends Controller
                 $karyawan,
                 array_values((array) config('dms_roster.tim_safety.lokasi', [])),
                 array_values((array) config('dms_roster.tim_safety.cek', [])),
+                // Detail lokasi aktif per site dari DB; null (DB gagal) = pakai daftar config.
+                $lokasiSite->perSite() ?? [],
             ));
         } catch (\InvalidArgumentException $e) {
             return $kembali->with('error', 'Template tidak dibuat: '.$e->getMessage());

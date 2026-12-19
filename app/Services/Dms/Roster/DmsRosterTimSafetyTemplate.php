@@ -29,6 +29,8 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  * ("Disposal, BMO 1"); saat upload tiap lokasi jadi baris sendiri.
  *
  * Sheet "Master" = daftar dropdown Lokasi / Yang dicek (boleh ditambah user).
+ * Kolom A = semua lokasi (dibaca makro), kolom F dst. = detail lokasi per site
+ * dari DB (DmsRosterLokasiSite); dropdown Lokasi tiap orang = kolom site-nya.
  *
  * Multi-pilih: bila resources/excel/tim-safety-vbaProject.bin ada, makro
  * (sumber: tim-safety-multi-pilih.bas) disisipkan dan file jadi .xlsm —
@@ -55,6 +57,11 @@ final class DmsRosterTimSafetyTemplate
     /** Batas baris sheet Master yang dibaca dropdown. */
     private const MAKS_MASTER = 500;
 
+    /** Kolom pertama (1-based) daftar lokasi per site di sheet Master: F. */
+    private const KOLOM_SITE_PERTAMA = 6;
+
+    private const KOLOM_SITE_HURUF = 'F';
+
     /** Blok orang kosong di bawah daftar, untuk menambah personil manual. */
     private const BLOK_CADANGAN = 5;
 
@@ -70,10 +77,11 @@ final class DmsRosterTimSafetyTemplate
 
     /**
      * @param  list<array{sid:string,nama:string,perusahaan:string,jabatan:string,site:string}>  $karyawan
-     * @param  list<string>  $lokasi  isi awal sheet Master kolom Lokasi
+     * @param  list<string>  $lokasi  isi awal sheet Master kolom Lokasi (dipakai bila $lokasiPerSite kosong)
      * @param  list<string>  $cek  isi awal sheet Master kolom Yang dicek
+     * @param  array<string, list<string>>  $lokasiPerSite  detail lokasi per site dari DB (DmsRosterLokasiSite)
      */
-    public function buat(CarbonImmutable $dari, CarbonImmutable $sampai, array $karyawan, array $lokasi, array $cek): Spreadsheet
+    public function buat(CarbonImmutable $dari, CarbonImmutable $sampai, array $karyawan, array $lokasi, array $cek, array $lokasiPerSite = []): Spreadsheet
     {
         $awal = $dari->startOfMonth();
         $akhir = $sampai->endOfMonth()->startOfDay();
@@ -97,10 +105,16 @@ final class DmsRosterTimSafetyTemplate
         $this->kepala($sh, $awal, $akhir, $kolHari1);
         $this->judulKolom($sh, $awal, $jumlahHari, $kolIsi, $kolHari1);
 
+        $master = $this->rencanaMaster($lokasi, $lokasiPerSite);
         $blok = count($karyawan) + self::BLOK_CADANGAN;
         $barisAkhir = 6 + $blok * 3;
         foreach (range(0, $blok - 1) as $i) {
-            $this->blokOrang($sh, 7 + $i * 3, $i, $karyawan[$i] ?? null, $kolIsi, $hari1, $hariN);
+            $k = $karyawan[$i] ?? null;
+            $site = $k === null ? null : ($master['kolomSite'][DmsRosterLokasiSite::kunciSite($k['site'])] ?? null);
+            $sumberLokasi = $site === null
+                ? 'Master!$A$2:$A$'.$master['barisA']
+                : 'Master!$'.$site['kol'].'$2:$'.$site['kol'].'$'.($site['n'] + 1);
+            $this->blokOrang($sh, 7 + $i * 3, $i, $k, $kolIsi, $hari1, $hariN, $sumberLokasi);
         }
 
         // Area identitas & kolom Isi.
@@ -119,7 +133,7 @@ final class DmsRosterTimSafetyTemplate
         }
         $sh->freezePane($hari1.'7');
 
-        $this->sheetMaster($buku, $lokasi, $cek);
+        $this->sheetMaster($buku, $master, $cek);
         $this->sheetPetunjuk($buku);
         $this->pasangMakro($buku);
         $buku->setActiveSheetIndex(0);
@@ -221,7 +235,7 @@ final class DmsRosterTimSafetyTemplate
      *
      * @param  array{sid:string,nama:string,perusahaan:string,jabatan:string,site:string}|null  $k
      */
-    private function blokOrang(Worksheet $sh, int $r, int $i, ?array $k, int $kolIsi, string $hari1, string $hariN): void
+    private function blokOrang(Worksheet $sh, int $r, int $i, ?array $k, int $kolIsi, string $hari1, string $hariN, string $sumberLokasi): void
     {
         if ($k !== null) {
             $sh->setCellValue('A'.$r, $i + 1);
@@ -263,14 +277,15 @@ final class DmsRosterTimSafetyTemplate
             ->setFormula1('"'.implode(',', array_keys(DmsRosterMasterService::KODE)).'"');
         $sh->setDataValidation($shift, $v);
 
-        // Baris Lokasi & Yang dicek: dropdown dari sheet Master, tetap boleh diketik bebas.
-        foreach ([1 => ['A', 'Lokasi'], 2 => ['B', 'Yang dicek']] as $j => [$kolMaster, $nama]) {
+        // Baris Lokasi (daftar site orang itu) & Yang dicek: dropdown dari sheet Master, tetap boleh diketik bebas.
+        $sumber = [1 => $sumberLokasi, 2 => 'Master!$B$2:$B$'.self::MAKS_MASTER];
+        foreach ([1 => 'Lokasi', 2 => 'Yang dicek'] as $j => $nama) {
             $area = $hari1.($r + $j).':'.$hariN.($r + $j);
             $sh->getStyle($area)->applyFromArray([
                 'font' => ['size' => 8, 'color' => ['rgb' => '334155'], 'bold' => $j === 1],
                 'alignment' => ['wrapText' => true, 'vertical' => Alignment::VERTICAL_TOP],
             ]);
-            $this->validasiDaftar($sh, $area, $nama, 'Master!$'.$kolMaster.'$2:$'.$kolMaster.'$'.self::MAKS_MASTER,
+            $this->validasiDaftar($sh, $area, $nama, $sumber[$j],
                 'Bila tidak ada makro: beberapa pilihan boleh diketik dipisah koma, mis. "Disposal, BMO 1". Klik OK untuk tetap memakainya.');
         }
         $sh->getRowDimension($r + 1)->setRowHeight(24);
@@ -292,31 +307,84 @@ final class DmsRosterTimSafetyTemplate
     }
 
     /**
-     * @param  list<string>  $lokasi
+     * Tata letak sheet Master: kolom A = semua lokasi (gabungan semua site,
+     * dibaca makro multi-pilih), kolom F dst. = satu kolom per site dari DB.
+     *
+     * @param  list<string>  $lokasi  daftar cadangan dari config
+     * @param  array<string, list<string>>  $lokasiPerSite
+     * @return array{semua: list<string>, barisA: int, kolomSite: array<string, array{site:string, kol:string, n:int, daftar:list<string>}>}
+     */
+    private function rencanaMaster(array $lokasi, array $lokasiPerSite): array
+    {
+        $semua = [];
+        $kolomSite = [];
+        $kol = self::KOLOM_SITE_PERTAMA;
+        foreach ($lokasiPerSite as $site => $daftar) {
+            $daftar = array_values(array_filter($daftar, static fn ($l): bool => is_string($l) && $l !== ''));
+            if ($daftar === []) {
+                continue;
+            }
+            foreach ($daftar as $l) {
+                $semua[mb_strtolower($l)] ??= $l;
+            }
+            $kolomSite[DmsRosterLokasiSite::kunciSite((string) $site)] = ['site' => (string) $site, 'kol' => $this->k($kol), 'n' => count($daftar), 'daftar' => $daftar];
+            $kol++;
+        }
+        if ($semua === []) {
+            foreach ($lokasi as $l) {
+                $semua[mb_strtolower($l)] ??= $l;
+            }
+        }
+        $semua = array_values($semua);
+        natcasesort($semua);
+        $semua = array_values($semua);
+
+        return ['semua' => $semua, 'barisA' => max(self::MAKS_MASTER, count($semua) + 1), 'kolomSite' => $kolomSite];
+    }
+
+    /**
+     * @param  array{semua: list<string>, barisA: int, kolomSite: array<string, array{site:string, kol:string, n:int, daftar:list<string>}>}  $master
      * @param  list<string>  $cek
      */
-    private function sheetMaster(Spreadsheet $buku, array $lokasi, array $cek): void
+    private function sheetMaster(Spreadsheet $buku, array $master, array $cek): void
     {
         $m = $buku->createSheet()->setTitle('Master');
-        $m->fromArray([self::BARIS_LOKASI, self::BARIS_CEK, '', 'Catatan'], null, 'A1');
-        foreach (array_values($lokasi) as $i => $l) {
-            $m->setCellValue('A'.($i + 2), $l);
+        $m->fromArray([self::BARIS_LOKASI.' (semua site)', self::BARIS_CEK, '', 'Catatan'], null, 'A1');
+        foreach ($master['semua'] as $i => $l) {
+            $m->setCellValueExplicit('A'.($i + 2), $l, DataType::TYPE_STRING);
         }
         foreach (array_values($cek) as $i => $c) {
             $m->setCellValue('B'.($i + 2), $c);
         }
-        $m->setCellValue('D2', 'Tambah / ubah daftar di kolom A (Lokasi) dan B (Yang dicek), mulai baris 2 tanpa baris kosong di tengah.');
-        $m->setCellValue('D3', 'Dropdown di sheet Roster membaca baris 2–'.self::MAKS_MASTER.'. Isian di luar daftar tetap boleh diketik.');
-        $m->getStyle('A1:B1')->applyFromArray([
+        foreach ($master['kolomSite'] as $s) {
+            $m->setCellValue($s['kol'].'1', $s['site']);
+            foreach ($s['daftar'] as $i => $l) {
+                $m->setCellValueExplicit($s['kol'].($i + 2), $l, DataType::TYPE_STRING);
+            }
+            $m->getColumnDimension($s['kol'])->setWidth(30);
+        }
+        $catatan = $master['kolomSite'] === []
+            ? ['Tambah / ubah daftar di kolom A (Lokasi) dan B (Yang dicek), mulai baris 2 tanpa baris kosong di tengah.',
+                'Dropdown di sheet Roster membaca baris 2–'.$master['barisA'].'. Isian di luar daftar tetap boleh diketik.']
+            : ['Lokasi per site (kolom '.self::KOLOM_SITE_HURUF.' dst.) diambil dari DB detail lokasi aktif. Dropdown Lokasi tiap orang = kolom site orang itu.',
+                'Orang tanpa site yang cocok / blok kosong memakai kolom A (semua site). Isian di luar daftar tetap boleh diketik.'];
+        $m->setCellValue('D2', $catatan[0]);
+        $m->setCellValue('D3', $catatan[1]);
+        $m->setCellValue('D4', 'Jangan pakai koma di dalam satu nama: koma dibaca sebagai pemisah antar-pilihan. Lokasi baru: tambahkan juga di kolom A agar bisa multi-pilih.');
+        $kolAkhir = $master['kolomSite'] === [] ? 'B' : end($master['kolomSite'])['kol'];
+        $m->getStyle('A1:'.$kolAkhir.'1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::NAVY]],
         ]);
+        $m->getStyle('C1:D1')->getFill()->setFillType(Fill::FILL_NONE);
+        $m->getStyle('C1:D1')->getFont()->getColor()->setRGB('000000');
         $m->getStyle('D1')->getFont()->setBold(true);
-        $m->setCellValue('D4', 'Jangan pakai koma di dalam satu nama: koma dibaca sebagai pemisah antar-pilihan.');
         $m->getStyle('D2:D4')->getFont()->setItalic(true)->getColor()->setRGB('595959');
-        $m->getColumnDimension('A')->setWidth(28);
+        $m->getColumnDimension('A')->setWidth(32);
         $m->getColumnDimension('B')->setWidth(38);
         $m->getColumnDimension('C')->setWidth(3);
+        $m->getColumnDimension('D')->setWidth(40);
+        $m->getStyle('D2:D4')->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
         $m->freezePane('A2');
     }
 
@@ -325,7 +393,7 @@ final class DmsRosterTimSafetyTemplate
         $p = $buku->createSheet()->setTitle('Petunjuk');
         $p->fromArray([
             ['Petunjuk pengisian Roster & Penugasan Tim Safety'],
-            ['1. Sheet Roster: setiap orang 3 baris. "Shift" = kode roster (D1–D13, N1–N7, OFF, CT, S, I, KG); "Lokasi" = lokasi yang ditugaskan; "Yang dicek" = apa yang diperiksa di lokasi itu.'],
+            ['1. Sheet Roster: setiap orang 3 baris. "Shift" = kode roster (D1–D13, N1–N7, OFF, CT, S, I, KG); "Lokasi" = lokasi yang ditugaskan (dropdown berisi detail lokasi aktif di site orang itu, lihat sheet Master); "Yang dicek" = apa yang diperiksa di lokasi itu.'],
             ['2. SEHARI BEBERAPA LOKASI: pilih lagi dari dropdown di sel yang sama — pilihan ditambahkan dengan koma, mis. pilih Disposal lalu BMO 1 → "Disposal, BMO 1".'],
             ['   Memilih item yang sudah ada di sel akan menghapusnya. Untuk mengosongkan sel tekan Delete. Berlaku juga untuk "Yang dicek".'],
             ['   Ini memakai makro: saat membuka file klik "Enable Content / Aktifkan Konten". Bila makro diblokir ("Microsoft telah memblokir makro"),'],
