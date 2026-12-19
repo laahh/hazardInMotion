@@ -953,6 +953,9 @@ Route::middleware(['auth', 'evaluasi-well.mitra-only'])->group(function () {
             return $ringkasanRoster('dms.roster-overview-static', $req, $total, $karyawan, $heatmap);
         })->name('roster-compliance-static.overview');
 
+        // Monitoring Daily Roster SOD: kalender kesesuaian roster + coverage SAP lokasi penugasan Tim Safety.
+        Route::get('/roster-sod', [\App\Http\Controllers\DMS\RosterSodController::class, 'index'])->name('roster-sod');
+
         Route::get('/roster-compliance-static', function () {
             return view('dms.roster-compliance-static');
         })->name('roster-compliance-static');

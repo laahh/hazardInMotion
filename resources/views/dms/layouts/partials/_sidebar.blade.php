@@ -68,6 +68,12 @@
                     'active' => request()->routeIs('dms.roster-compliance-static.overview'),
                 ],
                 [
+                    'label' => 'Monitoring Daily Roster SOD',
+                    'icon' => 'solar:calendar-date-outline',
+                    'url' => route('dms.roster-sod'),
+                    'active' => request()->routeIs('dms.roster-sod'),
+                ],
+                [
                     'label' => 'Master Roster Banned',
                     'icon' => 'solar:forbidden-circle-outline',
                     'url' => route('pra-operasi.roster-banned.index'),
