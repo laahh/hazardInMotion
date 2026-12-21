@@ -81,6 +81,7 @@ class OaseExecutionController extends Controller
             }
         }
 
+        $skemaBaru = self::skemaRencanaBaru();
         $rencana = $rencanaEvents->mapWithKeys(fn (OaseEvent $e) => [$e->id => [
             'code' => $e->event_code,
             'type' => $e->type,
@@ -91,9 +92,7 @@ class OaseExecutionController extends Controller
             'planned' => optional($e->planned_date)->format('d M Y'),
             'week' => $e->plan_week,
             'notes' => $e->notes,
-            'references' => array_values(array_filter((array) ($e->references ?? []), fn ($v) => trim((string) $v) !== '')),
-            'critical_controls' => array_values(array_filter((array) ($e->critical_controls ?? []), fn ($v) => trim((string) $v) !== '')),
-            'lengkap' => self::rencanaLengkap($e),
+            'daftar' => self::isiDaftarRencana($e, $skemaBaru),
             'action' => route('oase.execution.siapkan', $e),
         ]]);
 
@@ -103,41 +102,100 @@ class OaseExecutionController extends Controller
             'sites' => OaseSiteCode::options(),
             'rencana' => $rencana,
             'rencanaBuka' => $rencana->has($rencanaId) ? $rencanaId : null,
+            'rencanaKolom' => self::kolomRencana($skemaBaru),
         ]);
     }
 
     /**
-     * Simpan Reference / Standard & Critical Control dari modal Rencana di
-     * Execution Tracker, lalu lanjut ke checklist. Keduanya wajib minimal 1.
+     * Daftar isian modal Rencana (semua wajib minimal 1 baris):
+     * nama field => [judul, keterangan, placeholder].
+     * Sebelum migrasi 2026_12_21_110000 jalan, pakai bentuk lama (Reference +
+     * Critical Control saja) supaya halaman tidak error.
+     *
+     * @return array<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function kolomRencana(bool $skemaBaru): array
+    {
+        $reference = ['references' => ['Reference / Standard', 'Acuan yang dipakai saat assessment.', 'mis. Standar internal / SOP']];
+
+        if (!$skemaBaru) {
+            return $reference + [
+                'critical_controls' => ['Critical Control', 'Diverifikasi satu per satu di checklist.', 'mis. Verifikasi LOTO'],
+            ];
+        }
+
+        return $reference + [
+            'major_events' => ['Potensi Kejadian Utama (Major Event)', 'Kejadian besar yang berpotensi terjadi dari aktivitas ini.', 'mis. Unit terguling di ramp'],
+            'critical_controls_preventive' => ['Critical Control - Preventive', 'Pengendalian untuk mencegah Major Event.', 'mis. Pemeriksaan tanggul pengaman'],
+            'critical_controls_mitigative' => ['Critical Control - Mitigative', 'Pengendalian untuk menurunkan keparahan jika Major Event terjadi.', 'mis. ROPS & seat belt'],
+        ];
+    }
+
+    public static function skemaRencanaBaru(): bool
+    {
+        static $ada = null;
+
+        return $ada ??= Schema::hasColumn('oase_events', 'critical_controls_mitigative');
+    }
+
+    /**
+     * Isi awal tiap daftar di modal. Event lama yang belum punya pemisahan
+     * Preventive/Mitigative: critical_controls lamanya ditaruh di Preventive
+     * dulu supaya tidak hilang — assessor yang memindahkan bila perlu.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function isiDaftarRencana(OaseEvent $event, bool $skemaBaru): array
+    {
+        $isi = [];
+        foreach (array_keys(self::kolomRencana($skemaBaru)) as $kolom) {
+            $isi[$kolom] = self::bersihkanDaftar($event->{$kolom});
+        }
+
+        if ($skemaBaru && $isi['critical_controls_preventive'] === [] && $isi['critical_controls_mitigative'] === []) {
+            $isi['critical_controls_preventive'] = self::bersihkanDaftar($event->critical_controls);
+        }
+
+        return $isi;
+    }
+
+    /**
+     * Simpan isian modal Rencana di Execution Tracker, lalu lanjut ke
+     * checklist. Semua daftar wajib minimal 1 baris.
      */
     public function siapkan(Request $request, OaseEvent $event): RedirectResponse
     {
-        $request->merge([
-            'references' => $this->bersihkanDaftar($request->input('references', [])),
-            'critical_controls' => $this->bersihkanDaftar($request->input('critical_controls', [])),
-        ]);
+        $kolom = self::kolomRencana(self::skemaRencanaBaru());
 
-        $validator = validator($request->all(), [
-            'references' => ['required', 'array', 'min:1', 'max:30'],
-            'references.*' => ['string', 'max:255'],
-            'critical_controls' => ['required', 'array', 'min:1', 'max:30'],
-            'critical_controls.*' => ['string', 'max:255'],
-        ], [
-            'references.required' => 'Reference / Standard wajib diisi minimal 1.',
-            'critical_controls.required' => 'Critical Control wajib diisi minimal 1.',
-        ]);
+        $data = [];
+        $aturan = [];
+        $pesan = [];
+        foreach ($kolom as $nama => [$judul]) {
+            $data[$nama] = self::bersihkanDaftar($request->input($nama, []));
+            $aturan[$nama] = ['required', 'array', 'min:1', 'max:30'];
+            $aturan[$nama.'.*'] = ['string', 'max:255'];
+            $pesan[$nama.'.required'] = "{$judul} wajib diisi minimal 1.";
+            $pesan[$nama.'.*.max'] = "Isian {$judul} maksimal 255 karakter.";
+        }
 
+        $validator = validator($data, $aturan, $pesan);
         if ($validator->fails()) {
             return redirect()
-                ->route('oase.execution.index', array_merge($request->query(), ['rencana' => $event->id]))
+                ->route('oase.execution.index', ['rencana' => $event->id])
                 ->withErrors($validator, 'rencana')
                 ->withInput();
         }
 
-        $event->fill([
-            'references' => $request->input('references'),
-            'critical_controls' => $request->input('critical_controls'),
-        ])->save();
+        // critical_controls tetap gabungan Preventive + Mitigative: itu yang
+        // diverifikasi di checklist & dibaca laporan Excel.
+        if (isset($data['critical_controls_preventive'])) {
+            $data['critical_controls'] = array_values(array_unique(array_merge(
+                $data['critical_controls_preventive'],
+                $data['critical_controls_mitigative']
+            )));
+        }
+
+        $event->fill($data)->save();
 
         return redirect()->route('oase.execution.edit', $event);
     }
@@ -146,7 +204,7 @@ class OaseExecutionController extends Controller
      * @param  mixed  $daftar
      * @return list<string>
      */
-    private function bersihkanDaftar($daftar): array
+    private static function bersihkanDaftar($daftar): array
     {
         return collect(is_array($daftar) ? $daftar : [])
             ->map(fn ($v) => trim((string) $v))
@@ -156,22 +214,27 @@ class OaseExecutionController extends Controller
             ->all();
     }
 
-    /** Reference & Critical Control sudah terisi (syarat masuk checklist). */
-    public static function rencanaLengkap(OaseEvent $event): bool
+    /** Semua isian modal Rencana sudah terisi (syarat masuk checklist). */
+    public static function rencanaLengkap(OaseEvent $event, ?bool $skemaBaru = null): bool
     {
-        $isi = fn ($daftar) => collect($daftar ?? [])->filter(fn ($v) => trim((string) $v) !== '')->isNotEmpty();
+        $skemaBaru ??= self::skemaRencanaBaru();
+        foreach (array_keys(self::kolomRencana($skemaBaru)) as $kolom) {
+            if (self::bersihkanDaftar($event->{$kolom}) === []) {
+                return false;
+            }
+        }
 
-        return $isi($event->references) && $isi($event->critical_controls);
+        return true;
     }
 
     public function edit(OaseEvent $event): View|RedirectResponse
     {
         // Rencana belum lengkap -> kembali ke Execution Tracker dengan modal
-        // Rencana terbuka; checklist baru bisa diisi setelah keduanya terisi.
+        // Rencana terbuka; checklist baru bisa diisi setelah semuanya terisi.
         if (!self::rencanaLengkap($event)) {
             return redirect()
                 ->route('oase.execution.index', ['rencana' => $event->id])
-                ->with('rencana_info', 'Lengkapi Reference / Standard dan Critical Control dulu sebelum mengisi checklist.');
+                ->with('rencana_info', 'Lengkapi isian Rencana (Reference, Major Event, Critical Control) dulu sebelum mengisi checklist.');
         }
 
         // Checklist (formulir "Operasional Assessment") diisi SEBELUM Finding,

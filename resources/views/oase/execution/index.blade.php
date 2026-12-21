@@ -159,10 +159,9 @@
 {{-- Modal Rencana: tampilkan plan event, assessor lengkapi Reference / Standard & Critical Control (wajib), lalu lanjut ke checklist. --}}
 @php
     $errRencana = $errors->getBag('rencana');
-    $oldRencana = $errRencana->any() ? [
-        'references' => array_values((array) old('references', [])),
-        'critical_controls' => array_values((array) old('critical_controls', [])),
-    ] : null;
+    $oldRencana = $errRencana->any()
+        ? collect($rencanaKolom)->map(fn ($v, $nama) => array_values((array) old($nama, [])))->all()
+        : null;
 @endphp
 <div class="modal fade" id="rencanaModal" tabindex="-1" aria-labelledby="rencanaModalTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -196,21 +195,18 @@
                     <dt class="col-sm-3">Catatan</dt><dd class="col-sm-9" data-plan="notes"></dd>
                 </dl>
 
-                <h6 class="text-uppercase small text-muted mb-1">Reference / Standard &amp; Critical Control</h6>
-                <p class="small text-muted mb-3">Wajib diisi minimal 1 masing-masing. Critical Control akan diverifikasi satu per satu di checklist.</p>
+                <h6 class="text-uppercase small text-muted mb-1">Reference, Major Event &amp; Critical Control</h6>
+                <p class="small text-muted mb-3">Semua wajib diisi minimal 1 baris. Critical Control (Preventive &amp; Mitigative) akan diverifikasi satu per satu di checklist.</p>
                 <div class="row g-4">
+                    @foreach($rencanaKolom as $nama => [$judul, $keterangan, $placeholder])
                     <div class="col-md-6">
-                        <label class="form-label small fw-bold d-block">Reference / Standard <span class="text-danger">*</span></label>
-                        <div class="d-flex flex-column gap-2" data-daftar="references" data-placeholder="mis. Standar internal / SOP"></div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary mt-2" data-tambah="references">+ Tambah Reference</button>
-                        <div class="invalid-feedback d-none" data-galat="references">Reference / Standard wajib diisi minimal 1.</div>
+                        <label class="form-label small fw-bold d-block mb-0">{{ $judul }} <span class="text-danger">*</span></label>
+                        <div class="small text-muted mb-2">{{ $keterangan }}</div>
+                        <div class="d-flex flex-column gap-2" data-daftar="{{ $nama }}" data-placeholder="{{ $placeholder }}"></div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mt-2" data-tambah="{{ $nama }}">+ Tambah</button>
+                        <div class="invalid-feedback d-none" data-galat="{{ $nama }}">{{ $judul }} wajib diisi minimal 1.</div>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-bold d-block">Critical Control <span class="text-danger">*</span></label>
-                        <div class="d-flex flex-column gap-2" data-daftar="critical_controls" data-placeholder="mis. Verifikasi LOTO"></div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary mt-2" data-tambah="critical_controls">+ Tambah Critical Control</button>
-                        <div class="invalid-feedback d-none" data-galat="critical_controls">Critical Control wajib diisi minimal 1.</div>
-                    </div>
+                    @endforeach
                 </div>
             </div>
             <div class="modal-footer">
@@ -231,6 +227,7 @@
 
     const modalEl = document.getElementById('rencanaModal');
     const form = document.getElementById('rencanaForm');
+    const namaDaftar = [...form.querySelectorAll('[data-daftar]')].map((el) => el.dataset.daftar);
     const modal = () => bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
 
     function tambahBaris(nama, nilai = '') {
@@ -285,11 +282,11 @@
         Object.entries(plan).forEach(([k, v]) => {
             form.querySelector(`[data-plan="${k}"]`).textContent = v || '—';
         });
-        const src = pakaiOld && oldInput ? oldInput : ev;
-        isiDaftar('references', src.references);
-        isiDaftar('critical_controls', src.critical_controls);
-        tandaiGalat('references', false);
-        tandaiGalat('critical_controls', false);
+        const src = pakaiOld && oldInput ? oldInput : ev.daftar;
+        namaDaftar.forEach((nama) => {
+            isiDaftar(nama, src[nama]);
+            tandaiGalat(nama, false);
+        });
         modal().show();
     }
 
@@ -299,7 +296,7 @@
 
     form.addEventListener('submit', (e) => {
         let valid = true;
-        ['references', 'critical_controls'].forEach((nama) => {
+        namaDaftar.forEach((nama) => {
             const terisi = [...form.querySelectorAll(`[data-daftar="${nama}"] input`)].some((i) => i.value.trim() !== '');
             tandaiGalat(nama, !terisi);
             if (!terisi) valid = false;

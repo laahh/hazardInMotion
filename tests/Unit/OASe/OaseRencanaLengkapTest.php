@@ -10,26 +10,51 @@ use PHPUnit\Framework\TestCase;
 
 class OaseRencanaLengkapTest extends TestCase
 {
-    private function event(?array $references, ?array $controls): OaseEvent
+    /** @param  array<string, list<string>|null>  $kolom */
+    private function event(array $kolom): OaseEvent
     {
         $event = new OaseEvent();
-        $event->setRawAttributes([
-            'references' => $references === null ? null : json_encode($references),
-            'critical_controls' => $controls === null ? null : json_encode($controls),
-        ]);
+        $event->setRawAttributes(array_map(fn ($v) => $v === null ? null : json_encode($v), $kolom));
 
         return $event;
     }
 
-    public function test_lengkap_kalau_keduanya_punya_isi(): void
+    public function test_skema_lama_cukup_reference_dan_critical_control(): void
     {
-        $this->assertTrue(OaseExecutionController::rencanaLengkap($this->event(['SOP A'], ['LOTO'])));
+        $this->assertTrue(OaseExecutionController::rencanaLengkap(
+            $this->event(['references' => ['SOP A'], 'critical_controls' => ['LOTO']]), false
+        ));
+        $this->assertFalse(OaseExecutionController::rencanaLengkap(
+            $this->event(['references' => ['  ', ''], 'critical_controls' => ['LOTO']]), false
+        ));
     }
 
-    public function test_tidak_lengkap_kalau_salah_satu_kosong_atau_hanya_spasi(): void
+    public function test_skema_baru_wajib_major_event_preventive_dan_mitigative(): void
     {
-        $this->assertFalse(OaseExecutionController::rencanaLengkap($this->event(null, ['LOTO'])));
-        $this->assertFalse(OaseExecutionController::rencanaLengkap($this->event(['SOP A'], [])));
-        $this->assertFalse(OaseExecutionController::rencanaLengkap($this->event(['  ', ''], ['LOTO'])));
+        $lengkap = [
+            'references' => ['SOP A'],
+            'major_events' => ['Unit terguling'],
+            'critical_controls_preventive' => ['Tanggul pengaman'],
+            'critical_controls_mitigative' => ['ROPS'],
+        ];
+        $this->assertTrue(OaseExecutionController::rencanaLengkap($this->event($lengkap), true));
+
+        foreach (['major_events', 'critical_controls_preventive', 'critical_controls_mitigative'] as $kosong) {
+            $this->assertFalse(
+                OaseExecutionController::rencanaLengkap($this->event([...$lengkap, $kosong => []]), true),
+                "{$kosong} kosong harus dianggap belum lengkap"
+            );
+        }
+    }
+
+    public function test_critical_control_lama_masuk_preventive_kalau_belum_dipisah(): void
+    {
+        $isi = OaseExecutionController::isiDaftarRencana(
+            $this->event(['references' => ['SOP A'], 'critical_controls' => ['LOTO', ' ']]), true
+        );
+
+        $this->assertSame(['LOTO'], $isi['critical_controls_preventive']);
+        $this->assertSame([], $isi['critical_controls_mitigative']);
+        $this->assertSame([], $isi['major_events']);
     }
 }
