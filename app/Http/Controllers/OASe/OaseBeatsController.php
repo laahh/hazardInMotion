@@ -205,7 +205,9 @@ class OaseBeatsController extends Controller
     private function assertComplete(\Illuminate\Support\Collection $drafts): void
     {
         $requiredFields = [
-            'company' => 'Perusahaan', 'pic_nama' => 'PIC', 'site' => 'Site',
+            // PIC penerima wajib dipilih dari data karyawan (ber-SID), bukan
+            // sekadar nama fallback owner finding — sama seperti /isc/maps.
+            'company' => 'Perusahaan', 'pic_sid' => 'PIC Penerima', 'site' => 'Site',
             'tools_pengamatan' => 'Tools Pengamatan', 'lokasi' => 'Lokasi', 'detail_lokasi' => 'Detail Lokasi',
             // Area PJA Mitra Kerja sengaja TIDAK wajib: data bcbeats.m_pja untuk
             // id_pja_type=2 (Mitra Kerja) memang sering kosong per site (lihat

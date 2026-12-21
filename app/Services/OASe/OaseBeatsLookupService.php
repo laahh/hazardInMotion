@@ -384,10 +384,15 @@ final class OaseBeatsLookupService
                     return null;
                 }
 
+                // npk/nama/jabatan ikut dikirim supaya form BEATS bisa
+                // menampilkan identitas PIC penerima seperti /isc/maps.
                 return [
                     'id' => null,
-                    'value' => $sid,
+                    'value' => strtoupper($sid),
                     'label' => $this->picLabel($row),
+                    'npk' => trim((string) ($row['npk'] ?? '')),
+                    'nama' => trim((string) ($row['nama'] ?? '')),
+                    'jabatan' => trim((string) ($row['jabatan_struktural'] ?? $row['jabatan_fungsional'] ?? '')),
                 ];
             })
             ->filter()

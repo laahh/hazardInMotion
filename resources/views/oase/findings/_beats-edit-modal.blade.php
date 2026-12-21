@@ -21,15 +21,17 @@
                 @method('PUT')
                 <div class="modal-body">
                     <div class="beats-form-grid js-beats-edit-panel">
+                        @include('oase.findings._beats-pic-fields', [
+                            'pic' => [
+                                'sid' => $beats->pic_sid,
+                                'npk' => $beats->pic_npk,
+                                'nama' => $beats->pic_nama,
+                                'jabatan' => $beats->pic_jabatan,
+                            ],
+                            'saran' => $beats->finding?->owner ?: $beats->finding?->assessor_name,
+                        ])
                         <label>Perusahaan &middot; otomatis
                             <input type="text" value="{{ $beats->company }}" readonly>
-                        </label>
-                        <label class="position-relative">PIC (SID)
-                            <input type="text" class="js-oase-pic-identity-search" autocomplete="off"
-                                placeholder="Cari nama/SID karyawan&hellip;" value="{{ $beats->pic_nama }}">
-                            <input type="hidden" name="pic_sid" class="js-oase-pic-identity-value" value="{{ $beats->pic_sid }}">
-                            <ul class="list-group js-oase-pic-identity-results position-absolute w-100 shadow-sm"
-                                style="z-index: 1000; display: none; max-height: 220px; overflow-y: auto; top: 100%;"></ul>
                         </label>
                         <label>Tools Pengamatan
                             <select name="tools_pengamatan" class="js-oase-tools-pengamatan">

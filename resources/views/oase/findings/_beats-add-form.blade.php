@@ -25,16 +25,12 @@
             <input type="hidden" name="report_type" value="{{ $type }}">
 
             <div class="beats-form-grid">
+                @include('oase.findings._beats-pic-fields', [
+                    'pic' => [],
+                    'saran' => $finding->owner ?: $finding->assessor_name,
+                ])
                 <label>Perusahaan &middot; otomatis
                     <input type="text" value="{{ $finding->company }}" readonly>
-                </label>
-                <label class="position-relative">PIC (SID)
-                    <input type="text" class="js-oase-pic-identity-search" autocomplete="off"
-                        placeholder="Cari nama/SID karyawan&hellip;"
-                        value="{{ $finding->owner ?: $finding->assessor_name }}">
-                    <input type="hidden" name="pic_sid" class="js-oase-pic-identity-value">
-                    <ul class="list-group js-oase-pic-identity-results position-absolute w-100 shadow-sm"
-                        style="z-index: 1000; display: none; max-height: 220px; overflow-y: auto; top: 100%;"></ul>
                 </label>
                 <label>Tools Pengamatan
                     <select name="tools_pengamatan" class="js-oase-tools-pengamatan">

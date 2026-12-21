@@ -37,10 +37,17 @@
     .beats-form-grid .beats-wide { grid-column: span 3; }
     .beats-form-grid .beats-checkbox { flex-direction: row; align-items: center; gap: 6px; }
     .beats-form-grid .beats-checkbox input[type=checkbox] { width: auto; }
+    .beats-pic-block { grid-column: 1 / -1; border: 1px solid #d7e3e7; border-radius: 6px; background: #f7fafb; padding: 9px 10px; }
+    .beats-pic-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 7px; font-size: 12px; color: #344953; }
+    .beats-pic-head span, .beats-pic-hint { font-size: 11px; color: #64748b; }
+    .beats-pic-hint { margin-top: 6px; }
+    .beats-pic-grid { display: grid; grid-template-columns: 2fr repeat(4, minmax(110px, 1fr)); gap: 9px; }
     .beats-form-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 8px; border-top: 1px solid #e9ecef; }
     @media (max-width: 900px) {
         .beats-form-grid { grid-template-columns: repeat(2, minmax(130px, 1fr)); }
         .beats-form-grid .beats-wide { grid-column: span 2; }
+        .beats-pic-grid { grid-template-columns: repeat(2, minmax(130px, 1fr)); }
+        .beats-pic-grid > label:first-child { grid-column: 1 / -1; }
     }
 
     {{-- Modal Edit BEATS dibuat lebih lega daripada panel Tambah yang sempit (collapse di dalam tabel). --}}
@@ -230,6 +237,7 @@
                                                     <th>ID</th>
                                                     <th>Jenis</th>
                                                     <th>Pelapor</th>
+                                                    <th>PIC Penerima</th>
                                                     <th>Lokasi</th>
                                                     <th>Deskripsi</th>
                                                     <th>Status</th>
@@ -242,6 +250,12 @@
                                                     <td><code>{{ $beats->report_code }}</code></td>
                                                     <td>{{ $beats->report_type === 'hazard' ? 'Hazard' : 'Inspeksi' }}</td>
                                                     <td>{{ $beats->pelapor_name }}</td>
+                                                    <td>
+                                                        {{ $beats->pic_nama ?: '-' }}
+                                                        @if($beats->pic_sid)
+                                                        <div class="small text-muted">{{ $beats->pic_sid }}{{ $beats->pic_jabatan ? ' · '.$beats->pic_jabatan : '' }}</div>
+                                                        @endif
+                                                    </td>
                                                     <td>{{ $beats->lokasi ?: '-' }}</td>
                                                     <td>{{ \Illuminate\Support\Str::limit($beats->deskripsi_temuan ?: '-', 60) }}</td>
                                                     <td><span class="status-pill {{ $beats->isLocked() ? 'closed' : 'in_progress' }}">{{ $beats->isLocked() ? 'Dilaporkan' : 'Draft' }}</span></td>
@@ -263,7 +277,7 @@
                                                     </td>
                                                 </tr>
                                                 @empty
-                                                <tr><td colspan="7" class="text-center text-muted py-3">Belum ada laporan</td></tr>
+                                                <tr><td colspan="8" class="text-center text-muted py-3">Belum ada laporan</td></tr>
                                                 @endforelse
                                             </tbody>
                                         </table>
@@ -466,7 +480,7 @@
 
     // Dipakai bersama oleh pencarian PIC dan Pelapor BEATS (SID) — satu-satunya
     // beda antar keduanya adalah URL lookup dan selector class-nya.
-    function initAutocomplete(panel, { inputClass, hiddenClass, resultsClass, url, displayField = 'value' }) {
+    function initAutocomplete(panel, { inputClass, hiddenClass, resultsClass, url, displayField = 'value', onPick = null, onType = null }) {
         const input = panel.querySelector('.' + inputClass);
         const hidden = panel.querySelector('.' + hiddenClass);
         const results = panel.querySelector('.' + resultsClass);
@@ -500,6 +514,7 @@
                             e.preventDefault();
                             input.value = opt[displayField];
                             hidden.value = opt.value;
+                            if (onPick) onPick(opt);
                             hideResults();
                         });
                         results.appendChild(item);
@@ -509,7 +524,11 @@
         }
 
         input.addEventListener('input', () => {
-            hidden.value = input.value;
+            if (onType) {
+                onType();
+            } else {
+                hidden.value = input.value;
+            }
             clearTimeout(timer);
             const query = input.value.trim();
             if (query.length < 2) {
@@ -525,13 +544,33 @@
     // PIC khusus form BEATS: value SID (bukan nama bebas seperti PIC CAPA di
     // Execution Tracker), supaya bisa di-resolve server-side ke
     // pic_sid/pic_npk/pic_nama/pic_jabatan (lihat OaseBeatsController::resolvePic()).
+    // Seperti /isc/maps: SID PIC hanya terisi kalau dipilih dari daftar;
+    // begitu diketik ulang, SID/NPK/Nama/Jabatan dikosongkan lagi.
     function initPicIdentitySearch(panel) {
-        initAutocomplete(panel, {
+        const block = panel.querySelector('.js-oase-pic-block');
+        if (!block) return;
+        const hidden = block.querySelector('.js-oase-pic-identity-value');
+        const fields = {
+            sid: block.querySelector('.js-oase-pic-sid'),
+            npk: block.querySelector('.js-oase-pic-npk'),
+            nama: block.querySelector('.js-oase-pic-nama'),
+            jabatan: block.querySelector('.js-oase-pic-jabatan'),
+        };
+        function setPic(pic) {
+            hidden.value = pic.sid || '';
+            Object.keys(fields).forEach((key) => {
+                if (fields[key]) fields[key].value = pic[key] || '';
+            });
+        }
+
+        initAutocomplete(block, {
             inputClass: 'js-oase-pic-identity-search',
             hiddenClass: 'js-oase-pic-identity-value',
             resultsClass: 'js-oase-pic-identity-results',
             url: urls.picIdentity,
             displayField: 'label',
+            onPick: (opt) => setPic({ sid: opt.value, npk: opt.npk, nama: opt.nama, jabatan: opt.jabatan }),
+            onType: () => setPic({}),
         });
     }
 
