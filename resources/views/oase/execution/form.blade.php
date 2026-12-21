@@ -314,7 +314,7 @@
                                 <th style="width:90px">Relevan</th>
                                 <th style="width:80px">Hasil</th>
                                 <th style="width:150px">Tindak Lanjut</th>
-                                <th>Keterangan / Gap</th>
+                                <th style="width:120px" class="text-center">Keterangan / Gap</th>
                             </tr>
                         </thead>
                         <tbody id="checklist-answer-body"></tbody>
@@ -789,9 +789,39 @@
             <span class="js-row-risk-badge">—</span>
             <input type="hidden" class="js-row-risk">
         </td>
-        <td><input type="text" class="form-control form-control-sm js-row-keterangan"></td>
+        <td class="text-center">
+            {{-- Isi gap lewat modal (#gapModal); beberapa gap digabung bernomor ke hidden ini. --}}
+            <input type="hidden" class="js-row-keterangan">
+            <button type="button" class="btn btn-sm js-row-gap-btn"></button>
+        </td>
     </tr>
 </template>
+
+{{--
+    Modal Keterangan / Gap: 1 pertanyaan bisa punya beberapa gap. Disimpan
+    di kolom keterangan_gap yang sama (tanpa migrasi) sebagai daftar bernomor
+    "1) …\n2) …" — format yang memang sudah dipakai assessor & tetap rapi di
+    laporan Excel. Lihat splitGaps()/joinGaps() di bawah.
+--}}
+<div class="modal fade" id="gapModal" tabindex="-1" aria-labelledby="gapModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="gapModalTitle">Keterangan / Gap</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3" id="gapModalQuestion"></p>
+                <div id="gapModalList" class="d-flex flex-column gap-2"></div>
+                <button type="button" class="btn btn-sm btn-outline-primary mt-3" id="gapModalAdd">+ Tambah Gap</button>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="gapModalSave">Simpan Gap</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 @endsection
 
@@ -876,6 +906,89 @@
         document.getElementById('checklist-hasil-bar').style.width = (pct ?? 0) + '%';
     }
 
+    // ---- Keterangan / Gap (modal #gapModal) -----------------------------
+    // Beberapa gap disimpan sebagai daftar bernomor "1) …\n2) …" di kolom
+    // keterangan_gap. Teks lama tanpa nomor dibaca sebagai 1 gap utuh.
+    const GAP_NUMBER = /^\s*\d+\)\s?/;
+
+    function splitGaps(text) {
+        const value = String(text || '').trim();
+        if (!value) return [];
+        const lines = value.split(/\r?\n/);
+        if (!GAP_NUMBER.test(lines[0])) return [value];
+
+        const gaps = [];
+        lines.forEach((line) => {
+            if (GAP_NUMBER.test(line)) {
+                gaps.push(line.replace(GAP_NUMBER, ''));
+            } else {
+                gaps[gaps.length - 1] += '\n' + line;
+            }
+        });
+        return gaps.map((g) => g.trim()).filter(Boolean);
+    }
+
+    function joinGaps(gaps) {
+        const clean = gaps.map((g) => String(g || '').trim()).filter(Boolean);
+        if (clean.length === 1 && !GAP_NUMBER.test(clean[0])) return clean[0];
+        return clean.map((g, i) => `${i + 1}) ${g}`).join('\n');
+    }
+
+    function refreshGapButton(btn, text) {
+        const count = splitGaps(text).length;
+        btn.className = 'btn btn-sm js-row-gap-btn ' + (count ? 'btn-outline-success' : 'btn-outline-secondary');
+        btn.textContent = count ? `Gap (${count})` : 'Isi Gap';
+        btn.title = count ? splitGaps(text).join('\n') : 'Isi keterangan / gap';
+    }
+
+    let gapTarget = null;
+
+    function addGapField(value = '') {
+        const list = document.getElementById('gapModalList');
+        const wrap = document.createElement('div');
+        wrap.className = 'd-flex gap-2 align-items-start js-gap-item';
+        wrap.innerHTML = '<span class="small fw-bold pt-2 js-gap-no" style="min-width:22px"></span>'
+            + '<textarea class="form-control form-control-sm js-gap-text" rows="2" placeholder="Tulis gap…"></textarea>'
+            + '<button type="button" class="btn btn-sm btn-outline-danger js-gap-del" title="Hapus gap">&times;</button>';
+        wrap.querySelector('.js-gap-text').value = value;
+        wrap.querySelector('.js-gap-del').addEventListener('click', () => {
+            wrap.remove();
+            if (!list.querySelector('.js-gap-item')) addGapField();
+            renumberGapFields();
+        });
+        list.appendChild(wrap);
+        renumberGapFields();
+        return wrap.querySelector('.js-gap-text');
+    }
+
+    function renumberGapFields() {
+        document.querySelectorAll('#gapModalList .js-gap-no').forEach((el, i) => { el.textContent = (i + 1) + '.'; });
+    }
+
+    function gapModalInstance() {
+        const el = document.getElementById('gapModal');
+        return bootstrap.Modal.getInstance(el) || new bootstrap.Modal(el);
+    }
+
+    function openGapModal(item, hidden, btn) {
+        gapTarget = { hidden, btn };
+        document.getElementById('gapModalQuestion').textContent = item.pertanyaan;
+        document.getElementById('gapModalList').innerHTML = '';
+        const gaps = splitGaps(hidden.value);
+        (gaps.length ? gaps : ['']).forEach((g) => addGapField(g));
+        gapModalInstance().show();
+    }
+
+    document.getElementById('gapModalAdd').addEventListener('click', () => addGapField().focus());
+    document.getElementById('gapModalSave').addEventListener('click', () => {
+        if (!gapTarget) return;
+        const gaps = [...document.querySelectorAll('#gapModalList .js-gap-text')].map((t) => t.value);
+        gapTarget.hidden.value = joinGaps(gaps);
+        refreshGapButton(gapTarget.btn, gapTarget.hidden.value);
+        gapModalInstance().hide();
+        gapTarget = null;
+    });
+
     function buildAnswerRow(item, no, peepoValue) {
         const template = document.getElementById('checklist-answer-row-template');
         const frag = template.content.cloneNode(true);
@@ -909,6 +1022,9 @@
             ? String(Number(existing.hasil_1)) : '1';
         hasil2.checked = hasExistingAnswer ? Number(existing.hasil_2) === 1 : false;
         keterangan.value = existing ? (existing.keterangan_gap ?? '') : '';
+        const gapBtn = row.querySelector('.js-row-gap-btn');
+        refreshGapButton(gapBtn, keterangan.value);
+        gapBtn.addEventListener('click', () => openGapModal(item, keterangan, gapBtn));
 
         // Relevant = Tidak -> pertanyaan ini dikecualikan TOTAL dari
         // perhitungan (bukan Aman, bukan Temuan): Hasil dinonaktifkan,
@@ -963,7 +1079,7 @@
             if (!hasil2.disabled && !hasil2.checked) {
                 const already = document.querySelector(`#findings-wrap .finding-row[data-auto-item-id="${item.id}"]`);
                 if (!already) {
-                    const description = (keterangan.value || '').trim() || item.pertanyaan;
+                    const description = splitGaps(keterangan.value)[0] || item.pertanyaan;
                     addFindingRow({ description, peepo: peepoValue, risk: item.level }, item.id);
                 }
             }
