@@ -17,6 +17,8 @@ class OaseFinding extends Model
     protected $fillable = [
         'finding_code',
         'event_id',
+        'master_checklist_item_id',
+        'gap_no',
         'company',
         'site',
         'theme',

@@ -18,6 +18,7 @@ use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -179,9 +180,16 @@ class OaseExecutionController extends Controller
             'findings.*.followup' => ['nullable', 'string'],
             'findings.*.owner' => ['nullable', 'string', 'max:150'],
             'findings.*.due_date' => ['nullable', 'date'],
+            // 1 gap = 1 Finding: asal pertanyaan checklist + nomor gap-nya.
+            'findings.*.master_checklist_item_id' => ['nullable', 'integer', 'min:1'],
+            'findings.*.gap_no' => ['nullable', 'integer', 'min:1', 'max:999'],
         ]);
 
-        DB::transaction(function () use ($data, $event, $codes) {
+        // Kolom penghubung gap baru ada setelah migrasi 2026_12_21_100000;
+        // sebelum itu Finding tetap tersimpan, hanya tanpa tautan gap.
+        $adaTautanGap = Schema::hasColumn('oase_findings', 'gap_no');
+
+        DB::transaction(function () use ($data, $event, $codes, $adaTautanGap) {
             $actualDate = Carbon::parse($data['actual_date']);
 
             $criticalControls = $event->critical_controls ?? [];
@@ -277,7 +285,18 @@ class OaseExecutionController extends Controller
                     'followup' => $row['followup'] ?? null,
                     'owner' => $row['owner'] ?? null,
                     'due_date' => $row['due_date'] ?? null,
-                ])->save();
+                ]);
+
+                if ($adaTautanGap) {
+                    $itemId = (int) ($row['master_checklist_item_id'] ?? 0);
+                    $gapNo = (int) ($row['gap_no'] ?? 0);
+                    $finding->fill([
+                        'master_checklist_item_id' => $itemId > 0 ? $itemId : null,
+                        'gap_no' => $itemId > 0 && $gapNo > 0 ? $gapNo : null,
+                    ]);
+                }
+
+                $finding->save();
             }
         });
 

@@ -617,6 +617,8 @@
         <td class="text-center">
             <span class="js-finding-no fw-bold">—</span>
             <input type="hidden" name="__NAME__[id]">
+            <input type="hidden" name="__NAME__[master_checklist_item_id]">
+            <input type="hidden" name="__NAME__[gap_no]">
         </td>
         <td>
             <textarea name="__NAME__[description]" class="form-control form-control-sm" rows="2" required></textarea>
@@ -833,6 +835,8 @@
     // sini, bukan lewat closure literal array langsung di dalam @json().
     $existingFindingsData = $event->findings->map(fn ($f) => [
         'id' => $f->id,
+        'master_checklist_item_id' => $f->master_checklist_item_id,
+        'gap_no' => $f->gap_no,
         'description' => $f->description,
         'peepo' => $f->peepo,
         'risk' => $f->risk,
@@ -985,9 +989,69 @@
         const gaps = [...document.querySelectorAll('#gapModalList .js-gap-text')].map((t) => t.value);
         gapTarget.hidden.value = joinGaps(gaps);
         refreshGapButton(gapTarget.btn, gapTarget.hidden.value);
+        gapTarget.btn.dispatchEvent(new CustomEvent('gap-saved'));
         gapModalInstance().hide();
         gapTarget = null;
     });
+
+    // ---- 1 gap = 1 Finding ------------------------------------------------
+    // Baris Finding hasil gap ditandai data-auto-item-id (pertanyaan) +
+    // data-gap-no (gap ke-berapa), disimpan ke master_checklist_item_id/gap_no.
+    // Gap yang diubah memperbarui deskripsi baris yang sama; gap yang dihapus
+    // TIDAK menghapus Finding-nya (isian Kriteria/PIC dsb. jangan hilang diam-diam).
+    function findingDescEl(row) {
+        return row.querySelector('textarea[name$="[description]"]');
+    }
+
+    function linkFindingToGap(row, itemId, gapNo) {
+        row.dataset.autoItemId = String(itemId);
+        row.querySelector('input[name$="[master_checklist_item_id]"]').value = itemId;
+        if (gapNo) {
+            row.dataset.gapNo = String(gapNo);
+            row.querySelector('input[name$="[gap_no]"]').value = gapNo;
+        }
+    }
+
+    function syncGapFindings(item, peepo, gapText) {
+        const gaps = splitGaps(gapText);
+        const linked = [...document.querySelectorAll(`#findings-wrap .finding-row[data-auto-item-id="${item.id}"]`)];
+
+        // Finding lama (sebelum ada tautan gap) yang deskripsinya persis teks
+        // pertanyaan / salah satu gap diadopsi, supaya tidak muncul dobel.
+        const known = new Set([item.pertanyaan, ...gaps].map((t) => String(t || '').trim()));
+        const legacy = [...document.querySelectorAll('#findings-wrap .finding-row:not([data-auto-item-id])')]
+            .filter((row) => known.has(findingDescEl(row).value.trim()));
+        const pool = [...linked, ...legacy];
+
+        if (!gaps.length) {
+            if (!pool.length) {
+                addFindingRow({ description: item.pertanyaan, peepo, risk: item.level, master_checklist_item_id: item.id });
+            } else if (!linked.length) {
+                linkFindingToGap(pool[0], item.id, null);
+            }
+            return;
+        }
+
+        const used = new Set();
+        const take = (fn) => {
+            const row = pool.find((r) => !used.has(r) && fn(r));
+            if (row) used.add(row);
+            return row;
+        };
+
+        gaps.forEach((gap, i) => {
+            const gapNo = i + 1;
+            const row = take((r) => r.dataset.gapNo === String(gapNo))
+                || take((r) => findingDescEl(r).value.trim() === gap)
+                || take((r) => !r.dataset.gapNo);
+            if (row) {
+                linkFindingToGap(row, item.id, gapNo);
+                findingDescEl(row).value = gap;
+                return;
+            }
+            addFindingRow({ description: gap, peepo, risk: item.level, master_checklist_item_id: item.id, gap_no: gapNo });
+        });
+    }
 
     function buildAnswerRow(item, no, peepoValue) {
         const template = document.getElementById('checklist-answer-row-template');
@@ -1072,17 +1136,17 @@
         // terlanjur dibuat TIDAK dihapus otomatis (assessor yang hapus
         // manual kalau memang tidak jadi) supaya catatan yang sudah diisi
         // tidak hilang diam-diam.
+        // 1 gap = 1 Finding (lihat syncGapFindings): dipicu saat ditandai ada
+        // temuan, dan lagi tiap kali gap disimpan dari modal selama masih temuan.
+        const isTemuan = () => touched && !hasil2.disabled && !hasil2.checked;
+        gapBtn.addEventListener('gap-saved', () => {
+            if (isTemuan()) syncGapFindings(item, peepoValue, keterangan.value);
+        });
         hasil2.addEventListener('change', () => {
             touched = true;
             recomputeRisk();
             updateChecklistSummary();
-            if (!hasil2.disabled && !hasil2.checked) {
-                const already = document.querySelector(`#findings-wrap .finding-row[data-auto-item-id="${item.id}"]`);
-                if (!already) {
-                    const description = splitGaps(keterangan.value)[0] || item.pertanyaan;
-                    addFindingRow({ description, peepo: peepoValue, risk: item.level }, item.id);
-                }
-            }
+            if (isTemuan()) syncGapFindings(item, peepoValue, keterangan.value);
         });
         hasil1.addEventListener('change', () => { recomputeRisk(); updateChecklistSummary(); });
 
@@ -1322,7 +1386,9 @@
         // Dipakai checklist Langkah 1 (lihat buildAnswerRow) supaya 1
         // pertanyaan yang ditandai "ada temuan" cuma bikin 1 baris Finding,
         // tidak dobel kalau checkbox-nya di-toggle bolak-balik.
-        if (autoItemId) row.dataset.autoItemId = autoItemId;
+        const linkedItemId = autoItemId || (prefill && prefill.master_checklist_item_id);
+        if (linkedItemId) row.dataset.autoItemId = linkedItemId;
+        if (prefill && prefill.gap_no) row.dataset.gapNo = String(prefill.gap_no);
 
         if (prefill) {
             Object.entries(prefill).forEach(([field, value]) => {
