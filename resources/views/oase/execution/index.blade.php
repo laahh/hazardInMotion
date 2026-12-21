@@ -5,6 +5,10 @@
 @section('css')
 <style>
     .oase-execution-table td { vertical-align: middle; }
+    /* Modal Rencana: isian Reference/Critical Control sering panjang, jadi dibuat lebar. */
+    @media (min-width: 1200px) {
+        .rencana-dialog { max-width: min(1500px, 94vw); }
+    }
 </style>
 @endsection
 
@@ -164,7 +168,7 @@
         : null;
 @endphp
 <div class="modal fade" id="rencanaModal" tabindex="-1" aria-labelledby="rencanaModalTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable rencana-dialog">
         <form method="POST" class="modal-content" id="rencanaForm" novalidate>
             @csrf
             @method('PUT')
