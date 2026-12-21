@@ -70,15 +70,110 @@ class OaseExecutionController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        // Data modal Rencana per event di halaman ini (+ event dari ?rencana=
+        // kalau tidak ada di halaman ini, mis. dialihkan dari edit()).
+        $rencanaEvents = collect($events->items());
+        $rencanaId = (int) $request->query('rencana', 0);
+        if ($rencanaId > 0 && !$rencanaEvents->contains('id', $rencanaId)) {
+            $tambahan = $baseQuery()->whereKey($rencanaId)->first();
+            if ($tambahan) {
+                $rencanaEvents->push($tambahan);
+            }
+        }
+
+        $rencana = $rencanaEvents->mapWithKeys(fn (OaseEvent $e) => [$e->id => [
+            'code' => $e->event_code,
+            'type' => $e->type,
+            'company' => $e->company,
+            'site' => $e->site,
+            'theme' => $e->theme,
+            'assessor' => $e->assessor_name,
+            'planned' => optional($e->planned_date)->format('d M Y'),
+            'week' => $e->plan_week,
+            'notes' => $e->notes,
+            'references' => array_values(array_filter((array) ($e->references ?? []), fn ($v) => trim((string) $v) !== '')),
+            'critical_controls' => array_values(array_filter((array) ($e->critical_controls ?? []), fn ($v) => trim((string) $v) !== '')),
+            'lengkap' => self::rencanaLengkap($e),
+            'action' => route('oase.execution.siapkan', $e),
+        ]]);
+
         return view('oase.execution.index', [
             'events' => $events,
             'metrics' => $metrics,
             'sites' => OaseSiteCode::options(),
+            'rencana' => $rencana,
+            'rencanaBuka' => $rencana->has($rencanaId) ? $rencanaId : null,
         ]);
     }
 
-    public function edit(OaseEvent $event): View
+    /**
+     * Simpan Reference / Standard & Critical Control dari modal Rencana di
+     * Execution Tracker, lalu lanjut ke checklist. Keduanya wajib minimal 1.
+     */
+    public function siapkan(Request $request, OaseEvent $event): RedirectResponse
     {
+        $request->merge([
+            'references' => $this->bersihkanDaftar($request->input('references', [])),
+            'critical_controls' => $this->bersihkanDaftar($request->input('critical_controls', [])),
+        ]);
+
+        $validator = validator($request->all(), [
+            'references' => ['required', 'array', 'min:1', 'max:30'],
+            'references.*' => ['string', 'max:255'],
+            'critical_controls' => ['required', 'array', 'min:1', 'max:30'],
+            'critical_controls.*' => ['string', 'max:255'],
+        ], [
+            'references.required' => 'Reference / Standard wajib diisi minimal 1.',
+            'critical_controls.required' => 'Critical Control wajib diisi minimal 1.',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()
+                ->route('oase.execution.index', array_merge($request->query(), ['rencana' => $event->id]))
+                ->withErrors($validator, 'rencana')
+                ->withInput();
+        }
+
+        $event->fill([
+            'references' => $request->input('references'),
+            'critical_controls' => $request->input('critical_controls'),
+        ])->save();
+
+        return redirect()->route('oase.execution.edit', $event);
+    }
+
+    /**
+     * @param  mixed  $daftar
+     * @return list<string>
+     */
+    private function bersihkanDaftar($daftar): array
+    {
+        return collect(is_array($daftar) ? $daftar : [])
+            ->map(fn ($v) => trim((string) $v))
+            ->filter(fn (string $v) => $v !== '')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /** Reference & Critical Control sudah terisi (syarat masuk checklist). */
+    public static function rencanaLengkap(OaseEvent $event): bool
+    {
+        $isi = fn ($daftar) => collect($daftar ?? [])->filter(fn ($v) => trim((string) $v) !== '')->isNotEmpty();
+
+        return $isi($event->references) && $isi($event->critical_controls);
+    }
+
+    public function edit(OaseEvent $event): View|RedirectResponse
+    {
+        // Rencana belum lengkap -> kembali ke Execution Tracker dengan modal
+        // Rencana terbuka; checklist baru bisa diisi setelah keduanya terisi.
+        if (!self::rencanaLengkap($event)) {
+            return redirect()
+                ->route('oase.execution.index', ['rencana' => $event->id])
+                ->with('rencana_info', 'Lengkapi Reference / Standard dan Critical Control dulu sebelum mengisi checklist.');
+        }
+
         // Checklist (formulir "Operasional Assessment") diisi SEBELUM Finding,
         // lihat form view — seluruh checklist aktif dikirim sekaligus (JSON)
         // supaya ganti pilihan checklist di form tidak perlu reload halaman.

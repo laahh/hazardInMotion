@@ -43,6 +43,8 @@ Route::prefix('oase')
             ->middleware('oase.permission:oase.execution.input')
             ->group(function () {
                 Route::get('/', [OaseExecutionController::class, 'index'])->name('index');
+                // Modal "Rencana" sebelum checklist: lengkapi Reference & Critical Control.
+                Route::put('/{event}/rencana', [OaseExecutionController::class, 'siapkan'])->name('siapkan');
                 Route::get('/{event}', [OaseExecutionController::class, 'edit'])->name('edit');
                 Route::put('/{event}', [OaseExecutionController::class, 'update'])->name('update');
                 Route::get('/{event}/report', [OaseExecutionController::class, 'downloadReport'])->name('report');

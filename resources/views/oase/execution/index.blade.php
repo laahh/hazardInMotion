@@ -133,9 +133,10 @@
                         <td><span class="status-pill {{ $event->status }}">{{ $event->statusEnum()->label() }}</span></td>
                         <td>
                             <div class="d-flex align-items-stretch gap-2">
-                                <a href="{{ route('oase.execution.edit', $event) }}" class="btn btn-sm btn-primary flex-grow-1 text-center">
+                                {{-- Buka modal Rencana dulu (Reference & Critical Control), baru lanjut ke checklist. --}}
+                                <button type="button" class="btn btn-sm btn-primary flex-grow-1 text-center js-buka-rencana" data-rencana-id="{{ $event->id }}">
                                     {{ $isDone ? 'Edit Actual + Findings' : 'Input Actual + Findings' }}
-                                </a>
+                                </button>
                                 @if($isDone)
                                 <a href="{{ route('oase.execution.report', $event) }}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center" title="Download Laporan">
                                     <i data-feather="download"></i>
@@ -154,4 +155,167 @@
         {{ $events->links() }}
     </div>
 </div>
+
+{{-- Modal Rencana: tampilkan plan event, assessor lengkapi Reference / Standard & Critical Control (wajib), lalu lanjut ke checklist. --}}
+@php
+    $errRencana = $errors->getBag('rencana');
+    $oldRencana = $errRencana->any() ? [
+        'references' => array_values((array) old('references', [])),
+        'critical_controls' => array_values((array) old('critical_controls', [])),
+    ] : null;
+@endphp
+<div class="modal fade" id="rencanaModal" tabindex="-1" aria-labelledby="rencanaModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <form method="POST" class="modal-content" id="rencanaForm" novalidate>
+            @csrf
+            @method('PUT')
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title mb-0" id="rencanaModalTitle">Rencana Assessment</h5>
+                    <span class="small text-muted" id="rencanaKode"></span>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                @if(session('rencana_info'))
+                <div class="alert alert-warning py-2 small">{{ session('rencana_info') }}</div>
+                @endif
+                @if($errRencana->any())
+                <div class="alert alert-danger py-2 small mb-3">
+                    @foreach($errRencana->all() as $msg)<div>{{ $msg }}</div>@endforeach
+                </div>
+                @endif
+
+                <h6 class="text-uppercase small text-muted mb-2">Plan yang akan dikerjakan</h6>
+                <dl class="row small mb-4 rencana-plan">
+                    <dt class="col-sm-3">Theme</dt><dd class="col-sm-9" data-plan="theme"></dd>
+                    <dt class="col-sm-3">Perusahaan</dt><dd class="col-sm-9" data-plan="company"></dd>
+                    <dt class="col-sm-3">Site</dt><dd class="col-sm-9" data-plan="site"></dd>
+                    <dt class="col-sm-3">Jadwal</dt><dd class="col-sm-9" data-plan="jadwal"></dd>
+                    <dt class="col-sm-3">Asesor</dt><dd class="col-sm-9" data-plan="assessor"></dd>
+                    <dt class="col-sm-3">Catatan</dt><dd class="col-sm-9" data-plan="notes"></dd>
+                </dl>
+
+                <h6 class="text-uppercase small text-muted mb-1">Reference / Standard &amp; Critical Control</h6>
+                <p class="small text-muted mb-3">Wajib diisi minimal 1 masing-masing. Critical Control akan diverifikasi satu per satu di checklist.</p>
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold d-block">Reference / Standard <span class="text-danger">*</span></label>
+                        <div class="d-flex flex-column gap-2" data-daftar="references" data-placeholder="mis. Standar internal / SOP"></div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mt-2" data-tambah="references">+ Tambah Reference</button>
+                        <div class="invalid-feedback d-none" data-galat="references">Reference / Standard wajib diisi minimal 1.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold d-block">Critical Control <span class="text-danger">*</span></label>
+                        <div class="d-flex flex-column gap-2" data-daftar="critical_controls" data-placeholder="mis. Verifikasi LOTO"></div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mt-2" data-tambah="critical_controls">+ Tambah Critical Control</button>
+                        <div class="invalid-feedback d-none" data-galat="critical_controls">Critical Control wajib diisi minimal 1.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-primary">Lanjut ke Checklist &rarr;</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endsection
+
+@section('scripts')
+<script>
+(() => {
+    const rencana = @json($rencana);
+    const bukaOtomatis = @json($rencanaBuka);
+    const oldInput = @json($oldRencana);
+
+    const modalEl = document.getElementById('rencanaModal');
+    const form = document.getElementById('rencanaForm');
+    const modal = () => bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+
+    function tambahBaris(nama, nilai = '') {
+        const wrap = form.querySelector(`[data-daftar="${nama}"]`);
+        const baris = document.createElement('div');
+        baris.className = 'input-group';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.name = nama + '[]';
+        input.maxLength = 255;
+        input.className = 'form-control form-control-sm';
+        input.placeholder = wrap.dataset.placeholder;
+        input.value = nilai;
+        input.addEventListener('input', () => tandaiGalat(nama, false));
+        const hapus = document.createElement('button');
+        hapus.type = 'button';
+        hapus.className = 'btn btn-sm btn-outline-secondary';
+        hapus.title = 'Hapus baris';
+        hapus.innerHTML = '&times;';
+        hapus.addEventListener('click', () => {
+            baris.remove();
+            if (!wrap.children.length) tambahBaris(nama);
+        });
+        baris.append(input, hapus);
+        wrap.appendChild(baris);
+        return input;
+    }
+
+    function isiDaftar(nama, nilai) {
+        form.querySelector(`[data-daftar="${nama}"]`).innerHTML = '';
+        (nilai && nilai.length ? nilai : ['']).forEach((v) => tambahBaris(nama, v));
+    }
+
+    function tandaiGalat(nama, ada) {
+        form.querySelector(`[data-galat="${nama}"]`).classList.toggle('d-none', !ada);
+        form.querySelectorAll(`[data-daftar="${nama}"] input`).forEach((i) => i.classList.toggle('is-invalid', ada));
+    }
+
+    function bukaRencana(id, pakaiOld = false) {
+        const ev = rencana[id];
+        if (!ev) return;
+        form.action = ev.action;
+        document.getElementById('rencanaKode').textContent = [ev.code, ev.type].filter(Boolean).join(' · ');
+        const plan = {
+            theme: ev.theme,
+            company: ev.company,
+            site: ev.site,
+            jadwal: [ev.planned, ev.week ? 'W' + ev.week : ''].filter(Boolean).join(' · '),
+            assessor: ev.assessor,
+            notes: ev.notes,
+        };
+        Object.entries(plan).forEach(([k, v]) => {
+            form.querySelector(`[data-plan="${k}"]`).textContent = v || '—';
+        });
+        const src = pakaiOld && oldInput ? oldInput : ev;
+        isiDaftar('references', src.references);
+        isiDaftar('critical_controls', src.critical_controls);
+        tandaiGalat('references', false);
+        tandaiGalat('critical_controls', false);
+        modal().show();
+    }
+
+    form.querySelectorAll('[data-tambah]').forEach((btn) => {
+        btn.addEventListener('click', () => tambahBaris(btn.dataset.tambah).focus());
+    });
+
+    form.addEventListener('submit', (e) => {
+        let valid = true;
+        ['references', 'critical_controls'].forEach((nama) => {
+            const terisi = [...form.querySelectorAll(`[data-daftar="${nama}"] input`)].some((i) => i.value.trim() !== '');
+            tandaiGalat(nama, !terisi);
+            if (!terisi) valid = false;
+        });
+        if (!valid) {
+            e.preventDefault();
+            const pertama = form.querySelector('.is-invalid');
+            if (pertama) pertama.focus();
+        }
+    });
+
+    document.querySelectorAll('.js-buka-rencana').forEach((btn) => {
+        btn.addEventListener('click', () => bukaRencana(btn.dataset.rencanaId));
+    });
+
+    if (bukaOtomatis) bukaRencana(bukaOtomatis, true);
+})();
+</script>
 @endsection
