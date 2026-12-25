@@ -52,7 +52,7 @@
     <div class="table-responsive">
       <table class="table bordered-table mb-0 rp-perubahan">
         @php $adaDelegasi = collect($pengajuan->perubahan)->contains(static fn (array $u): bool => isset($u['delegasi'])); @endphp
-        <thead><tr><th>Tanggal</th><th>Kode saat diajukan</th><th>Kode baru</th>@if ($adaDelegasi)<th>Tugas dipindahkan ke</th>@endif@if ($pengajuan->isPending())<th>Kode saat ini</th>@endif</tr></thead>
+        <thead><tr><th>Tanggal</th><th>Kode saat diajukan</th><th>Kode baru</th>@if ($adaDelegasi)<th>Tugas dipindahkan ke</th>@endif @if ($pengajuan->isPending())<th>Kode saat ini</th>@endif</tr></thead>
         <tbody>
           @foreach ($pengajuan->perubahan as $u)
             @php $kini = $kodeKini[$u['tanggal']] ?? null; @endphp
