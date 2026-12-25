@@ -10,6 +10,9 @@
   mengecualikan halaman treatment.
 --}}
 @php
+    // Menu Fatigue Monitoring & Fatigue Baseline disembunyikan dulu; ubah ke true untuk menampilkan lagi.
+    $tampilkanFatigue = false;
+
     $groups = [
         [
             'key' => 'master-roster',
@@ -119,6 +122,10 @@
             ],
         ],
     ];
+
+    if (! $tampilkanFatigue) {
+        $groups = array_values(array_filter($groups, static fn (array $g): bool => $g['key'] !== 'fatigue-monitoring'));
+    }
 
     // Kelompok yang memuat halaman aktif dibuka sejak render, tidak menunggu JS.
     foreach ($groups as $i => $group) {
@@ -243,12 +250,14 @@
       </li>
       @endforeach
 
+      @if ($tampilkanFatigue)
       <li>
         <a href="{{ route('dms.fatigue-baseline-static') }}" class="{{ request()->routeIs('dms.fatigue-baseline-static') ? 'active-page' : '' }}">
           <iconify-icon icon="solar:chart-2-outline" class="menu-icon"></iconify-icon>
           <span class="dms-label">Fatigue Baseline</span>
         </a>
       </li>
+      @endif
 
       <li class="sidebar-menu-group-title">Navigasi</li>
       <li>
