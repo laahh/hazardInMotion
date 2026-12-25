@@ -132,6 +132,9 @@
       <p class="rov-kartu__sub">Hanya upload atas nama <b>{{ $pemilik }}</b>, terbaru di atas. Klik angka status di atas untuk menyaring.</p>
     </div>
     <div class="d-flex flex-wrap gap-8">
+      <button type="button" class="btn btn-sm btn-outline-secondary radius-8 d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#rupPanduanModal">
+        <iconify-icon icon="solar:question-circle-linear"></iconify-icon>Panduan
+      </button>
       <button type="button" class="btn btn-sm btn-outline-primary-600 radius-8 d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#rupTemplateModal">
         <iconify-icon icon="solar:file-download-bold"></iconify-icon>Download template
       </button>
@@ -146,6 +149,7 @@
 </div>
 
 @include('dms.roster-master._upload-modal')
+@include('dms.roster-master._upload-panduan')
 @endsection
 
 @section('page-scripts')
