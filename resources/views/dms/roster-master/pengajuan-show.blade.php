@@ -51,7 +51,8 @@
     @endif
     <div class="table-responsive">
       <table class="table bordered-table mb-0 rp-perubahan">
-        <thead><tr><th>Tanggal</th><th>Kode saat diajukan</th><th>Kode baru</th>@if ($pengajuan->isPending())<th>Kode saat ini</th>@endif</tr></thead>
+        @php $adaDelegasi = collect($pengajuan->perubahan)->contains(static fn (array $u): bool => isset($u['delegasi'])); @endphp
+        <thead><tr><th>Tanggal</th><th>Kode saat diajukan</th><th>Kode baru</th>@if ($adaDelegasi)<th>Tugas dipindahkan ke</th>@endif@if ($pengajuan->isPending())<th>Kode saat ini</th>@endif</tr></thead>
         <tbody>
           @foreach ($pengajuan->perubahan as $u)
             @php $kini = $kodeKini[$u['tanggal']] ?? null; @endphp
@@ -64,6 +65,17 @@
                   <span class="text-sm ms-4">{{ $u['kegiatan'] }}</span>
                 @endif
               </td>
+              @if ($adaDelegasi)
+                <td>
+                  @if (isset($u['delegasi']))
+                    <b class="fw-semibold">{{ $u['delegasi']['nama'] ?? '—' }}</b>
+                    <span class="d-block text-xs text-secondary-light mb-4">{{ $u['delegasi']['sid'] }}</span>
+                    <span class="rm-sel {{ $kelasKode($u['delegasi']['lama']) }}">{{ $u['delegasi']['lama'] ?? '–' }}</span>
+                    →
+                    <span class="rm-sel {{ $kelasKode($u['delegasi']['baru']) }}">{{ $u['delegasi']['baru'] }}</span>
+                  @endif
+                </td>
+              @endif
               @if ($pengajuan->isPending())
                 <td>
                   <span class="rm-sel {{ $kelasKode($kini) }}">{{ $kini ?? '–' }}</span>

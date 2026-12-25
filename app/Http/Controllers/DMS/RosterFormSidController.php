@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\DMS;
 
 use App\Http\Controllers\Controller;
+use App\Services\Dms\Roster\DmsRosterDelegasiService;
 use App\Services\Dms\Roster\DmsRosterMasterEditService;
 use App\Services\Dms\Roster\DmsRosterMasterService;
 use App\Services\Dms\Roster\DmsRosterPengajuanService;
@@ -30,6 +31,7 @@ final class RosterFormSidController extends Controller
     public function __construct(
         private readonly DmsRosterMasterEditService $edit,
         private readonly DmsRosterPengajuanService $pengajuan,
+        private readonly DmsRosterDelegasiService $delegasi,
     ) {}
 
     public function index(): View
@@ -39,6 +41,10 @@ final class RosterFormSidController extends Controller
             'kode' => array_map(static fn (array $k): string => $k[0], DmsRosterMasterService::KODE),
             'kodeKegiatan' => DmsRosterMasterService::KODE_KEGIATAN,
             'kegiatan' => (array) config('dms_roster.master.kegiatan_onsite', []),
+            'alasan' => array_intersect_key(
+                array_map(static fn (array $k): string => $k[0], DmsRosterMasterService::KODE),
+                array_flip(DmsRosterDelegasiService::ALASAN),
+            ),
         ]);
     }
 
@@ -107,6 +113,70 @@ final class RosterFormSidController extends Controller
             report($e);
 
             return response()->json(['ok' => false, 'galat' => ['Gagal mengirim pengajuan. Coba lagi beberapa saat.']], 500);
+        }
+    }
+
+    /** Tugas yang bisa didelegasikan SID ini + calon pengganti (satu perusahaan & site). */
+    public function pilihanDelegasi(Request $request): JsonResponse
+    {
+        $data = $request->validate(['sid' => ['required', 'string', 'max:50']], ['sid.required' => 'SID wajib diisi.']);
+        $hariIni = CarbonImmutable::now()->startOfDay();
+
+        try {
+            $jadwal = $this->edit->jadwalSid(self::sid($data['sid']), $hariIni);
+
+            return $jadwal === null
+                ? response()->json(['ok' => false, 'galat' => ['SID ini belum ada di roster mana pun.']], 404)
+                : response()->json(['ok' => true, 'data' => $this->delegasi->pilihan($jadwal, $this->pengajuan->menunggu($jadwal['sid']), $hariIni)]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json(['ok' => false, 'galat' => ['Data delegasi gagal dibaca. Coba lagi beberapa saat.']], 500);
+        }
+    }
+
+    public function delegasi(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'sid' => ['required', 'string', 'max:50'],
+            'pengganti' => ['required', 'string', 'max:50'],
+            'alasan' => ['required', 'string', Rule::in(DmsRosterDelegasiService::ALASAN)],
+            'catatan' => ['nullable', 'string', 'max:1000'],
+            'tanggal' => ['required', 'array', 'min:1', 'max:'.(DmsRosterMasterEditService::RENTANG_FORM_HARI + 1)],
+            'tanggal.*' => ['required', 'date_format:Y-m-d'],
+        ], [
+            'pengganti.required' => 'Pilih pengganti.',
+            'tanggal.required' => 'Pilih minimal satu tanggal.',
+        ]);
+
+        if (! DmsRosterPengajuanService::adaTabel()) {
+            return response()->json(['ok' => false, 'galat' => ['Pengajuan belum bisa dikirim: fitur ini belum aktif di server. Hubungi admin.']], 503);
+        }
+
+        $hariIni = CarbonImmutable::now()->startOfDay();
+
+        try {
+            $jadwal = $this->edit->jadwalSid(self::sid($data['sid']), $hariIni);
+            $pengganti = $this->edit->jadwalSid(self::sid($data['pengganti']), $hariIni);
+            if ($jadwal === null || $pengganti === null) {
+                return response()->json(['ok' => false, 'galat' => ['SID belum ada di roster mana pun.']], 422);
+            }
+
+            $hasil = $this->delegasi->ajukan($this->pengajuan, $jadwal, $pengganti, $data['tanggal'], $data['alasan'],
+                $data['catatan'] ?? null, $this->pengaju($request, $jadwal['sid']), $hariIni);
+            if ($hasil['galat'] !== []) {
+                return response()->json(['ok' => false, 'galat' => $hasil['galat']], 422);
+            }
+
+            return response()->json([
+                'ok' => true,
+                'pesan' => 'Delegasi #'.$hasil['pengajuan']->id.' ke '.$pengganti['nama'].' terkirim: '.count($hasil['pengajuan']->perubahan).' tanggal menunggu approval. Tugas pindah setelah disetujui.',
+                'data' => $this->denganMenunggu($jadwal),
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json(['ok' => false, 'galat' => ['Gagal mengirim delegasi. Coba lagi beberapa saat.']], 500);
         }
     }
 

@@ -69,6 +69,11 @@
     </div>
   </section>
 
+  <div class="fs-mode" id="fsMode" role="group" aria-label="Jenis pengajuan" hidden>
+    <button type="button" data-mode="ubah" aria-pressed="true"><span class="material-symbols-outlined">edit_calendar</span>Ubah jadwal</button>
+    <button type="button" data-mode="delegasi" aria-pressed="false"><span class="material-symbols-outlined">swap_horiz</span>Delegasikan tugas</button>
+  </div>
+
   <section class="ocr-card" id="fsJadwal" hidden>
     <h2 class="ocr-card-title"><span class="ocr-num">2</span> Pilih tanggal &amp; kode</h2>
     <p class="ocr-hint" style="margin-top:-.5rem">Pastikan nama di atas benar. Tanggal abu-abu berada di luar periode roster karyawan ini, jadi perlu upload roster dulu. Tanggal bertanda "Diajukan" masih menunggu approval, jadi belum bisa diajukan lagi. Garis putus oranye = roster masih menunggu approval.</p>
@@ -89,6 +94,7 @@
     <button type="button" class="ocr-btn ocr-btn-primary ocr-btn-block" id="fsSimpan" style="margin-top:1rem"><span class="material-symbols-outlined">send</span><span id="fsSimpanTeks">Kirim pengajuan</span></button>
     <button type="button" class="ocr-btn ocr-btn-secondary ocr-btn-block" id="fsBatal" style="margin-top:.65rem">Batalkan perubahan</button>
   </section>
+  @include('dms.roster-master._form-sid-delegasi')
 </div>
 @endsection
 
@@ -332,6 +338,7 @@
         el('fsPilih').hidden = true;
         gambarHari();
         gambarRingkas();
+        document.dispatchEvent(new CustomEvent('fs:jadwal', { detail: d }));
     }
 
     function kosongkan() {
@@ -342,6 +349,7 @@
         el('fsProfil').classList.remove('is-visible');
         el('fsJadwal').hidden = true;
         el('fsKirim').hidden = true;
+        document.dispatchEvent(new CustomEvent('fs:jadwal', { detail: null }));
     }
 
     el('fsCari').addEventListener('submit', function (e) {
@@ -385,6 +393,9 @@
             .catch(tampilGalat)
             .finally(function () { simpanBtn.disabled = false; });
     });
+
+    // Dipakai panel delegasi (_form-sid-delegasi).
+    window.fsForm = { kirim: kirim, pasang: pasang, tampil: tampil, tampilGalat: tampilGalat, tanggal: tanggal, kelasKode: kelasKode, gambarRingkas: gambarRingkas };
 
     window.addEventListener('beforeunload', function (e) {
         if (adaUbahan()) { e.preventDefault(); e.returnValue = ''; }

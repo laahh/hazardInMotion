@@ -112,6 +112,9 @@
               <td>{{ $p->perusahaan ?? '—' }}</td>
               <td class="text-nowrap">
                 {{ count($tgl) }} tanggal
+                @if (isset($p->perubahan[0]['delegasi']))
+                  <span class="badge bg-info-focus text-info-main ms-4">Delegasi → {{ $p->perubahan[0]['delegasi']['nama'] ?? $p->perubahan[0]['delegasi']['sid'] }}</span>
+                @endif
                 <span class="d-block text-xs text-secondary-light">{{ $awal->format('d/m/Y') }}{{ count($tgl) > 1 ? ' – '.$akhir->format('d/m/Y') : '' }}</span>
               </td>
               <td class="text-nowrap">

@@ -44,9 +44,14 @@ final class DmsRosterPengajuanService
             return [];
         }
         $out = [];
-        foreach (DmsRosterPengajuan::query()->where('kode_sid', $sid)->where('status', DmsRosterPengajuan::STATUS_PENDING)->get(['perubahan']) as $p) {
+        // Termasuk tanggal saat SID ini jadi pengganti di delegasi (ada di JSON, jadi disaring di PHP).
+        foreach (DmsRosterPengajuan::query()->where('status', DmsRosterPengajuan::STATUS_PENDING)->get(['kode_sid', 'perubahan']) as $p) {
             foreach ($p->perubahan as $u) {
-                $out[$u['tanggal']] = $u['baru'];
+                if ((string) $p->kode_sid === $sid) {
+                    $out[$u['tanggal']] = $u['baru'];
+                } elseif (($u['delegasi']['sid'] ?? null) === $sid) {
+                    $out[$u['tanggal']] = $u['delegasi']['baru'];
+                }
             }
         }
 
@@ -142,8 +147,17 @@ final class DmsRosterPengajuanService
 
             if ($setuju) {
                 $sid = (string) $kini->kode_sid;
+                $delegasi = new DmsRosterDelegasiService($this->edit);
+                $delegasi->pastikanBelumBerubah($sid, $kini->perubahan);
+                $sel = [];
+                foreach ($kini->perubahan as $u) {
+                    $sel[] = ['sid' => $sid, 'tanggal' => $u['tanggal'], 'kode' => $u['baru']];
+                    if (isset($u['delegasi'])) {
+                        $sel[] = ['sid' => $u['delegasi']['sid'], 'tanggal' => $u['tanggal'], 'kode' => $u['delegasi']['baru']];
+                    }
+                }
                 $hasil = $this->edit->simpan(
-                    array_map(static fn (array $u): array => ['sid' => $sid, 'tanggal' => $u['tanggal'], 'kode' => $u['baru']], $kini->perubahan),
+                    $sel,
                     [],
                     null,
                     $oleh.' (pengajuan #'.$kini->getKey().')',
@@ -151,6 +165,7 @@ final class DmsRosterPengajuanService
                 if ($hasil['galat'] !== []) {
                     throw new RuntimeException('Jadwal tidak bisa diperbarui: '.implode(' ', $hasil['galat']));
                 }
+                $delegasi->pindahkanPenugasan($sid, $kini->perubahan);
             }
 
             $kini->update([

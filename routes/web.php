@@ -98,6 +98,8 @@ Route::prefix('dms/master-roster/edit/form')
         Route::get('/', 'index')->name('index');
         Route::get('/cari', 'cari')->name('cari');
         Route::post('/', 'simpan')->middleware('throttle:10,1')->name('simpan');
+        Route::get('/delegasi', 'pilihanDelegasi')->name('delegasi.pilihan');
+        Route::post('/delegasi', 'delegasi')->middleware('throttle:10,1')->name('delegasi');
     });
 
 Route::prefix('pnc-monitoring')

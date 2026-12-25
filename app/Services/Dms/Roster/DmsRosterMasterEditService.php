@@ -324,6 +324,52 @@ final class DmsRosterMasterEditService
         return $out;
     }
 
+    /** Upload yang jadwalnya berlaku untuk satu SID di satu tanggal (null = tidak ada jadwal). */
+    public function uploadPemenang(string $sid, string $tanggal): ?int
+    {
+        $r = $this->dasar(null)->where('j.kode_sid', $sid)->where('j.tanggal', $tanggal)
+            ->orderByDesc('u.created_at')->orderByDesc('u.id')
+            ->first(['j.upload_id']);
+
+        return $r === null ? null : (int) $r->upload_id;
+    }
+
+    /**
+     * Jadwal rentang form untuk rekan satu perusahaan & site (calon pengganti
+     * delegasi). Aturan pemenang & periode sama dengan jadwalSid().
+     *
+     * @param  array{sid:string,perusahaan:?string,site:?string}  $jadwalSid
+     * @return array<string, array{nama:?string,jabatan:?string,hari:list<array<string, mixed>>}> SID => rekan
+     */
+    public function jadwalRekan(array $jadwalSid, CarbonImmutable $hariIni): array
+    {
+        $rows = $this->dasar(null)
+            ->where('j.perusahaan', $jadwalSid['perusahaan'])
+            ->where('j.site', $jadwalSid['site'])
+            ->where('j.kode_sid', '<>', $jadwalSid['sid'])
+            ->whereBetween('j.tanggal', [$hariIni->subDays(self::RENTANG_FORM_HARI)->toDateString(), $hariIni->addDays(self::RENTANG_FORM_HARI)->toDateString()])
+            ->orderByDesc('u.created_at')->orderByDesc('u.id')
+            ->get(['j.kode_sid', 'j.nama', 'j.jabatan', 'j.tanggal', 'j.kode', 'j.upload_id', 'u.status', 'u.periode_mulai', 'u.periode_selesai']);
+
+        $orang = [];
+        foreach ($rows as $r) {
+            $sid = (string) $r->kode_sid;
+            $orang[$sid] ??= ['nama' => $r->nama, 'jabatan' => $r->jabatan, 'jadwal' => [], 'periode' => []];
+            $tgl = CarbonImmutable::parse((string) $r->tanggal)->toDateString();
+            $orang[$sid]['jadwal'][$tgl] ??= ['kode' => (string) $r->kode, 'menunggu' => $r->status === DmsRosterMasterUpload::STATUS_PENDING];
+            $orang[$sid]['periode'][(int) $r->upload_id] ??= [
+                CarbonImmutable::parse((string) $r->periode_mulai)->toDateString(),
+                CarbonImmutable::parse((string) $r->periode_selesai)->toDateString(),
+            ];
+        }
+
+        return array_map(static fn (array $o): array => [
+            'nama' => $o['nama'],
+            'jabatan' => $o['jabatan'],
+            'hari' => self::hariForm($hariIni, $o['jadwal'], array_values($o['periode'])),
+        ], $orang);
+    }
+
     /**
      * Daftar hari di Form Edit per SID — murni, tanpa DB. Tanggal tanpa jadwal
      * hanya boleh diisi bila ada roster karyawan itu yang periodenya mencakup
