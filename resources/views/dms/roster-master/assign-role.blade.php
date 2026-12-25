@@ -6,7 +6,15 @@
 @include('dms.roster-master._ui-css')
 <style>
   .ar-label { font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 6px; display: block; }
-  .ar-pt { max-height: 300px; overflow-y: auto; border: 1px solid #E2E8F0; border-radius: 10px; padding: 6px; }
+  .ar-combo { position: relative; }
+  .ar-opsi { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; right: 0; max-height: 260px; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: #fff; border: 1px solid #E2E8F0; border-radius: 10px; box-shadow: 0 10px 28px rgba(15, 23, 42, .14); }
+  .ar-opsi li { display: flex; flex-direction: column; padding: 7px 10px; border-radius: 8px; font-size: 13px; color: #1E293B; cursor: pointer; }
+  .ar-opsi li[hidden] { display: none; }
+  .ar-opsi li small { font-size: 11.5px; color: #94A3B8; }
+  .ar-opsi li:hover, .ar-opsi li.is-sorot { background: #F1F5F9; }
+  .ar-opsi li[aria-selected="true"] { background: #EEF2FF; }
+  .ar-opsi .ar-opsi__kosong { cursor: default; color: #94A3B8; text-align: center; }
+  .ar-pt { max-height: clamp(130px, calc(100vh - 610px), 300px); overflow-y: auto; border: 1px solid #E2E8F0; border-radius: 10px; padding: 6px; }
   .ar-pt label { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; font-size: 13px; color: #1E293B; cursor: pointer; margin: 0; }
   .ar-pt label:hover { background: #F1F5F9; }
   .ar-pt input:checked + span { font-weight: 600; color: #3730A3; }
@@ -151,14 +159,20 @@
         @endif
         <div>
           <label class="ar-label" for="arUser">User</label>
-          <select name="user_id" id="arUser" class="form-select" required>
-            <option value="">— Pilih user —</option>
-            @foreach ($users as $u)
-              <option value="{{ $u->id }}" @selected((string) old('user_id') === (string) $u->id)>
-                {{ $u->name }}{{ $u->email ? ' · '.$u->email : '' }}
-              </option>
-            @endforeach
-          </select>
+          <div class="ar-combo">
+            <input type="text" id="arUser" class="form-control" placeholder="Ketik nama atau email…" autocomplete="off"
+                   role="combobox" aria-expanded="false" aria-controls="arUserDaftar" aria-autocomplete="list">
+            <input type="hidden" name="user_id" value="{{ old('user_id') }}" data-ar-user-id>
+            <ul class="ar-opsi" id="arUserDaftar" role="listbox" hidden>
+              @foreach ($users as $u)
+                <li role="option" id="arOpsi{{ $u->id }}" data-id="{{ $u->id }}" data-label="{{ $u->name }}{{ $u->email ? ' · '.$u->email : '' }}" aria-selected="false">
+                  <span>{{ $u->name }}</span><small>{{ $u->email }}</small>
+                </li>
+              @endforeach
+              <li class="ar-opsi__kosong" data-ar-user-kosong hidden>Tidak ada user yang cocok.</li>
+            </ul>
+          </div>
+          <div class="text-danger-600 text-xs mt-4" data-ar-user-galat hidden>Pilih user dari daftar.</div>
         </div>
 
         <div>
@@ -202,20 +216,94 @@
     'use strict';
     var form = document.getElementById('arForm');
     if (!form) { return; }
+    // ── Pilihan user yang bisa dicari (combobox) ──
     var user = document.getElementById('arUser');
+    var userId = form.querySelector('[data-ar-user-id]');
+    var daftarUser = document.getElementById('arUserDaftar');
+    var galatUser = form.querySelector('[data-ar-user-galat]');
+    var opsi = Array.prototype.slice.call(daftarUser.querySelectorAll('[data-id]'));
+    var sorot = -1;
+
+    function tampil() { return opsi.filter(function (o) { return !o.hidden; }); }
+    function buatSorot(i) {
+        var t = tampil();
+        sorot = t.length ? (i + t.length) % t.length : -1;
+        opsi.forEach(function (o) { o.classList.remove('is-sorot'); });
+        user.removeAttribute('aria-activedescendant');
+        if (sorot >= 0) {
+            t[sorot].classList.add('is-sorot');
+            t[sorot].scrollIntoView({ block: 'nearest' });
+            user.setAttribute('aria-activedescendant', t[sorot].id);
+        }
+    }
+    function saringUser(q) {
+        opsi.forEach(function (o) { o.hidden = q !== '' && o.dataset.label.toLowerCase().indexOf(q) === -1; });
+        daftarUser.querySelector('[data-ar-user-kosong]').hidden = tampil().length > 0;
+    }
+    function bukaDaftar(q) {
+        saringUser(q);
+        daftarUser.hidden = false;
+        user.setAttribute('aria-expanded', 'true');
+        buatSorot(0);
+    }
+    function tutupDaftar() {
+        daftarUser.hidden = true;
+        user.setAttribute('aria-expanded', 'false');
+        user.removeAttribute('aria-activedescendant');
+    }
+    function pilihUser(id) {
+        var o = opsi.filter(function (x) { return x.dataset.id === String(id); })[0];
+        userId.value = o ? o.dataset.id : '';
+        user.value = o ? o.dataset.label : '';
+        opsi.forEach(function (x) { x.setAttribute('aria-selected', x === o ? 'true' : 'false'); });
+        if (o) { galatUser.hidden = true; }
+        tutupDaftar();
+    }
+
+    // Klik kotak menampilkan semua user; mengetik menyaring & membatalkan pilihan lama.
+    user.addEventListener('focus', function () { user.select(); bukaDaftar(''); });
+    user.addEventListener('click', function () { if (daftarUser.hidden) { bukaDaftar(''); } });
+    user.addEventListener('input', function () { userId.value = ''; opsi.forEach(function (x) { x.setAttribute('aria-selected', 'false'); }); bukaDaftar(user.value.trim().toLowerCase()); });
+    user.addEventListener('blur', function () { if (userId.value) { pilihUser(userId.value); } else { tutupDaftar(); } });
+    user.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (daftarUser.hidden) { bukaDaftar(''); } else { buatSorot(sorot + (e.key === 'ArrowDown' ? 1 : -1)); }
+        } else if (e.key === 'Enter' && !daftarUser.hidden) {
+            e.preventDefault();
+            var t = tampil();
+            if (t[sorot]) { pilihUser(t[sorot].dataset.id); }
+        } else if (e.key === 'Escape' && !daftarUser.hidden) {
+            // Escape pertama hanya menutup daftar, bukan modalnya.
+            e.preventDefault();
+            e.stopPropagation();
+            tutupDaftar();
+        }
+    });
+    // mousedown supaya terpilih sebelum blur menutup daftar.
+    daftarUser.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        var o = e.target.closest('[data-id]');
+        if (o) { pilihUser(o.dataset.id); }
+    });
+    form.addEventListener('submit', function (e) {
+        if (!userId.value) { e.preventDefault(); galatUser.hidden = false; user.focus(); }
+    });
+    pilihUser(userId.value);
     var modalEl = document.getElementById('arModal');
     var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
     var judul = document.getElementById('arModalJudul');
     var cariPt = form.querySelector('[data-ar-cari-pt]');
 
     // Isi modal untuk satu user (kosong = assign baru).
-    function buka(userId, daftarPt) {
+    function buka(id, daftarPt) {
         var pilih = daftarPt.map(function (p) { return p.toUpperCase(); });
-        user.value = userId;
+        pilihUser(id);
+        galatUser.hidden = true;
         kotak().forEach(function (c) { c.checked = pilih.indexOf(c.value.toUpperCase()) !== -1; });
         cariPt.value = '';
         cariPt.dispatchEvent(new Event('input'));
-        judul.textContent = userId ? 'Ubah perusahaan user' : 'Assign perusahaan ke user';
+        judul.textContent = id ? 'Ubah perusahaan user' : 'Assign perusahaan ke user';
         hitung();
         modal.show();
     }
