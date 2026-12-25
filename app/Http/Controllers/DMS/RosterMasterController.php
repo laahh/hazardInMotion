@@ -53,9 +53,15 @@ final class RosterMasterController extends Controller
      */
     public function upload(Request $request, DmsRosterTimSafety $timSafety): View
     {
+        // Halaman Upload hanya menampilkan upload milik user ini; seluruh upload ada di Approval.
+        $pemilik = $this->pengguna();
+        $status = (string) $request->query('status', '');
+
         return view('dms.roster-master.upload', [
-            'daftar' => $this->daftar($request, ''),
-            'ringkas' => $this->ringkas(),
+            'daftar' => $this->daftar($request, $status, pemilik: $pemilik),
+            'ringkas' => $this->ringkas(pemilik: $pemilik),
+            'status' => $status,
+            'pemilik' => $pemilik,
             'bulanTemplate' => CarbonImmutable::now()->addMonthNoOverflow()->format('Y-m'),
             'tahunTemplate' => CarbonImmutable::now()->addMonthsNoOverflow(1)->year,
             // Daftar perusahaan langsung dari bep_vw_safety_karyawan_aktif (cache 1 jam);
@@ -830,9 +836,10 @@ final class RosterMasterController extends Controller
     /**
      * @param  list<string>|null  $cakupan  dipakai bila $batasi (halaman Approval)
      */
-    private function daftar(Request $request, string $status, ?array $cakupan = null, bool $batasi = false): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    private function daftar(Request $request, string $status, ?array $cakupan = null, bool $batasi = false, ?string $pemilik = null): \Illuminate\Contracts\Pagination\LengthAwarePaginator
     {
         $q = DmsRosterMasterUpload::query()->orderByDesc('created_at');
+        $this->hanyaMilik($q, $pemilik);
         if ($batasi) {
             $this->akses->batasiUpload($q, $cakupan, $this->approverDepartemen->uploadUntuk($this->userLogin()));
         }
@@ -844,11 +851,23 @@ final class RosterMasterController extends Controller
     }
 
     /**
+     * Batasi ke upload satu user; diupload_oleh berisi nama saat upload
+     * (aturan cocok sama dengan DmsRosterMasterUpload::diuploadOleh). null = semua.
+     */
+    private function hanyaMilik(\Illuminate\Database\Eloquent\Builder $q, ?string $pemilik): void
+    {
+        if ($pemilik !== null) {
+            $q->whereRaw('LOWER(TRIM(diupload_oleh)) = ?', [mb_strtolower(trim($pemilik))]);
+        }
+    }
+
+    /**
      * @return array<string, int>
      */
-    private function ringkas(?array $cakupan = null, bool $batasi = false): array
+    private function ringkas(?array $cakupan = null, bool $batasi = false, ?string $pemilik = null): array
     {
         $q = DmsRosterMasterUpload::query();
+        $this->hanyaMilik($q, $pemilik);
         if ($batasi) {
             $this->akses->batasiUpload($q, $cakupan, $this->approverDepartemen->uploadUntuk($this->userLogin()));
         }
