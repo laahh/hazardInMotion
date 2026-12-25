@@ -42,6 +42,8 @@ class HomeController extends Controller
 
         return view('modules', [
             'dept' => $deptInfo,
+            // Menu departemen di header: saudara satu divisi.
+            'menu' => collect($this->getDivisions())->firstWhere('name', $deptInfo['division'])['depts'],
         ]);
     }
 

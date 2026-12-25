@@ -230,6 +230,7 @@
         </a>
       </div>
       <div class="navbar-menu flex-grow-1">
+        @yield('header-menu')
         {{-- <ul class="navbar-nav d-flex flex-row align-items-center">
           <li class="nav-item">
             <a class="nav-link d-flex align-items-center gap-2" href="{{ route('hazard-detection.index') ?? '/' }}">
