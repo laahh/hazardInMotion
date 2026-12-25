@@ -1,6 +1,6 @@
 {{--
-  Panduan untuk pengguna baru di halaman Upload Roster. Terbuka otomatis sekali
-  per browser (localStorage), sesudahnya lewat tombol "Panduan".
+  Panduan di halaman Upload Roster. Terbuka otomatis setiap kali halaman ini
+  dimasuki, dan bisa dibuka lagi lewat tombol "Panduan".
 --}}
 <style>
   /* Penanda langkah: lingkaran bernomor yang dihubungkan garis. */
@@ -146,14 +146,11 @@ document.addEventListener('DOMContentLoaded', function () {
     // Dibuka lagi = mulai dari langkah 1.
     el.addEventListener('show.bs.modal', function () { pindah(0); });
 
-    // Otomatis hanya pada kunjungan pertama, dan tidak menimpa modal lain.
-    var KUNCI = 'dms.upload-roster.panduan';
-    var otomatis = @json(! $gagalUpload && $tab !== 'safety' && ! session('success') && ! session('error'));
-    try {
-        if (otomatis && !localStorage.getItem(KUNCI)) {
-            modal.show();
-            localStorage.setItem(KUNCI, '1');
-        }
-    } catch (e) { /* penyimpanan diblokir browser: cukup lewat tombol Panduan */ }
+    // Muncul setiap kali masuk halaman ini. Tidak muncul saat muat ulang di dalam
+    // halaman (saring status, ganti halaman tabel) atau saat ada pesan hasil aksi,
+    // supaya tidak menutupi hasilnya.
+    var otomatis = @json(! $gagalUpload && $tab !== 'safety' && ! session('success') && ! session('error')
+        && ! request()->hasAny(['status', 'page']));
+    if (otomatis) { modal.show(); }
 });
 </script>
