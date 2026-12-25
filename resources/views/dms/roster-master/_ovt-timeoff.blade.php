@@ -6,22 +6,22 @@
   $hariIni = now()->toDateString();
 @endphp
 <div class="rov-kartu">
-  <div class="rov-kartu__kepala">
+  <div class="ovp-kepala">
     <div>
-      <h6 class="rov-kartu__judul">Time off</h6>
-      <p class="rov-kartu__sub">Hari cuti (CT), sakit (S), dan izin (I) dari roster yang disetujui, {{ $bulan->locale('id')->translatedFormat('F Y') }}.
+      <div class="rov-kartu__judul">Time off</div>
+      <p class="rov-kartu__sub">Cuti, sakit, dan izin dari roster yang disetujui, {{ $bulan->locale('id')->translatedFormat('F Y') }}.
         {{ $pt === '' ? 'Pilih satu perusahaan untuk melihat kalender per orang.' : '' }}
         {{ $pt === '' && ($dept ?? '') !== '' ? 'Filter departemen berlaku setelah satu perusahaan dipilih.' : '' }}</p>
     </div>
-    <form class="d-flex flex-wrap align-items-end gap-12 ovt-filter" data-ovt-form="time-off">
-      @include('dms.roster-master._ovt-filter')
-      <div>
-        <label class="form-label text-sm fw-medium mb-4">Bulan</label>
-        <input type="month" name="bulan" value="{{ $bulan->format('Y-m') }}" class="form-control form-control-sm">
-      </div>
-      <button type="submit" class="btn btn-sm btn-primary-600 px-16">Terapkan</button>
-    </form>
+    <div class="ovp-unduh">
+      <label for="tofBulan">Bulan</label>
+      <input type="month" id="tofBulan" name="bulan" form="tofFilter" value="{{ $bulan->format('Y-m') }}" class="form-control form-control-sm" data-ovt-auto>
+    </div>
   </div>
+
+  <form class="ovp-filter tof-filter ovt-filter" id="tofFilter" data-ovt-form="time-off">
+    @include('dms.roster-master._ovt-filter')
+  </form>
 
   @if (! $tersedia)
     <div class="p-24 text-center text-secondary-light">Data karyawan aktif tidak bisa dibaca: ClickHouse OBDS tidak terjangkau dari server ini.</div>
@@ -31,7 +31,7 @@
       <div class="p-24 text-center text-secondary-light">Tidak ada hari cuti, sakit, atau izin di roster disetujui pada bulan ini.</div>
     @else
       <div class="table-responsive">
-        <table class="table mb-0 ovt-tabel">
+        <table class="table mb-0 ovt-tabel ovp-tabel">
           <thead>
             <tr>
               <th class="ps-24">Perusahaan (di roster)</th>
@@ -58,19 +58,37 @@
     @endif
   @else
     @php $orang = $data['orang']; @endphp
-    <div class="ovt-ringkas px-24 pt-20">
-      <div class="ovt-ringkas__kartu"><span class="ovt-ringkas__angka">{{ $angka(count($orang)) }}</span><span class="ovt-ringkas__label">orang tidak masuk<br><small>dari {{ $angka($populasi) }} karyawan</small></span></div>
+    <div class="tof-ringkas">
+      <div class="tof-angka"><span>Orang tidak masuk</span><b>{{ $angka(count($orang)) }}</b><small>dari {{ $angka($populasi) }} karyawan</small></div>
       @foreach ($label as $k => $l)
-        <div class="ovt-ringkas__kartu is-{{ strtolower($k) }}"><span class="ovt-ringkas__angka">{{ $angka($data['total'][$k] ?? 0) }}</span><span class="ovt-ringkas__label">hari {{ strtolower($l) }}<br><small>kode {{ $k }}</small></span></div>
+        <div class="tof-angka"><span><i class="tof-titik is-{{ strtolower($k) }}"></i>Hari {{ strtolower($l) }}</span><b>{{ $angka($data['total'][$k] ?? 0) }}</b><small>kode {{ $k }}</small></div>
       @endforeach
     </div>
 
     @if ($orang === [])
       <div class="p-24 text-center text-secondary-light">Tidak ada hari cuti, sakit, atau izin di roster disetujui pada bulan ini untuk filter ini.</div>
     @else
-      <div class="table-responsive px-24 pt-16">
-        <table class="ovt-kal">
+      @php
+        $perHari = [];
+        foreach ($orang as $o) {
+            foreach ($o['hari'] as $tgl => $kode) {
+                $perHari[$tgl] = ($perHari[$tgl] ?? 0) + 1;
+            }
+        }
+        $puncak = max([1, ...array_values($perHari)]);
+        $tampilAwal = 20;
+      @endphp
+      <div class="table-responsive tof-gulir">
+        <table class="ovt-kal tof-kal">
           <thead>
+            <tr class="tof-grafik">
+              <th class="ovt-kal__nama">Orang tidak masuk per hari</th>
+              @foreach ($tanggal as $t)
+                @php $n = $perHari[$t->toDateString()] ?? 0; @endphp
+                <th title="{{ $t->format('d/m') }}: {{ $n }} orang"><div class="tof-batang"><em>{{ $n ?: '' }}</em><span style="height: {{ round($n / $puncak * 40) }}px"></span></div></th>
+              @endforeach
+              <th></th>
+            </tr>
             <tr>
               <th class="ovt-kal__nama">Karyawan</th>
               @foreach ($tanggal as $t)
@@ -80,11 +98,12 @@
             </tr>
           </thead>
           <tbody>
-            @foreach (array_slice($orang, 0, 200) as $o)
-              <tr>
+            @foreach (array_slice($orang, 0, 200) as $i => $o)
+              @php $asal = $o['departemen'] !== '' ? $o['departemen'] : $o['perusahaan']; @endphp
+              <tr @class(['d-none' => $i >= $tampilAwal])>
                 <td class="ovt-kal__nama">
-                  <div class="fw-semibold text-sm text-primary-light">{{ $o['nama'] ?: $o['sid'] }}</div>
-                  <div class="text-xs text-secondary-light">{{ $o['sid'] }} · {{ $o['departemen'] !== '' ? $o['departemen'] : $o['perusahaan'] }}</div>
+                  <div class="ovp-utama">{{ $o['nama'] ?: $o['sid'] }}</div>
+                  <div class="ovp-kedua tof-asal" title="{{ $asal }}">{{ $o['sid'] }} · {{ $asal }}</div>
                 </td>
                 @foreach ($tanggal as $t)
                   @php $kode = $o['hari'][$t->toDateString()] ?? null; @endphp
@@ -95,23 +114,24 @@
             @endforeach
           </tbody>
         </table>
-        @if (count($orang) > 200)
-          <p class="text-xs text-secondary-light mt-8">Menampilkan 200 orang dengan hari tidak masuk terbanyak dari {{ $angka(count($orang)) }}. Persempit dengan filter site.</p>
-        @endif
+      </div>
+      <div class="rov-halaman">
+        <span>Urut dari hari tidak masuk terbanyak · {{ $angka(count($orang)) }} orang{{ count($orang) > 200 ? ' (maks. 200 ditampilkan, persempit dengan filter)' : '' }}</span>
+        @if (count($orang) > $tampilAwal)<button type="button" data-tof-semua>Tampilkan semua</button>@endif
       </div>
 
-      <div class="px-24 py-20">
-        <h6 class="text-md fw-semibold mb-12">Per departemen</h6>
+      <div class="tof-dept">
+        <div class="rov-kartu__judul px-24 py-16">Per departemen</div>
         <div class="table-responsive">
-          <table class="table mb-0 ovt-tabel">
-            <thead><tr><th>Departemen</th><th class="text-end">Orang tidak masuk</th><th class="text-end">Karyawan</th><th class="text-end">Total hari</th></tr></thead>
+          <table class="table mb-0 ovt-tabel ovp-tabel">
+            <thead><tr><th class="ps-24">Departemen</th><th class="text-end">Orang tidak masuk</th><th class="text-end">Karyawan</th><th class="text-end pe-24">Total hari</th></tr></thead>
             <tbody>
               @foreach (array_slice($data['per_departemen'], 0, 30) as $d)
                 <tr>
-                  <td class="text-sm">{{ $d['nama'] }}</td>
+                  <td class="ps-24">{{ $d['nama'] }}</td>
                   <td class="text-end">{{ $angka($d['tidak_masuk']) }}</td>
                   <td class="text-end text-secondary-light">{{ $angka($d['karyawan']) }}</td>
-                  <td class="text-end fw-semibold">{{ $angka($d['hari']) }}</td>
+                  <td class="text-end fw-semibold pe-24">{{ $angka($d['hari']) }}</td>
                 </tr>
               @endforeach
             </tbody>

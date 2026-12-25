@@ -277,4 +277,53 @@
 
   @media (max-width: 1199.98px) { .rov-grafik { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rov-grafik > :nth-child(2) { grid-column: 1 / -1; order: 3; } }
   @media (max-width: 767.98px) { .rov-grafik { grid-template-columns: 1fr; } .rov-halaman, .rov-daftar-tabs { padding-left: 16px; padding-right: 16px; } }
+
+  /* ── Tab People ── */
+  .ovp-kepala { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px 14px; }
+  .ovp-unduh { display: flex; align-items: center; gap: 8px; }
+  .ovp-unduh label { font-size: 12px; font-weight: 600; color: #64748B; white-space: nowrap; margin: 0; }
+  .ovp-unduh .form-control { width: 170px; }
+  .ovp-filter { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1.5fr) minmax(0, 1.4fr); gap: 12px; padding: 0 24px 18px; }
+  .ovp-filter > div { min-width: 0; }
+  .ovp-tabel th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding-top: 10px; padding-bottom: 10px; border-top: 1px solid #EEF2F7; }
+  .ovp-tabel td { font-size: 13px; color: #334155; line-height: 1.4; padding-top: 12px; padding-bottom: 12px; border-bottom: 1px solid #F1F5F9; }
+  .ovp-tabel tbody tr:hover > td { background: #FAFBFF; }
+  .ovp-orang { display: flex; align-items: center; gap: 12px; min-width: 220px; }
+  .ovp-avatar { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #EEF2FF; color: #4338CA; font-size: 12px; font-weight: 700; }
+  .ovp-utama { font-weight: 600; color: #0F172A; }
+  .ovp-kedua { font-size: 11.5px; color: #94A3B8; }
+  .ovp-permit { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .ovp-permit.is-lolos { color: #047857; }
+  .ovp-permit.is-gagal { color: #C8102E; }
+  @media (max-width: 1199.98px) { .ovp-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 575.98px) { .ovp-filter { grid-template-columns: 1fr; } .ovp-kepala, .ovp-filter { padding-left: 16px; padding-right: 16px; } .ovp-unduh { flex-wrap: wrap; } }
+
+  /* ── Tab Time off ── */
+  .tof-filter { grid-template-columns: minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1.6fr); }
+  .tof-ringkas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #EEF2F7; border-bottom: 1px solid #EEF2F7; }
+  .tof-angka { padding: 14px 24px; border-left: 1px solid #EEF2F7; }
+  .tof-angka:first-child { border-left: 0; }
+  .tof-angka span { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #64748B; }
+  .tof-angka b { display: block; font-size: 26px; line-height: 1.3; color: #0F172A; font-variant-numeric: tabular-nums; }
+  .tof-angka small { font-size: 11.5px; color: #94A3B8; }
+  .tof-titik { width: 10px; height: 10px; border-radius: 3px; background: #CBD5E1; }
+  .tof-titik.is-ct { background: #6366F1; } .tof-titik.is-s { background: #EF4444; } .tof-titik.is-i { background: #F59E0B; }
+  .tof-gulir { padding: 12px 24px 4px; }
+  .tof-kal { width: 100%; border-spacing: 2px 3px; }
+  .tof-kal th, .tof-kal td { vertical-align: middle; padding: 0; border: 0; line-height: 1.2; }
+  .tof-kal td { height: 34px; font-size: 10.5px; }
+  .tof-kal thead tr:not(.tof-grafik) th { padding: 6px 0; border-bottom: 1px solid #EEF2F7; }
+  .tof-kal .ovt-kal__nama { width: 260px; min-width: 260px; max-width: 260px; padding: 0 12px 0 0; }
+  .tof-kal thead .ovt-kal__nama { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; vertical-align: bottom; }
+  .tof-kal tbody tr:hover .ovt-kal__nama { background-color: #F8FAFF !important; }
+  .tof-kal .ovp-utama { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tof-asal { font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+  .tof-kal .ovt-kal__jml { padding-left: 8px; text-align: right; font-size: 12px; color: #0F172A; }
+  .tof-batang { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; height: 58px; }
+  .tof-batang em { font-style: normal; font-size: 10px; color: #64748B; }
+  .tof-batang span { display: block; width: 100%; max-width: 18px; border-radius: 3px 3px 0 0; background: #A5B4FC; }
+  .tof-dept { border-top: 1px solid #EEF2F7; }
+  @media (max-width: 1199.98px) { .tof-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 767.98px) { .tof-ringkas { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tof-kal .ovt-kal__nama { width: 170px; min-width: 170px; max-width: 170px; } }
+  @media (max-width: 575.98px) { .tof-filter { grid-template-columns: 1fr; } }
 </style>

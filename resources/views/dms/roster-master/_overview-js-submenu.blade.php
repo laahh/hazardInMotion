@@ -35,6 +35,13 @@
     [...q.keys()].forEach((k) => { if (q.get(k) === '' && k !== 'pt') q.delete(k); });
     muat(f.dataset.ovtForm, q.toString());
   });
+  // Time off: buka seluruh baris kalender.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tof-semua]');
+    if (!b) return;
+    b.closest('.rov-kartu').querySelectorAll('.tof-kal tbody tr.d-none').forEach((tr) => tr.classList.remove('d-none'));
+    b.remove();
+  });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ovt-hal]');
     if (!b) return;
@@ -46,6 +53,9 @@
   // Site mengikuti perusahaan; ganti perusahaan/site langsung memuat ulang panel
   // supaya pilihan departemen ikut perusahaan/site yang baru.
   document.addEventListener('change', (e) => {
+    // Departemen & bulan langsung diterapkan (input bulan di luar form lewat atribut form=).
+    const oto = e.target.closest('[data-ovt-auto], [data-ovt-dept]');
+    if (oto && oto.form && ['people', 'time-off'].includes(oto.form.dataset.ovtForm)) { oto.form.requestSubmit(); return; }
     const siteEl = e.target.closest('[data-ovt-site]');
     if (siteEl) {
       const f = siteEl.closest('form');
