@@ -43,9 +43,51 @@
   .rup-format th { background: #F8FAFC; color: #64748B; font-weight: 600; }
   .rup-format td.rup-format__isi { color: #4F46E5; font-weight: 600; white-space: nowrap; }
 
+  /* Ringkasan status: satu kartu tipis, bukan tiga kartu besar. */
+  .rup-status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; }
+  .rup-status a { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 14px 24px; border-left: 1px solid #EEF2F7; color: inherit; }
+  .rup-status a:first-child { border-left: 0; }
+  .rup-status a:hover { background: #FAFBFF; }
+  .rup-status a:focus-visible { outline: 2px solid #6366F1; outline-offset: -2px; }
+  .rup-status span { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #334155; }
+  .rup-status i { width: 10px; height: 10px; border-radius: 3px; }
+  .rup-status i.is-menunggu { background: #F59E0B; } .rup-status i.is-disetujui { background: #10B981; } .rup-status i.is-ditolak { background: #EF4444; }
+  .rup-status b { grid-row: span 2; font-size: 26px; color: #0F172A; font-variant-numeric: tabular-nums; }
+  .rup-status small { font-size: 12px; color: #94A3B8; }
+
+  /* Kedua langkah sama tinggi, tombol menempel di bawah & sejajar. */
+  .rup-langkah > .rov-kartu { display: flex; flex-direction: column; }
+  .rup-isi:not([hidden]), .rup-isi > form { display: flex; flex-direction: column; flex: 1; }
+  .rup-aksi { margin-top: auto; justify-content: flex-end; }
+  .rup-aksi > span { margin-right: auto; max-width: 60ch; }
+  .rup-isi > form > .rup-cepat, .rup-isi > form > .rup-format { margin-bottom: 16px; }
+  .rup-kode { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; font-size: 12px; color: #64748B; }
+  .rup-kode b { padding: 2px 8px; border-radius: 6px; background: #F1F5F9; color: #334155; font-size: 11.5px; }
+
+  /* Tab jenis template berbentuk tombol bersegmen. */
+  .rup-tabs { align-self: flex-start; margin: 16px 24px 0; padding: 3px; gap: 2px; border: 0; border-radius: 10px; background: #F1F5F9; }
+  .rup-tab { border: 0; margin: 0; padding: 6px 14px; border-radius: 8px; }
+  .rup-tab[aria-selected="true"] { background: #fff; color: #0F172A; box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+
+  /* Riwayat: tabel menyatu dengan kartu. Dibatasi di halaman ini saja. */
+  .rup-riwayat .rm-daftar.bordered-table, .rup-riwayat .rm-daftar.bordered-table tr > * { border-left: 0 !important; border-right: 0 !important; border-radius: 0 !important; }
+  .rup-riwayat .rm-daftar.bordered-table { border: 0; }
+  .rup-riwayat .rm-daftar.bordered-table tr > :first-child { padding-left: 24px !important; }
+  .rup-riwayat .rm-daftar.bordered-table tr > :last-child { padding-right: 24px !important; text-align: right; }
+  .rup-riwayat .rm-daftar.bordered-table tbody tr:last-child td { border-bottom: 0 !important; }
+  .rup-riwayat .rm-daftar tbody tr:hover > td { background: #FAFBFF; }
+  .rup-riwayat .rm-daftar .badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .rup-riwayat .table-responsive + div { padding: 0 24px 16px; }
+
   @media (max-width: 991.98px) { .rup-langkah { grid-template-columns: 1fr; } }
+  @media (max-width: 767.98px) {
+    .rup-status { grid-template-columns: 1fr; }
+    .rup-status a { border-left: 0; border-top: 1px solid #EEF2F7; }
+    .rup-status a:first-child { border-top: 0; }
+  }
   @media (max-width: 575.98px) {
     .rup-isi { padding: 16px; }
+    .rup-tabs { margin: 12px 16px 0; }
     .rup-baris, .rup-bulan { grid-template-columns: 1fr; }
   }
 </style>
@@ -71,7 +113,21 @@
 </div>
 
 @include('dms.roster-master._alert')
-@include('dms.roster-master._ringkas')
+
+{{-- Status seluruh upload; tiap angka membuka Approval dengan filter itu. --}}
+<div class="rov-kartu rup-status">
+  @foreach ([
+      ['PENDING', 'Menunggu approval', 'menunggu', 'Perlu direview approver'],
+      ['APPROVED', 'Disetujui', 'disetujui', 'Berlaku sebagai jadwal kerja'],
+      ['REJECTED', 'Ditolak', 'ditolak', 'Perlu diperbaiki & upload ulang'],
+  ] as [$kode, $label, $kelas, $sub])
+    <a href="{{ route('dms.master-roster.approval', ['status' => $kode]) }}">
+      <span><i class="is-{{ $kelas }}"></i>{{ $label }}</span>
+      <b>{{ number_format($ringkas[$kode] ?? 0, 0, ',', '.') }}</b>
+      <small>{{ $sub }}</small>
+    </a>
+  @endforeach
+</div>
 
 <div class="rup-langkah">
   {{-- Langkah 1: template (maks 12 bulan dalam satu sheet). --}}
@@ -148,7 +204,12 @@
         <span class="rup-bantu text-danger-600" data-rm-galat hidden></span>
 
         <div class="rup-aksi">
-          <span class="text-xs text-secondary-light">Isi kode roster (D1–D13, N1–N7, OFF, CT, S, I, KG) per tanggal. KG = kegiatan on-site seperti training atau meeting site.</span>
+          <div class="rup-kode" aria-label="Kode roster yang diisi per tanggal">
+            <span>Kode per tanggal</span>
+            @foreach (['D1–D13', 'N1–N7', 'OFF', 'CT', 'S', 'I'] as $kode)<b>{{ $kode }}</b>@endforeach
+            <b title="Kegiatan on-site seperti training atau meeting site">KG</b>
+            <span>KG = kegiatan on-site (training, meeting site)</span>
+          </div>
           <button type="submit" class="btn btn-outline-primary-600 radius-8 d-inline-flex align-items-center gap-2">
             <iconify-icon icon="solar:file-download-bold"></iconify-icon>Download template
           </button>
@@ -268,7 +329,7 @@
       <p class="rov-kartu__sub">Upload terbaru di atas. Klik <b>Review</b> / <b>Lihat</b> untuk membuka jadwalnya.</p>
     </div>
   </div>
-  <div class="p-16">
+  <div>
     @include('dms.roster-master._daftar', ['daftar' => $daftar, 'hapus' => true])
   </div>
 </div>
