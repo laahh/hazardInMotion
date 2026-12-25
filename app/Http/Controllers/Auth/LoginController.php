@@ -43,7 +43,7 @@ class LoginController extends Controller
 
     /**
      * Setelah login: kembali ke halaman yang ingin dibuka.
-     * /maps hanya fallback jika user membuka /login langsung (tidak ada tujuan).
+     * Portal (/) hanya fallback jika user membuka /login langsung (tidak ada tujuan).
      */
     protected function authenticated(Request $request, mixed $user): ?RedirectResponse
     {
