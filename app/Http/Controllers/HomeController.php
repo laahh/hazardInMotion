@@ -59,12 +59,13 @@ class HomeController extends Controller
                 'strip' => ['Safer Mines', 'Stronger People', 'Brighter Tomorrow'],
                 'badgeSide' => "A CLEANER, SAFER,\nSTRONGER INDONESIA",
                 'background' => 'isc-assets/isc-slide2-hero.png',
+                'hero' => 'images/portal/ohs-hero.jpg',
                 'depts' => [
-                    ['key' => 'hspa', 'name' => 'HSPA', 'subtitle' => 'Health, Safety, and Physical Asset', 'icon' => 'health_and_safety', 'image' => 'isc-assets/isc-slide2-safety.png', 'imageFit' => 'contain'],
-                    ['key' => 'erg', 'name' => 'ERG', 'subtitle' => 'Emergency Response Group', 'icon' => 'emergency', 'image' => 'isc-assets/isc-slide2-goal-safety.png', 'imageFit' => 'contain'],
-                    ['key' => 'operation-compliance', 'name' => 'Operation Compliance', 'subtitle' => 'Integrity in Every Operation', 'icon' => 'fact_check', 'image' => 'isc-assets/isc-slide2-footer.png'],
-                    ['key' => 'sod', 'name' => 'SOD', 'subtitle' => 'Site Operation Discipline', 'icon' => 'engineering', 'image' => 'isc-assets/isc-slide2-ric.png'],
-                    ['key' => 'investigasi', 'name' => 'Investigasi', 'subtitle' => 'Find Facts, Drive Improvement', 'icon' => 'travel_explore', 'image' => 'isc-assets/isc-home-control-room.png'],
+                    ['key' => 'hspa', 'name' => 'HSPA', 'subtitle' => 'Health, Safety, and Physical Asset', 'icon' => 'health_and_safety', 'photo' => 'images/portal/hspa.jpg', 'image' => 'isc-assets/isc-slide2-safety.png', 'imageFit' => 'contain'],
+                    ['key' => 'erg', 'name' => 'ERG', 'subtitle' => 'Emergency Response Group', 'icon' => 'notification_important', 'photo' => 'images/portal/erg.jpg', 'image' => 'isc-assets/isc-slide2-goal-safety.png', 'imageFit' => 'contain'],
+                    ['key' => 'operation-compliance', 'name' => 'Operation Compliance', 'subtitle' => 'Integrity in Every Operation', 'icon' => 'assignment_turned_in', 'photo' => 'images/portal/operation-compliance.jpg', 'image' => 'isc-assets/isc-slide2-footer.png'],
+                    ['key' => 'sod', 'name' => 'SOD', 'subtitle' => 'Site Operation Discipline', 'icon' => 'desktop_windows', 'photo' => 'images/portal/sod.jpg', 'image' => 'isc-assets/isc-slide2-ric.png'],
+                    ['key' => 'investigasi', 'name' => 'Investigasi', 'subtitle' => 'Find Facts, Drive Improvement', 'icon' => 'search', 'photo' => 'images/portal/investigasi.jpg', 'image' => 'isc-assets/isc-home-control-room.png'],
                 ],
             ],
         ];

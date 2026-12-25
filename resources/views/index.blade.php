@@ -3,575 +3,165 @@
 @section('title', 'Dashboard')
 
 @section('css')
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@12/swiper-bundle.min.css" />
 <style>
-  html, body {
-    height: 100%;
-    background-color: #ffffff !important;
-  }
+  html, body { background-color: #faf8f3 !important; }
 
-  /* Cancel the default header/main spacing so the portal fits one screen */
-  .top-header.mb-5 {
-    margin-bottom: 0 !important;
-  }
-  main.container-fluid.mt-5 {
-    margin-top: 0 !important;
-  }
-  .main-content {
-    box-sizing: border-box;
-    padding-top: 70px;
-    background-color: #ffffff;
-    height: 100vh;
-    min-height: 620px;
-    overflow: hidden;
-  }
-
-  .portal-shell {
-    position: relative;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 16px 3rem 14px;
-    overflow: hidden;
-  }
-  .portal-shell::before {
-    content: '';
-    position: absolute;
-    top: -30px;
-    left: 0;
-    width: 320px;
-    height: 160px;
-    background-image:
-      repeating-linear-gradient(35deg, rgba(47,158,68,.16) 0 1.5px, transparent 1.5px 14px),
-      radial-gradient(circle at 100% 0%, rgba(47,158,68,.12), transparent 60%);
-    background-position: 0 0, 0 0;
-    background-repeat: no-repeat, no-repeat;
-    background-size: 280px 150px, 420px 260px;
-    pointer-events: none;
-    z-index: 0;
-  }
-  .portal-shell::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    width: 260px;
-    height: 170px;
-    background-image:
-      radial-gradient(rgba(47,158,68,.4) 1.3px, transparent 1.6px),
-      radial-gradient(circle at 100% 100%, rgba(47,158,68,.14), transparent 60%);
-    background-position: right 10px bottom 30px, 0 0;
-    background-size: 14px 14px, 100% 100%;
-    background-repeat: repeat, no-repeat;
-    opacity: .6;
-    pointer-events: none;
-    z-index: 0;
-  }
-  .portal-shell > * {
-    position: relative;
-    z-index: 1;
-  }
-  .portal-card-shadow {
-    box-shadow: 0 10px 30px rgba(20, 50, 20, .07);
-  }
-
-  /* Search + ESG pillar tabs */
-  .portal-search-row {
-    flex: 0 0 auto;
-  }
-  .portal-search-row .card-body {
-    padding: 10px 20px;
-  }
-  .portal-tabs {
-    gap: 2px;
-  }
-  .portal-tabs .tab-item {
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: .1em;
-    color: #8a938c;
-    text-transform: uppercase;
-    padding: 6px 2px;
-    cursor: pointer;
-    user-select: none;
-  }
-  .portal-tabs .tab-sep {
-    color: #c7cfc8;
-    font-weight: 600;
-    padding: 0 8px;
-  }
-  .portal-tabs .tab-item.active {
-    color: #16330f;
-  }
-
-  /* Divisi banner */
-  .portal-banner-row {
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-  .divisi-swiper, .divisi-swiper .swiper-wrapper, .divisi-swiper .swiper-slide {
-    height: 100%;
-  }
-  .divisi-banner-slide {
-    position: relative;
-    height: 100%;
-    min-height: 230px;
-    border-radius: 1.5rem;
-    overflow: hidden;
-    background-size: cover;
-    background-position: center;
-    color: #16330f;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: clamp(18px, 3vh, 34px) clamp(20px, 3vw, 42px);
-  }
-  .divisi-banner-slide::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(100deg, rgba(255,255,255,.97) 0%, rgba(255,255,255,.9) 24%, rgba(255,255,255,.5) 40%, rgba(20,40,20,.08) 54%, transparent 66%);
-  }
-  .divisi-banner-slide > * {
-    position: relative;
-    z-index: 1;
-  }
-  .divisi-accent-bar {
-    width: 56px;
-    height: 5px;
-    background: linear-gradient(90deg, #2f9e44, #7cc77f);
-    border-radius: 4px;
-    margin-bottom: 10px;
-  }
-  .divisi-label {
-    color: #2f9e44;
-    letter-spacing: .28em;
-    font-weight: 700;
-    font-size: 12px;
-  }
-  .divisi-name {
-    font-size: clamp(2.2rem, 5.4vh, 4rem);
-    font-weight: 800;
-    color: #0f2913;
+  /* Header portal: diubah lewat CSS di sini supaya halaman lain yang memakai master-home tidak ikut berubah. */
+  .top-header.mb-5 { margin-bottom: 0 !important; }
+  .top-header .navbar { background: #faf8f3; border-bottom: 1px solid #e6e3da; min-height: 72px; }
+  .top-header .btn-toggle img { height: 48px !important; filter: none !important; }
+  .top-header .nav-right-links .nav-link { color: #2b332c; }
+  .top-header .nav-right-links img[width="45"] { display: none; }
+  .top-header .nav-right-links a.dropdown-toggle:has(> img)::after {
+    content: 'account_circle';
+    display: block !important;
+    border: 0;
+    margin: 0;
+    font-family: 'Material Icons Outlined';
+    font-size: 40px;
     line-height: 1;
-    margin: 6px 0 8px;
+    color: #2b332c;
   }
-  .divisi-tagline {
-    color: #294a2c;
-    font-weight: 500;
-    font-size: clamp(.95rem, 1.7vh, 1.15rem);
-  }
-  .divisi-underline {
-    width: 80px;
-    height: 3px;
-    background: #16330f;
-    margin-bottom: 12px;
-    opacity: .6;
-  }
-  .divisi-strip {
-    font-size: 11px;
-    letter-spacing: .16em;
-    font-weight: 700;
-    color: #16330f;
-    text-transform: uppercase;
-  }
-  .divisi-badge-side {
-    position: absolute;
-    top: clamp(16px, 3vh, 32px);
-    right: clamp(18px, 3vw, 40px);
-    text-align: right;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: .12em;
-    color: #f4f8f2;
-    text-shadow: 0 1px 4px rgba(0,0,0,.55);
-    white-space: pre-line;
-    max-width: 190px;
-    z-index: 2;
-    line-height: 1.55;
-  }
-  .divisi-badge-mid {
-    position: absolute;
-    top: 46%;
-    left: 53%;
-    transform: translateY(-50%);
-    text-align: left;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .1em;
-    color: #ffffff;
-    text-shadow: 0 1px 4px rgba(0,0,0,.5);
-    line-height: 1.6;
-    z-index: 2;
-  }
-  .divisi-hud {
-    position: absolute;
-    top: 14%;
-    left: 51%;
-    z-index: 2;
-    display: flex;
-    align-items: flex-end;
-    gap: 10px;
-    pointer-events: none;
-  }
-  .divisi-hud svg {
-    display: block;
-    filter: drop-shadow(0 1px 3px rgba(0,0,0,.35));
-  }
-  .divisi-hud-bars {
-    display: flex;
-    align-items: flex-end;
-    gap: 3px;
-    background: rgba(255,255,255,.16);
-    border: 1px solid rgba(255,255,255,.45);
-    border-radius: 8px;
-    padding: 7px 8px 6px;
-    margin-bottom: 8px;
-    backdrop-filter: blur(2px);
-  }
-  .divisi-hud-bars span {
-    display: block;
-    width: 4px;
-    background: #ffffff;
-    border-radius: 2px;
-    opacity: .9;
-  }
-  .divisi-hud-bars span:nth-child(1) { height: 7px; }
-  .divisi-hud-bars span:nth-child(2) { height: 13px; }
-  .divisi-hud-bars span:nth-child(3) { height: 19px; }
-  .divisi-badge-corner {
-    position: absolute;
-    right: clamp(18px, 3vw, 40px);
-    bottom: clamp(14px, 2.4vh, 26px);
-    text-align: right;
-    color: #ffffff;
-    text-shadow: 0 1px 4px rgba(0,0,0,.55);
-    z-index: 2;
-  }
-  .divisi-badge-corner strong {
-    display: block;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: .1em;
-  }
-  .divisi-badge-corner span {
-    display: block;
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-    opacity: .9;
-  }
+  main.container-fluid.mt-5 { margin-top: 0 !important; padding: 0 !important; }
+  .main-content { padding: 72px 0 0 !important; margin: 0 !important; } /* header-nya fixed */
 
-  /* Department cards */
-  .portal-dept-row {
-    flex: 0 0 auto;
-  }
-  .dept-card {
-    border-radius: 1.1rem;
-    border: 1px solid rgba(47, 158, 68, .18);
-    background: linear-gradient(135deg, #e8f6ea 0%, #f4fbf3 42%, #ffffff 100%);
-    transition: all .25s ease;
-    height: 100%;
-    overflow: hidden;
-  }
-  .dept-card:hover {
-    box-shadow: 0 10px 24px rgba(20, 50, 20, .14);
-    transform: translateY(-2px);
-    border-color: #9fd6a8;
-  }
-  .dept-card .card-body {
-    position: relative;
-    padding: 12px 16px;
-    min-height: 88px;
-    overflow: hidden;
-  }
-  .dept-icon-wrap {
-    position: relative;
-    z-index: 2;
-    width: 46px;
-    height: 46px;
-    border-radius: 50%;
-    background: #ffffff;
-    color: #2f9e44;
-    box-shadow: 0 3px 8px rgba(20, 50, 20, .12);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .dept-icon-wrap .material-icons-outlined {
-    font-size: 22px;
-  }
-  .dept-text {
-    position: relative;
-    z-index: 2;
-    padding-right: 36%;
-    min-width: 0;
-  }
-  .dept-text h6 {
-    font-size: .95rem;
-  }
-  .dept-text p {
-    color: #5f7062;
-  }
-  .dept-photo {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 52%;
-    background-size: cover;
-    background-position: center;
-    -webkit-mask-image: linear-gradient(115deg, transparent 0%, transparent 10%, rgba(0,0,0,.18) 26%, rgba(0,0,0,.55) 40%, rgba(0,0,0,.85) 52%, #000 64%);
-    mask-image: linear-gradient(115deg, transparent 0%, transparent 10%, rgba(0,0,0,.18) 26%, rgba(0,0,0,.55) 40%, rgba(0,0,0,.85) 52%, #000 64%);
-  }
-  .dept-photo.dept-photo-contain {
-    width: 56%;
-    background-size: 62% auto;
-    background-repeat: no-repeat;
-    background-position: center right 8%;
-    -webkit-mask-image: linear-gradient(115deg, transparent 0%, transparent 22%, rgba(0,0,0,.5) 42%, #000 58%);
-    mask-image: linear-gradient(115deg, transparent 0%, transparent 22%, rgba(0,0,0,.5) 42%, #000 58%);
-  }
-  .dept-photo::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(120deg, rgba(216, 240, 219, .75) 0%, rgba(216, 240, 219, .15) 45%, transparent 70%);
-    mix-blend-mode: soft-light;
-  }
-  .dept-arrow-btn {
-    position: absolute;
-    right: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: 3;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: #ffffff;
-    color: #16330f;
-    box-shadow: 0 3px 10px rgba(0,0,0,.2);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all .2s ease;
-  }
-  .dept-arrow-btn .material-icons-outlined {
-    font-size: 18px;
-  }
-  .dept-card:hover .dept-arrow-btn {
-    background: #2f9e44;
-    color: #fff;
-  }
+  .pt-shell { display: flex; flex-direction: column; min-height: calc(100vh - 72px); }
+  .pt-isi { flex: 1; padding: 18px clamp(14px, 2.4vw, 44px) 24px; }
 
-  /* Bottom row: tagline + pillar pagination */
-  .portal-footer-row {
-    flex: 0 0 auto;
-  }
-  .portal-footer-tag {
-    font-size: 11px;
-    letter-spacing: .12em;
-    color: #8a938c;
-    font-weight: 600;
-  }
-  .portal-footer-tag .dash {
-    display: inline-block;
-    width: 22px;
-    height: 2px;
-    background: #2f9e44;
-    margin-right: 10px;
-    vertical-align: middle;
-  }
-  .portal-pagination {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-  }
-  .portal-pagination .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #d7ded7;
-  }
-  .portal-pagination .dot.active {
-    background: #2f9e44;
-  }
+  .pt-cari { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 32px; margin-bottom: 20px; }
+  .pt-cari__kotak { position: relative; flex: 1; min-width: 240px; }
+  .pt-cari__kotak span { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); color: #4b554c; font-size: 26px; }
+  .pt-cari__kotak input { width: 100%; height: 52px; border-radius: 999px; border: 1px solid #d9d6cd; background: #fdfcf9; padding: 0 20px 0 60px; font-size: 16px; color: #1f2a21; }
+  .pt-cari__kotak input:focus { outline: 2px solid #2f7d32; outline-offset: 1px; }
+  .pt-tab { display: flex; align-items: center; }
+  .pt-tab button { border: 0; background: none; padding: 4px 0; font-size: 14px; font-weight: 700; letter-spacing: .02em; color: #5f665f; text-transform: uppercase; }
+  .pt-tab button.active { color: #1c5a24; }
+  .pt-tab button + button { border-left: 1px solid #d3d0c7; margin-left: 18px; padding-left: 18px; }
 
+  .pt-hero { position: relative; overflow: hidden; border-radius: 18px; background: #13401c; color: #fff; min-height: clamp(240px, 33vh, 400px); display: flex; flex-direction: column; justify-content: center; padding: 28px clamp(22px, 3.2vw, 56px); }
+  .pt-hero__foto { position: absolute; top: 0; right: 0; bottom: 0; width: 72%; background-size: cover; background-position: center; }
+  .pt-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #13401c 0%, #13401c 27%, rgba(19,64,28,.85) 34%, rgba(19,64,28,.35) 46%, transparent 60%); }
+  .pt-hero__teks { position: relative; z-index: 1; }
+  .pt-garis { display: block; width: 72px; height: 6px; background: #6cbf2f; }
+  .pt-hero__label { font-size: clamp(1.5rem, 2.4vw, 2.4rem); font-weight: 700; letter-spacing: .12em; margin-top: 18px; line-height: 1.1; }
+  .pt-hero__nama { font-size: clamp(3.2rem, 6.2vw, 6rem); font-weight: 800; line-height: 1; color: #fff; margin: 0; }
+  .pt-hero__tagline { font-size: clamp(1.05rem, 1.7vw, 1.65rem); font-weight: 600; margin-top: 8px; }
+  .pt-hero__teks .pt-garis { height: 4px; }
+  .pt-hero__strip { display: flex; flex-wrap: wrap; gap: 4px 0; font-size: clamp(.85rem, 1.1vw, 1.1rem); margin-top: 14px; }
+  .pt-hero__strip span + span { border-left: 1px solid rgba(255,255,255,.55); margin-left: 12px; padding-left: 12px; }
+
+  .pt-judul { display: flex; align-items: center; gap: 24px; margin: 24px 0 18px 16px; }
+  .pt-judul .pt-garis { width: 56px; }
+  .pt-judul h2 { font-size: clamp(1.4rem, 2.2vw, 2.15rem); font-weight: 800; color: #0e1f12; margin: 0; }
+
+  .pt-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .pt-kartu { display: flex; flex-direction: column; background: #fff; border: 1px solid #e7e4db; border-radius: 14px; overflow: hidden; color: inherit; box-shadow: 0 4px 14px rgba(20, 50, 20, .06); transition: transform .2s ease, box-shadow .2s ease; }
+  .pt-kartu:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(20, 50, 20, .14); color: inherit; }
+  .pt-kartu:focus-visible { outline: 3px solid #2f7d32; outline-offset: 2px; }
+  .pt-kartu img { width: 100%; aspect-ratio: 318 / 170; object-fit: cover; display: block; }
+  .pt-kartu__isi { flex: 1; display: flex; align-items: center; gap: 14px; padding: 14px 14px 14px 18px; min-height: 100px; }
+  .pt-kartu__ikon { font-size: 40px !important; color: #2f8a1f; flex: none; }
+  .pt-kartu__teks { flex: 1; min-width: 0; border-left: 1px solid #dedbd2; padding-left: 14px; }
+  .pt-kartu__teks b { display: block; font-size: 1.05rem; font-weight: 800; line-height: 1.2; color: #0e1f12; }
+  .pt-kartu__teks small { display: block; font-size: .83rem; line-height: 1.3; color: #3f493f; margin-top: 3px; }
+  .pt-kartu__panah { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #e9f5df; color: #1c5a24; display: flex; align-items: center; justify-content: center; }
+  .pt-kartu__panah span { font-size: 20px; }
+  .pt-kartu:hover .pt-kartu__panah { background: #2f8a1f; color: #fff; }
+  .pt-kosong { color: #5f665f; margin: 8px 16px; }
+
+  .pt-kaki { position: relative; overflow: hidden; display: flex; align-items: center; gap: 18px; background: #f2f0e8; padding: 14px clamp(20px, 2.4vw, 44px); font-weight: 700; color: #1f2a21; min-height: 52px; }
+  .pt-kaki .pt-garis { width: 40px; height: 2px; }
+  .pt-kaki::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 280px; background: linear-gradient(115deg, transparent 0 22%, #d5e8c6 22% 40%, #9fcf7c 40% 60%, #5d9e48 60% 100%); }
+
+  @media (max-width: 1399px) { .pt-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 899px) { .pt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 767px) {
-    .main-content {
-      height: auto;
-      overflow: visible;
-      min-height: 100vh;
-    }
-    .portal-shell {
-      height: auto;
-      overflow: visible;
-      padding: 16px 1rem 24px;
-    }
-    .divisi-badge-side, .divisi-badge-mid, .divisi-badge-corner, .divisi-hud {
-      display: none;
-    }
-    .dept-photo {
-      display: none;
-    }
-    .dept-text {
-      padding-right: 40px;
-    }
-    .portal-banner-row {
-      flex: 0 0 auto;
-    }
-    .divisi-swiper, .divisi-swiper .swiper-wrapper, .divisi-swiper .swiper-slide {
-      height: auto;
-    }
-    .divisi-banner-slide {
-      justify-content: flex-start;
-      gap: 22px;
-      height: auto;
-      min-height: 0;
-      padding: 22px;
-    }
-    .divisi-tagline {
-      display: block;
-    }
-    .divisi-underline {
-      margin-top: 4px;
-    }
-    .divisi-banner-slide::before {
-      background: linear-gradient(180deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,.86) 55%, rgba(255,255,255,.7) 100%);
-    }
+    .pt-hero__foto { width: 100%; }
+    .pt-hero::after { background: linear-gradient(90deg, rgba(19,64,28,.94) 0%, rgba(19,64,28,.72) 60%, rgba(19,64,28,.45) 100%); }
+    .pt-judul { margin-left: 0; }
+    header.top-header .navbar .navbar-menu { display: none !important; }
+    header.top-header .navbar .btn-toggle { position: static !important; transform: none !important; left: auto !important; width: max-content !important; min-width: max-content !important; height: auto !important; margin: 0 !important; padding: 0 !important; justify-content: flex-start !important; }
+    header.top-header .navbar .btn-toggle img { height: 38px !important; margin: 0 !important; }
+    header.top-header .navbar .btn-toggle a { flex: none; width: max-content; height: auto; }
   }
+  @media (max-width: 559px) { .pt-grid { grid-template-columns: 1fr; } }
 </style>
 @endsection
 
 @section('content')
-<div class="portal-shell">
+<div class="pt-shell">
+  <div class="pt-isi">
 
-  <!-- Search + ESG pillar tabs -->
-  <div class="portal-search-row">
-    <div class="card rounded-4 border-0 portal-card-shadow mb-0">
-      <div class="card-body d-flex align-items-center gap-3 flex-wrap">
-        <div class="position-relative flex-grow-1" style="min-width: 240px;">
-          <input type="text" id="deptSearch" class="form-control form-control-lg rounded-5 px-5" placeholder="Cari departemen..." autocomplete="off">
-          <span class="material-icons-outlined position-absolute ms-3 translate-middle-y start-0 top-50" style="color: #6c757d;">search</span>
-        </div>
-        <div class="d-flex align-items-center portal-tabs flex-shrink-0">
-          <span class="tab-item active">People</span><span class="tab-sep">|</span><span class="tab-item">Planet</span><span class="tab-sep">|</span><span class="tab-item">Progress</span>
-        </div>
+    <div class="pt-cari">
+      <div class="pt-cari__kotak">
+        <span class="material-icons-outlined">search</span>
+        <input type="search" id="deptSearch" placeholder="Cari departemen..." autocomplete="off" aria-label="Cari departemen">
+      </div>
+      <div class="pt-tab">
+        <button type="button" class="active">People</button><button type="button">Planet</button><button type="button">Progress</button>
       </div>
     </div>
-  </div>
 
-  <!-- Divisi banner carousel -->
-  <div class="portal-banner-row">
-    <div class="swiper divisi-swiper">
-      <div class="swiper-wrapper">
-        @foreach ($divisions as $division)
-        <div class="swiper-slide">
-          <div class="divisi-banner-slide" style="background-image: url('{{ URL::asset($division['background']) }}'); background-position: center 25%;">
-            @if (!empty($division['badgeSide']))
-              <div class="divisi-badge-side">{{ $division['badgeSide'] }}</div>
-            @endif
-            <div class="divisi-hud">
-              <svg width="76" height="76" viewBox="0 0 76 76" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="38" cy="38" r="26" stroke="rgba(255,255,255,.55)" stroke-width="1"/>
-                <circle cx="38" cy="38" r="17" stroke="rgba(255,255,255,.4)" stroke-width="1"/>
-                <circle cx="38" cy="38" r="3" fill="#ffffff"/>
-                <path d="M38 12V3M38 64V73M12 38H3M64 38H73" stroke="rgba(255,255,255,.4)" stroke-width="1"/>
-              </svg>
-              <div class="divisi-hud-bars"><span></span><span></span><span></span></div>
-            </div>
-            <div class="divisi-badge-mid">PEOPLE<br>SAFETY<br>SUSTAINABILITY</div>
-            <div>
-              <div class="divisi-accent-bar"></div>
-              <div class="divisi-label">DIVISI</div>
-              <div class="divisi-name">{{ $division['name'] }}</div>
-              <div class="divisi-tagline">{{ $division['tagline'] }}</div>
-            </div>
-            <div>
-              <div class="divisi-underline"></div>
-              <div class="divisi-strip">{{ implode(' | ', $division['strip']) }}</div>
-            </div>
-            <div class="divisi-badge-corner">
-              <strong>BERAUCOAL</strong>
-              <span>For a Better Tomorrow</span>
-            </div>
+    @foreach ($divisions as $division)
+      <div class="pt-hero">
+        <div class="pt-hero__foto" style="background-image: url('{{ URL::asset($division['hero'] ?? $division['background']) }}')"></div>
+        <div class="pt-hero__teks">
+          <span class="pt-garis"></span>
+          <div class="pt-hero__label">DIVISI</div>
+          <h1 class="pt-hero__nama">{{ $division['name'] }}</h1>
+          <div class="pt-hero__tagline">{{ $division['tagline'] }}</div>
+          <span class="pt-garis mt-4"></span>
+          <div class="pt-hero__strip">
+            @foreach ($division['strip'] as $s)<span>{{ $s }}</span>@endforeach
           </div>
         </div>
+      </div>
+
+      <div class="pt-judul">
+        <span class="pt-garis"></span>
+        <h2>Departemen {{ $division['name'] }}</h2>
+      </div>
+
+      <div class="pt-grid">
+        @foreach ($division['depts'] as $dept)
+          <a href="{{ route('home.dept', $dept['key']) }}" class="pt-kartu text-decoration-none" data-dept-name="{{ strtolower($dept['name'].' '.$dept['subtitle']) }}">
+            <img src="{{ URL::asset($dept['photo'] ?? $dept['image']) }}" alt="">
+            <div class="pt-kartu__isi">
+              <span class="material-icons-outlined pt-kartu__ikon">{{ $dept['icon'] }}</span>
+              <div class="pt-kartu__teks"><b>{{ $dept['name'] }}</b><small>{{ $dept['subtitle'] }}</small></div>
+              <span class="pt-kartu__panah"><span class="material-icons-outlined">arrow_forward</span></span>
+            </div>
+          </a>
         @endforeach
       </div>
-    </div>
-  </div>
-
-  <!-- Department cards -->
-  @foreach ($divisions as $division)
-  <div class="portal-dept-row row g-2">
-    @foreach ($division['depts'] as $i => $dept)
-    <div class="col-lg-4 col-md-6 dept-card-col" data-dept-name="{{ strtolower($dept['name'].' '.$dept['subtitle']) }}">
-      <a href="{{ route('home.dept', $dept['key']) }}" class="text-decoration-none">
-        <div class="card dept-card">
-          <div class="card-body d-flex align-items-center gap-3">
-            <div class="dept-icon-wrap">
-              <span class="material-icons-outlined">{{ $dept['icon'] }}</span>
-            </div>
-            <div class="dept-text">
-              <h6 class="mb-1 text-dark fw-bold">{{ $dept['name'] }}</h6>
-              <p class="mb-0 f-13 text-secondary text-truncate">{{ $dept['subtitle'] }}</p>
-            </div>
-            <div class="dept-photo {{ ($dept['imageFit'] ?? 'cover') === 'contain' ? 'dept-photo-contain' : '' }}" style="background-image: url('{{ URL::asset($dept['image'] ?? $division['background']) }}');"></div>
-            <div class="dept-arrow-btn">
-              <span class="material-icons-outlined">chevron_right</span>
-            </div>
-          </div>
-        </div>
-      </a>
-    </div>
     @endforeach
-  </div>
-  @endforeach
-
-  <!-- Tagline + pillar pagination -->
-  <div class="portal-footer-row d-flex align-items-center justify-content-between">
-    <div class="portal-footer-tag">
-      <span class="dash"></span> MINING FOR A BRIGHTER TOMORROW
-    </div>
-    <div class="portal-pagination">
-      <span class="dot active"></span>
-      <span class="dot"></span>
-      <span class="dot"></span>
-    </div>
-    <div style="width: 140px;"></div>
+    <p class="pt-kosong" id="ptKosong" hidden>Departemen tidak ditemukan.</p>
   </div>
 
+  <div class="pt-kaki"><span class="pt-garis"></span>Mining for a Brighter Tomorrow</div>
 </div>
 @endsection
 
 @section('scripts')
-
-  <script src="https://cdn.jsdelivr.net/npm/swiper@12/swiper-bundle.min.js"></script>
-  <script>
-    var divisiSwiper = new Swiper(".divisi-swiper", {
-      slidesPerView: 1,
-      spaceBetween: 20,
+<script>
+  (function () {
+    var kartu = document.querySelectorAll('.pt-kartu');
+    document.getElementById('deptSearch').addEventListener('input', function () {
+      var cari = this.value.toLowerCase().trim(), tampil = 0;
+      kartu.forEach(function (k) {
+        var cocok = k.dataset.deptName.indexOf(cari) !== -1;
+        k.style.display = cocok ? '' : 'none';
+        tampil += cocok ? 1 : 0;
+      });
+      document.getElementById('ptKosong').hidden = tampil > 0;
     });
 
-    $(document).ready(function () {
-      $('#deptSearch').on('keyup', function () {
-        var term = $(this).val().toLowerCase().trim();
-        $('.dept-card-col').each(function () {
-          var haystack = String($(this).data('dept-name') || '');
-          $(this).toggle(!term || haystack.indexOf(term) !== -1);
-        });
-      });
-
-      $('.portal-tabs .tab-item').on('click', function () {
-        $('.portal-tabs .tab-item').removeClass('active');
-        $(this).addClass('active');
+    var tab = document.querySelectorAll('.pt-tab button');
+    tab.forEach(function (b) {
+      b.addEventListener('click', function () {
+        tab.forEach(function (x) { x.classList.toggle('active', x === b); });
       });
     });
-  </script>
-
+  })();
+</script>
 @endsection
