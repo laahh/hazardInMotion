@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\OASe\OaseAccessScope;
 use App\Services\OASe\OaseCodeGenerator;
 use App\Services\OASe\OasePerusahaanRelasiService;
+use App\Services\OASe\OaseRencanaEvent;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -54,6 +55,7 @@ class OaseEventController extends Controller
             'sites' => OaseSiteCode::options(),
             'companies' => $perusahaan->options(),
             'assessors' => User::query()->orderBy('name')->get(['id', 'name']),
+            'rencanaKolom' => OaseRencanaEvent::kolom(),
         ]);
     }
 
@@ -77,6 +79,7 @@ class OaseEventController extends Controller
             'sites' => OaseSiteCode::options(),
             'companies' => $perusahaan->options(),
             'assessors' => User::query()->orderBy('name')->get(['id', 'name']),
+            'rencanaKolom' => OaseRencanaEvent::kolom(),
         ]);
     }
 
@@ -96,22 +99,21 @@ class OaseEventController extends Controller
             'company' => ['required', 'string', 'max:150'],
             'site' => ['required', 'string', 'max:20'],
             'theme' => ['required', 'string', 'max:255'],
-            'references' => ['nullable', 'array'],
-            'references.*' => ['nullable', 'string', 'max:255'],
-            'critical_controls' => ['nullable', 'array'],
-            'critical_controls.*' => ['nullable', 'string', 'max:255'],
             'assessor_user_id' => ['required', 'integer'],
             'plan_week' => ['required', 'integer', 'min:1', 'max:53'],
             'planned_date' => ['required', 'date'],
             'notes' => ['nullable', 'string'],
         ]);
 
+        // Reference, Major Event & Critical Control: OPSIONAL di Planner —
+        // yang mewajibkan adalah modal Rencana di Execution Tracker.
+        [$aturanRencana, $pesanRencana] = OaseRencanaEvent::aturan(false);
+        $request->validate($aturanRencana, $pesanRencana);
+
         $assessor = User::query()->find($data['assessor_user_id']);
         $data['assessor_name'] = $assessor?->name ?? '';
         $data['type'] = $data['type'] ?? 'Mini CA';
-        $data['references'] = collect($data['references'] ?? [])->filter(fn ($value) => filled($value))->values()->all();
-        $data['critical_controls'] = collect($data['critical_controls'] ?? [])->filter(fn ($value) => filled($value))->values()->all();
 
-        return $data;
+        return [...$data, ...OaseRencanaEvent::dariInput($request->all())];
     }
 }

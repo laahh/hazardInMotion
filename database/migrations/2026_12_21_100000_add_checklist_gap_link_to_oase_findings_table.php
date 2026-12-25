@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
  * lahir dari gap mencatat asal pertanyaan + nomor gap-nya, supaya isi gap
  * yang diubah belakangan memperbarui Finding yang sama, bukan bikin dobel.
  * Finding manual (tombol Tambah Finding) tetap NULL di kedua kolom.
- */
+ */     
 return new class extends Migration
 {
     private const TABEL = 'oase_findings';

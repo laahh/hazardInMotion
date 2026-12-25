@@ -65,6 +65,11 @@
                     <label class="form-label small">Perusahaan</label>
                     <select name="company" class="form-select" required>
                         <option value="">Pilih perusahaan</option>
+                        @php $companyNow = (string) old('company', $event->company); @endphp
+                        {{-- Perusahaan event lama yang tidak ada di daftar DMS tetap ditampilkan supaya tidak hilang saat edit. --}}
+                        @if($companyNow !== '' && !$companies->contains('name', $companyNow))
+                        <option value="{{ $companyNow }}" selected>{{ $companyNow }}</option>
+                        @endif
                         @foreach($companies as $company)
                         <option value="{{ $company->name }}" @selected(old('company', $event->company) === $company->name)>{{ $company->name }}</option>
                         @endforeach
@@ -118,43 +123,34 @@
         </div>
     </div>
 
+    {{-- Isian Rencana (lihat App\Services\OASe\OaseRencanaEvent): OPSIONAL di sini; assessor wajib melengkapinya di modal Rencana Execution Tracker sebelum checklist. --}}
+    @php $isiRencana = \App\Services\OASe\OaseRencanaEvent::isi($event); @endphp
     <div class="card panel-card mb-3">
         <div class="card-header pb-0">
-            <h5>Reference / Standard &amp; Critical Control</h5>
-            <span class="text-muted small">Daftar acuan dan critical control yang akan diverifikasi satu per satu saat Execution Tracker</span>
+            <h5>Reference, Major Event &amp; Critical Control</h5>
+            <span class="text-muted small">Opsional di sini &mdash; bila kosong, assessor wajib melengkapinya saat membuka Execution Tracker. Critical Control diverifikasi satu per satu di checklist.</span>
         </div>
         <div class="card-body">
             <div class="row g-4">
+                @foreach($rencanaKolom as $nama => [$judul, $keterangan, $placeholder])
+                @php $baris = old($nama, $isiRencana[$nama] ?? []) ?: ['']; @endphp
                 <div class="col-md-6">
-                    <label class="form-label small d-block">Reference / Standard</label>
-                    @php $references = old('references', $event->references ?: ['']); @endphp
-                    <div id="references-wrap" class="d-flex flex-column gap-2">
-                        @foreach($references as $ref)
+                    <label class="form-label small d-block mb-0">{{ $judul }}</label>
+                    <div class="small text-muted mb-2">{{ $keterangan }}</div>
+                    <div id="{{ $nama }}-wrap" class="d-flex flex-column gap-2">
+                        @foreach($baris as $nilai)
                         <div class="input-group">
-                            <input type="text" name="references[]" class="form-control" value="{{ $ref }}" placeholder="mis. Standar internal / SOP">
+                            <input type="text" name="{{ $nama }}[]" class="form-control" maxlength="255" value="{{ $nilai }}" placeholder="{{ $placeholder }}">
                             <button type="button" class="btn btn-outline-secondary" onclick="removeRow(this)" title="Hapus baris">&times;</button>
                         </div>
                         @endforeach
                     </div>
-                    <button type="button" class="btn btn-sm btn-outline-secondary mt-2" onclick="addField('references-wrap','references[]','mis. Standar internal / SOP')">
-                        <i data-feather="plus"></i> Tambah Reference
+                    <button type="button" class="btn btn-sm btn-outline-secondary mt-2" onclick="addField(@js($nama.'-wrap'), @js($nama.'[]'), @js($placeholder))">
+                        <i data-feather="plus"></i> Tambah
                     </button>
+                    @error($nama.'.*')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                 </div>
-                <div class="col-md-6">
-                    <label class="form-label small d-block">Critical Control</label>
-                    @php $controls = old('critical_controls', $event->critical_controls ?: ['']); @endphp
-                    <div id="controls-wrap" class="d-flex flex-column gap-2">
-                        @foreach($controls as $control)
-                        <div class="input-group">
-                            <input type="text" name="critical_controls[]" class="form-control" value="{{ $control }}" placeholder="mis. Verifikasi LOTO">
-                            <button type="button" class="btn btn-outline-secondary" onclick="removeRow(this)" title="Hapus baris">&times;</button>
-                        </div>
-                        @endforeach
-                    </div>
-                    <button type="button" class="btn btn-sm btn-outline-secondary mt-2" onclick="addField('controls-wrap','critical_controls[]','mis. Verifikasi LOTO')">
-                        <i data-feather="plus"></i> Tambah Critical Control
-                    </button>
-                </div>
+                @endforeach
             </div>
         </div>
     </div>

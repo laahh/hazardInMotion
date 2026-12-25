@@ -14,16 +14,14 @@ use Throwable;
  * Daftar perusahaan untuk dropdown "Perusahaan" di Event Planner, diambil dari
  * pohon kontraktor DMS di ClickHouse OBDS (bukan master lokal oase_companies).
  *
- * Scope-nya kontraktor yang terdaftar/aktif di sistem DMS (lihat skill
- * perusahaan-mitra-kerja ClickHouse) — bukan replika penuh seluruh mitra
- * kerja BC, tapi cukup untuk daftar pilihan form ini.
+ * Mencakup SEMUA kontraktor DMS yang belum dihapus (termasuk PT Berau Coal
+ * dan sub-kontraktor di tingkat mana pun). Dulu hanya anak langsung PT Berau
+ * Coal di dms_contractor_tree (92 dari 181), sehingga banyak perusahaan tidak
+ * muncul di dropdown.
  */
 class OasePerusahaanRelasiService
 {
-    /** PT Berau Coal, root pohon kontraktor DMS (dms_contractor.id). */
-    private const BC_NODE_ID = '3d371314-1f71-4c60-ba5a-6555cc9b7435';
-
-    private const CACHE_KEY = 'oase:perusahaan_relasi:v1';
+    private const CACHE_KEY = 'oase:perusahaan_relasi:v2';
 
     private const CACHE_TTL_SECONDS = 21600;
 
@@ -46,10 +44,9 @@ class OasePerusahaanRelasiService
     /** @return list<array{name: string}> */
     private function fetch(): array
     {
-        $sql = 'SELECT DISTINCT c.name AS name
-            FROM dms_consolidation.dms_contractor_tree t
-            JOIN dms_consolidation.dms_contractor c ON c.id = t.contractor_id
-            WHERE t.parent_contractor_id = '.RfidClickHouseClient::quote(self::BC_NODE_ID)." AND c.deleted_at IS NULL
+        $sql = "SELECT DISTINCT trimBoth(name) AS name
+            FROM dms_consolidation.dms_contractor
+            WHERE deleted_at IS NULL AND trimBoth(name) != ''
             ORDER BY name";
 
         return array_map(
