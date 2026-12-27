@@ -1164,6 +1164,7 @@ Route::middleware(['auth', 'evaluasi-well.mitra-only'])->group(function () {
     require __DIR__ . '/MonitoringOhsDivisi/monitoring-ohs-divisi.php';
     require __DIR__ . '/DwhRedshift/dwh-redshift.php';
     require __DIR__ . '/PetaRisikoPja/peta-risiko-pja.php';
+    require __DIR__ . '/Ohs360/ohs360.php';
 
 
     // Define a GET route with dynamic placeholders for route parameters

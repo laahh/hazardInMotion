@@ -35,6 +35,7 @@
   .sr-menunggu { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #fff7e6; color: #8a5300; white-space: nowrap; }
   .sr-jadwal-link { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; color: #3952bc; text-decoration: none; white-space: nowrap; background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
   .sr-jadwal-link:hover { text-decoration: underline; }
+  .sr-luar { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #fdecef; color: #9b1c31; white-space: nowrap; }
   .sr-scroll { overflow-x: auto; }
   .sr-prompt { padding: 48px 24px; text-align: center; color: #595c5e; }
   .sr-prompt .material-symbols-outlined { font-size: 34px; color: #9ca3af; }
@@ -113,7 +114,8 @@
       @if (($filter['site'] ?? '') !== '')
         <a class="sr-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.unduh', $filter) }}" title="Unduh baris yang sedang tersaring sebagai Excel"><span class="material-symbols-outlined" style="font-size:18px">download</span> Unduh Excel</a>
       @endif
-      <a class="sr-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.pengajuan.index') }}" style="margin-left:auto" title="Lihat status pengajuan: menunggu, disetujui, atau ditolak"><span class="material-symbols-outlined" style="font-size:18px">fact_check</span> Daftar Pengajuan</a>
+      <a class="sr-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.luar.index') }}" style="margin-left:auto" title="Aktivitas yang ditambahkan perusahaan di luar daftar, termasuk yang belum ada di HIRA"><span class="material-symbols-outlined" style="font-size:18px">playlist_add</span> Di luar daftar ({{ number_format($jumlahLuar, 0, ',', '.') }})</a>
+      <a class="sr-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.pengajuan.index') }}" title="Lihat status pengajuan: menunggu, disetujui, atau ditolak"><span class="material-symbols-outlined" style="font-size:18px">fact_check</span> Daftar Pengajuan</a>
     </form>
     @if ($bolehUbah)
       <form class="sr-bar" method="post" action="{{ route('peta-risiko-pja.master.relevansi.unggah') }}" enctype="multipart/form-data">
@@ -122,6 +124,7 @@
           <input type="file" name="berkas" accept=".xlsx" required aria-label="Berkas Excel hasil unduhan yang sudah diedit">
           <button class="sr-btn" type="submit"><span class="material-symbols-outlined" style="font-size:18px">upload</span> Unggah Excel</button>
         </span>
+        <span class="pr-meta">Aktivitas belum ada di daftar? Tambahkan di baris paling bawah sheet Status Relevansi dan kosongkan ID barisnya.</span>
       </form>
     @else
       <p class="pr-meta" style="padding:0 20px 14px">Anda hanya bisa melihat; hubungi admin untuk menjadi editor master.</p>
@@ -154,7 +157,7 @@
               <tr>
                 <td>{{ $g['site'] }}</td>
                 <td>{{ $g['perusahaan'] }}</td>
-                <td>{{ $g['aktivitas'] }}</td>
+                <td>{{ $g['aktivitas'] }}@if (isset($hanyaManual[\App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiLuar::norm($g['aktivitas'])]))<br><span class="sr-luar" title="Aktivitas ini masuk master lewat Input Manual">Belum ada di HIRA</span>@endif</td>
                 <td>
                   {!! $selStatus('status_aktivitas', $g['status_aktivitas'], ['ri' => $riWakil, 'site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) !!}
                   <span class="sr-menunggu" style="display:none"></span>

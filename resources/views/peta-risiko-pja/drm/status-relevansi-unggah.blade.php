@@ -15,6 +15,14 @@
 @section('content')
 @php
   $p = $pratinjau;
+  $L = \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiLuar::class;
+  $luar = $p['luar'] ?? [];
+  $jumlahAjukan = count($p['ubah']) + count($p['jadwal']);
+  $jumlahCatat = $luarSiap ? count($luar) : 0;
+  $teksAjukan = implode(' & ', array_filter([
+      $jumlahAjukan ? 'ajukan '.$jumlahAjukan.' perubahan' : '',
+      $jumlahCatat ? 'catat '.$jumlahCatat.' aktivitas di luar daftar' : '',
+  ])) ?: 'ajukan 0 perubahan';
 @endphp
 <style>
   .mu-ringkas { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
@@ -43,6 +51,7 @@
   <div style="--c:#3952bc"><small>Baris di berkas</small><b>{{ number_format($p['total'], 0, ',', '.') }}</b></div>
   <div style="--c:#1a7f37"><small>Akan diubah</small><b>{{ number_format(count($p['ubah']), 0, ',', '.') }}</b></div>
   <div style="--c:#8a8d90"><small>Tidak berubah</small><b>{{ number_format($p['tetap'], 0, ',', '.') }}</b></div>
+  <div style="--c:#c2410c"><small>Di luar daftar</small><b>{{ number_format(count($luar), 0, ',', '.') }}</b></div>
   <div style="--c:#a07a00"><small>Konflik (dilewati)</small><b>{{ number_format(count($p['konflik']), 0, ',', '.') }}</b></div>
   <div style="--c:#b42318"><small>Galat (dilewati)</small><b>{{ number_format(count($p['galat']), 0, ',', '.') }}</b></div>
 </div>
@@ -75,9 +84,9 @@
   </div>
   <div class="mu-aksi">
     @if ($bolehUbah)
-      <form method="post" action="{{ route('peta-risiko-pja.master.relevansi.ajukan', $token) }}" onsubmit="return confirm('Ajukan {{ count($p['ubah']) + count($p['jadwal']) }} perubahan untuk disetujui admin? Perubahan belum akan berlaku sampai disetujui.')">
+      <form method="post" action="{{ route('peta-risiko-pja.master.relevansi.ajukan', $token) }}" onsubmit="return confirm('{{ ucfirst($teksAjukan) }}? Perubahan status belum berlaku sampai disetujui admin.')">
         @csrf
-        <button class="mu-btn" type="submit" @disabled(! $p['ubah'] && ! $p['jadwal'])><span class="material-symbols-outlined" style="font-size:18px">send</span> Ajukan {{ count($p['ubah']) + count($p['jadwal']) }} perubahan untuk Disetujui</button>
+        <button class="mu-btn" type="submit" @disabled(! $jumlahAjukan && ! $jumlahCatat)><span class="material-symbols-outlined" style="font-size:18px">send</span> {{ ucfirst($teksAjukan) }}</button>
       </form>
     @endif
     <a class="mu-btn sek" href="{{ route('peta-risiko-pja.master.relevansi.index') }}">Batal</a>
@@ -106,6 +115,31 @@
     </table>
   </div>
 </div>
+
+@if ($luar)
+  <div class="pr-card" style="margin-top:16px">
+    <div class="pr-card-head"><div><b>Aktivitas di luar daftar</b><small>Ditambahkan sendiri di berkas. Dicatat di tab "Di luar daftar" sebagai masukan HIRA, tidak mengubah master.</small></div></div>
+    @unless ($luarSiap)
+      <div class="mu-banner-err" style="margin:0 20px 16px"><span class="material-symbols-outlined">database</span><div>Tabel penyimpanannya belum dibuat (migrasi <code>2026_12_27_100000_create_drm_status_relevansi_luar_table</code>), jadi baris di bawah belum bisa dicatat.</div></div>
+    @endunless
+    <div class="dr-scroll">
+      <table class="mu-tbl">
+        <thead><tr><th style="width:90px">Baris Excel</th><th style="min-width:160px">Site / Perusahaan</th><th style="min-width:220px">Aktivitas / Subaktivitas</th><th>Bahaya-risiko</th><th>Status HIRA</th></tr></thead>
+        <tbody>
+          @foreach ($luar as $r)
+            <tr>
+              <td>{{ $r['baris'] }}</td>
+              <td>{{ $r['site'] }}<small>{{ $r['perusahaan'] }}</small></td>
+              <td>{{ $r['aktivitas'] }}<small>{{ $r['sub'] }}</small></td>
+              <td>{{ $r['bahaya'] ?: '–' }}</td>
+              <td><b>{{ $L::LABEL[$r['label']] }}</b></td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+  </div>
+@endif
 
 @if ($p['konflik'] || $p['galat'])
   <div class="pr-card" style="margin-top:16px">

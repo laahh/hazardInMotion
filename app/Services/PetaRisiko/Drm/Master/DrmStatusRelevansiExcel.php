@@ -77,6 +77,21 @@ final class DrmStatusRelevansiExcel
         'status' => ['Status (Aktif/Non Aktif)', 20, true],
     ];
 
+    /** kunci => [judul kolom, lebar] untuk unduhan "Di luar daftar". */
+    private const KOLOM_LUAR = [
+        'site' => ['Site', 16],
+        'perusahaan' => ['Perusahaan', 28],
+        'aktivitas' => ['Aktivitas', 34],
+        'sub' => ['Subaktivitas', 28],
+        'bahaya' => ['Bahaya - risiko', 36],
+        'label' => ['Status HIRA', 30],
+        'mirip' => ['Nama mirip di HIRA', 30],
+        'status_master' => ['Pengajuan ke master', 22],
+        'nama_berkas' => ['Berkas', 28],
+        'diunggah_oleh_nama' => ['Diunggah oleh', 22],
+        'created_at' => ['Tanggal', 18],
+    ];
+
     private const PESAN = [
         'status_aktivitas' => 'Pilih Relevan atau Tidak Relevan. Berlaku untuk SEMUA baris Site+Perusahaan+Aktivitas yang sama; cukup ubah di salah satu baris.',
         'status_bahaya' => 'Pilih Relevan atau Tidak Relevan, khusus kombinasi Site+Perusahaan+Bahaya-risiko baris ini.',
@@ -137,6 +152,36 @@ final class DrmStatusRelevansiExcel
         return $path;
     }
 
+    /**
+     * Unduhan daftar "di luar daftar" (masukan untuk melengkapi HIRA).
+     *
+     * @param  list<array<string, mixed>>  $baris  hasil DrmStatusRelevansiLuar::daftar()
+     * @return string path berkas sementara .xlsx
+     */
+    public function tulisLuar(array $baris): string
+    {
+        $x = new Spreadsheet();
+        $s = $x->getActiveSheet()->setTitle('Di luar daftar');
+        $this->tulisJudul($s, array_map(fn ($k) => [...$k, false], self::KOLOM_LUAR));
+        $n = 2;
+        foreach ($baris as $b) {
+            $b['label'] = DrmStatusRelevansiLuar::LABEL[$b['label']];
+            $b['status_master'] = DrmStatusRelevansiLuar::STATUS_MASTER[$b['status_master']] ?? $b['status_master'];
+            foreach (array_keys(self::KOLOM_LUAR) as $c => $k) {
+                $s->setCellValueExplicit(Coordinate::stringFromColumnIndex($c + 1).$n, (string) ($b[$k] ?? ''), DataType::TYPE_STRING);
+            }
+            $n++;
+        }
+        $akhir = Coordinate::stringFromColumnIndex(count(self::KOLOM_LUAR)).max(2, $n - 1);
+        $s->getStyle('A2:'.$akhir)->getAlignment()->setWrapText(true)->setVertical('top');
+        $s->setAutoFilter('A1:'.$akhir);
+
+        $path = tempnam(sys_get_temp_dir(), 'dsrl').'.xlsx';
+        (new Xlsx($x))->save($path);
+
+        return $path;
+    }
+
     /** Tulis baris judul (bold, warna isi sesuai bisa-diedit, lebar kolom, freeze pane) dari peta berbentuk KOLOM. */
     private function tulisJudul(Worksheet $s, array $peta): void
     {
@@ -181,6 +226,9 @@ final class DrmStatusRelevansiExcel
                 'ri' => ctype_digit($ri) ? (int) $ri : 0,
                 'site' => $sel($row, 'site'),
                 'perusahaan' => $sel($row, 'perusahaan'),
+                'aktivitas' => $sel($row, 'aktivitas'),
+                'sub' => $sel($row, 'sub'),
+                'bahaya' => $sel($row, 'bahaya'),
                 'versi' => $sel($row, 'versi'),
             ];
             foreach (['status_aktivitas', 'status_bahaya'] as $k) {

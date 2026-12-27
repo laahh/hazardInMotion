@@ -68,6 +68,9 @@ Route::prefix('peta-risiko-pja')
             Route::post('/unggah', 'unggah')->middleware('throttle:20,1')->name('unggah');
             Route::get('/unggah/{token}', 'pratinjau')->where('token', '[A-Za-z0-9]{32}')->name('pratinjau');
             Route::post('/unggah/{token}/terapkan', 'ajukanDariPratinjau')->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:20,1')->name('ajukan');
+            Route::get('/luar', 'luarIndex')->name('luar.index');
+            Route::get('/luar/unduh', 'luarUnduh')->middleware('throttle:20,1')->name('luar.unduh');
+            Route::post('/luar/{id}/ajukan', 'luarAjukan')->whereNumber('id')->middleware('throttle:60,1')->name('luar.ajukan');
             Route::get('/pengajuan', 'pengajuanIndex')->name('pengajuan.index');
             Route::get('/pengajuan/{id}', 'pengajuanShow')->whereNumber('id')->name('pengajuan.show');
             Route::post('/pengajuan/{id}/setujui', 'pengajuanSetujui')->whereNumber('id')->middleware('throttle:30,1')->name('pengajuan.setujui');

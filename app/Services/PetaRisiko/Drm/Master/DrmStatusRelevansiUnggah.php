@@ -23,6 +23,7 @@ final class DrmStatusRelevansiUnggah
         private readonly DrmMasterGrup $grup,
         private readonly DrmMasterDb $db,
         private readonly DrmStatusRelevansiPersetujuanService $persetujuan,
+        private readonly DrmStatusRelevansiLuar $luar,
     ) {
     }
 
@@ -129,7 +130,7 @@ final class DrmStatusRelevansiUnggah
     /**
      * @param  list<array<string, mixed>>  $berkasRows  hasil DrmStatusRelevansiExcel::baca()
      * @param  list<array<string, mixed>>  $jadwalRows  hasil DrmStatusRelevansiExcel::bacaJadwal()
-     * @return array{ubah: list<array<string, mixed>>, galat: list<array<string, mixed>>, konflik: list<array<string, mixed>>, tetap: int, total: int, jadwal: list<array<string, mixed>>}
+     * @return array{ubah: list<array<string, mixed>>, galat: list<array<string, mixed>>, konflik: list<array<string, mixed>>, tetap: int, total: int, jadwal: list<array<string, mixed>>, luar: list<array<string, mixed>>}
      */
     public function pratinjau(array $berkasRows, array $jadwalRows = []): array
     {
@@ -141,6 +142,10 @@ final class DrmStatusRelevansiUnggah
         }
 
         $hasil = ['ubah' => [], 'galat' => [], 'konflik' => [], 'tetap' => 0, 'total' => count($berkasRows), 'jadwal' => []];
+        [$berkasRows, $diLuar] = $this->pisahDiLuar($berkasRows);
+        $saringLuar = $this->luar->saring($diLuar, $current);
+        $hasil['luar'] = $saringLuar['luar'];
+        $hasil['galat'] = $saringLuar['galat'];
         $sudah = [];
         foreach ($berkasRows as $r) {
             $label = ['baris' => $r['baris'], 'ri' => $r['ri'], 'site' => $r['site'], 'perusahaan' => $r['perusahaan']];
@@ -158,7 +163,7 @@ final class DrmStatusRelevansiUnggah
             $sudah[$kunciRow] = true;
 
             if (! isset($current[$kunciRow])) {
-                $hasil['galat'][] = [...$label, 'pesan' => 'Baris ID '.$r['ri'].' / '.$r['site'].' / '.$r['perusahaan'].' tidak ditemukan (sudah berubah grup lokasi/PJA-nya, atau berkas bukan hasil Unduh Excel).'];
+                $hasil['galat'][] = [...$label, 'pesan' => 'Baris ID '.$r['ri'].' / '.$r['site'].' / '.$r['perusahaan'].' tidak ditemukan (sudah berubah grup lokasi/PJA-nya, atau berkas bukan hasil Unduh Excel). Kalau ini aktivitas tambahan, kosongkan ID barisnya.'];
 
                 continue;
             }
@@ -197,11 +202,49 @@ final class DrmStatusRelevansiUnggah
                 'ubah' => $ubah, 'versiDb' => DrmStatusRelevansiExcel::versi($lama)];
         }
 
+        usort($hasil['galat'], fn ($x, $y) => $x['baris'] <=> $y['baris']);
         $saringJadwal = $this->pratinjauJadwal($jadwalRows, $aktivitasValid);
         $hasil['jadwal'] = $saringJadwal['jadwal'];
         $hasil['galat'] = [...$hasil['galat'], ...$saringJadwal['galat']];
 
         return $hasil;
+    }
+
+    /**
+     * Pisahkan baris yang ditambahkan sendiri di luar daftar: ID kosong, atau baris salinan (ID masih menempel tetapi
+     * aktivitasnya diganti; atau ID kembar yang sub/bahayanya beda dari master). Baris tunggal yang hanya beda
+     * sub/bahaya tetap dianggap baris asli, karena teks master bisa saja diubah setelah berkas diunduh.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>} [baris daftar, baris di luar daftar]
+     */
+    private function pisahDiLuar(array $rows): array
+    {
+        $kunciRow = fn (array $r) => $r['ri'].'|'.$r['site'].'|'.$r['perusahaan'];
+        $jumlah = array_count_values(array_map($kunciRow, $rows));
+        $ri = array_values(array_unique(array_filter(array_column($rows, 'ri'))));
+        $master = [];
+        foreach (array_chunk($ri, 1000) as $potong) {
+            foreach (DB::table('drm_master_baris')->whereIn('ri', $potong)->get(['ri', 'aktivitas', 'sub', 'bahaya']) as $m) {
+                $master[(int) $m->ri] = (array) $m;
+            }
+        }
+
+        $asli = [];
+        $luar = [];
+        foreach ($rows as $r) {
+            $lengkap = $r['site'] !== '' && $r['perusahaan'] !== '' && ($r['aktivitas'] ?? '') !== '';
+            $m = $master[$r['ri']] ?? null;
+            $kolom = $jumlah[$kunciRow($r)] > 1 ? ['aktivitas', 'sub', 'bahaya'] : ['aktivitas'];
+            $beda = $m === null || DrmStatusRelevansiLuar::kunci($r, ...$kolom) !== DrmStatusRelevansiLuar::kunci($m, ...$kolom);
+            if ($lengkap && $beda) {
+                $luar[] = $r;
+            } else {
+                $asli[] = $r;
+            }
+        }
+
+        return [$asli, $luar];
     }
 
     /**
