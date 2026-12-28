@@ -13,6 +13,7 @@
 
 **Label** (dihitung ulang setiap halaman dibuka, terhadap `drm_master_baris` sumber HIRA, bukan dokumen HIRA langsung)
 - `belum_ada`: nama aktivitas tidak ada di HIRA. Nama yang mirip ditampilkan sebagai petunjuk.
+- `tanpa_dokumen` (diminta user 28 Des 2026): nama aktivitas sudah terdaftar di HIRA, tetapi tidak ada dokumen HIRA di aktivitas itu maupun turunannya. Dicek ke database `hira` di ClickHouse (cache 1 jam). Bila ClickHouse gagal, tampil sebagai `belum_ada` dengan keterangan di halaman.
 - `belum_dipetakan`: aktivitas ada, tetapi belum terhubung ke site + perusahaan itu. Tindak lanjutnya di Grup Lokasi & Aktivitas, bukan menambah baris master.
 - `rincian_baru`: aktivitas sudah terdaftar di site + perusahaan itu, sub/bahaya-nya yang baru.
 

@@ -157,7 +157,7 @@
               <tr>
                 <td>{{ $g['site'] }}</td>
                 <td>{{ $g['perusahaan'] }}</td>
-                <td>{{ $g['aktivitas'] }}@if (isset($hanyaManual[\App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiLuar::norm($g['aktivitas'])]))<br><span class="sr-luar" title="Aktivitas ini masuk master lewat Input Manual">Belum ada di HIRA</span>@endif</td>
+                <td>{{ $g['aktivitas'] }}@if ($labelLuar = $hanyaManual[\App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiLuar::norm($g['aktivitas'])] ?? null)<br><span class="sr-luar" title="Aktivitas ini masuk master lewat Input Manual">{{ $labelLuar }}</span>@endif</td>
                 <td>
                   {!! $selStatus('status_aktivitas', $g['status_aktivitas'], ['ri' => $riWakil, 'site' => $g['site'], 'perusahaan' => $g['perusahaan'], 'aktivitas' => $g['aktivitas']]) !!}
                   <span class="sr-menunggu" style="display:none"></span>

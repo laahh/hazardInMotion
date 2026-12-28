@@ -232,6 +232,7 @@ final class PetaRisikoStatusRelevansiController extends Controller
                 count($tampil), self::LUAR_PER_HALAMAN, $halaman, ['path' => $request->url(), 'query' => $request->query()],
             ),
             'jumlahSemua' => count($semua),
+            'hiraTerbaca' => $semua === [] || $this->luar->hiraTerbaca(),
             'jumlahLabel' => array_count_values(array_column($semua, 'label')),
             'site' => DB::table(DrmStatusRelevansiLuar::TABEL)->distinct()->orderBy('site')->pluck('site')->all(),
             'perusahaan' => DB::table(DrmStatusRelevansiLuar::TABEL)->distinct()->orderBy('perusahaan')->pluck('perusahaan')->all(),

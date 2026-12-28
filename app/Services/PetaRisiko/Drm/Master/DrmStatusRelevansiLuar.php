@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\PetaRisiko\Drm\Master;
 
 use App\Models\DrmMasterBarisManualPengajuan;
+use App\Services\PetaRisiko\Drm\DrmHiraTerdaftar;
 use App\Services\PetaRisiko\Drm\DrmMaster;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -12,7 +13,8 @@ use RuntimeException;
 
 /**
  * Aktivitas yang ditambahkan perusahaan di luar daftar Excel Status Relevansi (drm_status_relevansi_luar), sebagai
- * masukan untuk melengkapi HIRA. "HIRA" di sini = drm_master_baris bersumber 'hira', bukan dokumen HIRA langsung.
+ * masukan untuk melengkapi HIRA. "HIRA" di sini = drm_master_baris bersumber 'hira', bukan dokumen HIRA langsung;
+ * hanya label TANPA_DOKUMEN yang dicek ke data HIRA di ClickHouse (DrmHiraTerdaftar).
  * Label dihitung saat dibaca, jadi ikut berubah ketika master atau pemetaan lokasinya dilengkapi.
  */
 final class DrmStatusRelevansiLuar
@@ -21,12 +23,15 @@ final class DrmStatusRelevansiLuar
 
     public const BELUM_ADA = 'belum_ada';
 
+    public const TANPA_DOKUMEN = 'tanpa_dokumen';
+
     public const BELUM_DIPETAKAN = 'belum_dipetakan';
 
     public const RINCIAN_BARU = 'rincian_baru';
 
     public const LABEL = [
         self::BELUM_ADA => 'Belum ada di HIRA',
+        self::TANPA_DOKUMEN => 'Terdaftar di HIRA, dokumen belum ada',
         self::BELUM_DIPETAKAN => 'Ada di HIRA, belum dipetakan',
         self::RINCIAN_BARU => 'Aktivitas terdaftar, rincian baru',
     ];
@@ -47,6 +52,7 @@ final class DrmStatusRelevansiLuar
     public function __construct(
         private readonly DrmMasterGrup $grup,
         private readonly DrmMasterBarisManual $barisManual,
+        private readonly DrmHiraTerdaftar $terdaftar,
     ) {
     }
 
@@ -88,10 +94,11 @@ final class DrmStatusRelevansiLuar
             $persis[self::kunci($d, ...array_keys(self::PANJANG))] = true;
         }
         $hira = $this->aktivitasHira();
+        $tanpaDokumen = $this->tanpaDokumen($baris, $hira);
         $sudah = [];
         foreach ($baris as $r) {
             $kunci = self::kunci($r, ...array_keys(self::PANJANG));
-            $label = $this->label($r, $hira, $terpetakan);
+            $label = $this->label($r, $hira, $terpetakan, $tanpaDokumen);
             $pesan = $this->pesanPanjang($r) ?? match (true) {
                 isset($sudah[$kunci]) => 'Aktivitas tambahan ini muncul lebih dari sekali di berkas.',
                 isset($persis[$kunci]), $label === self::RINCIAN_BARU && $r['sub'] === '' && $r['bahaya'] === '' => 'Aktivitas ini sudah ada di daftar. Ubah statusnya di baris aslinya (jangan kosongkan ID baris).',
@@ -159,10 +166,11 @@ final class DrmStatusRelevansiLuar
 
         $hira = $this->aktivitasHira();
         $terpetakan = $this->terpetakan($rows, $hira);
+        $tanpaDokumen = $this->tanpaDokumen($rows, $hira);
         $mirip = [];
 
-        return array_values(array_map(function (array $r) use ($hira, $terpetakan, &$mirip) {
-            $label = $this->label($r, $hira, $terpetakan);
+        return array_values(array_map(function (array $r) use ($hira, $terpetakan, $tanpaDokumen, &$mirip) {
+            $label = $this->label($r, $hira, $terpetakan, $tanpaDokumen);
             $nama = self::norm($r['aktivitas']);
 
             return [...$r, 'label' => $label, 'mirip' => $label === self::BELUM_ADA ? ($mirip[$nama] ??= $this->cariMirip($nama, $hira)) : ''];
@@ -198,7 +206,13 @@ final class DrmStatusRelevansiLuar
         });
     }
 
-    /** @return array<string, true> nama aktivitas (norm) yang ada di master hanya karena Input Manual, belum ada di HIRA */
+    /** Data HIRA di ClickHouse terbaca? Bila tidak, label TANPA_DOKUMEN tampil sebagai BELUM_ADA. */
+    public function hiraTerbaca(): bool
+    {
+        return $this->terdaftar->tanpaDokumen() !== null;
+    }
+
+    /** @return array<string, string> aktivitas yang ada di master hanya karena Input Manual: norm => teks label */
     public function aktivitasHanyaManual(): array
     {
         if (! Schema::hasColumn('drm_master_baris', 'sumber')) {
@@ -207,7 +221,34 @@ final class DrmStatusRelevansiLuar
         $manual = DB::table('drm_master_baris')->where('sumber', 'manual')->distinct()->pluck('aktivitas')
             ->mapWithKeys(fn ($a) => [self::norm((string) $a) => true])->all();
 
-        return $manual === [] ? [] : array_diff_key($manual, $this->aktivitasHira());
+        $manual = $manual === [] ? [] : array_diff_key($manual, $this->aktivitasHira());
+        if ($manual === []) {
+            return [];
+        }
+        $tanpaDokumen = $this->terdaftar->tanpaDokumen() ?? [];
+        foreach ($manual as $nama => $_) {
+            $manual[$nama] = self::LABEL[isset($tanpaDokumen[$nama]) ? self::TANPA_DOKUMEN : self::BELUM_ADA];
+        }
+
+        return $manual;
+    }
+
+    /**
+     * Pembacaan ClickHouse dilewati bila semua aktivitasnya sudah ada di master.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @param  array<string, string>  $hira
+     * @return array<string, true>
+     */
+    private function tanpaDokumen(array $rows, array $hira): array
+    {
+        foreach ($rows as $r) {
+            if (! isset($hira[self::norm((string) $r['aktivitas'])])) {
+                return $this->terdaftar->tanpaDokumen() ?? [];
+            }
+        }
+
+        return [];
     }
 
     /** @return array<string, string> nama aktivitas HIRA: norm => teks asli */
@@ -250,11 +291,14 @@ final class DrmStatusRelevansiLuar
      * @param  array<string, mixed>  $r
      * @param  array<string, string>  $hira
      * @param  array<string, true>  $terpetakan
+     * @param  array<string, true>  $tanpaDokumen
      */
-    private function label(array $r, array $hira, array $terpetakan): string
+    private function label(array $r, array $hira, array $terpetakan, array $tanpaDokumen = []): string
     {
+        $nama = self::norm((string) $r['aktivitas']);
+
         return match (true) {
-            ! isset($hira[self::norm((string) $r['aktivitas'])]) => self::BELUM_ADA,
+            ! isset($hira[$nama]) => isset($tanpaDokumen[$nama]) ? self::TANPA_DOKUMEN : self::BELUM_ADA,
             isset($terpetakan[self::kunci($r, 'site', 'perusahaan', 'aktivitas')]) => self::RINCIAN_BARU,
             default => self::BELUM_DIPETAKAN,
         };

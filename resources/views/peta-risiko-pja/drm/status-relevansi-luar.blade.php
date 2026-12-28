@@ -16,7 +16,7 @@
 @php
   $L = \App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiLuar::class;
   $DP = \App\Models\DrmMasterBarisManualPengajuan::class;
-  $warna = [$L::BELUM_ADA => 'err', $L::BELUM_DIPETAKAN => 'warn', $L::RINCIAN_BARU => 'info'];
+  $warna = [$L::BELUM_ADA => 'err', $L::TANPA_DOKUMEN => 'warn', $L::BELUM_DIPETAKAN => 'warn', $L::RINCIAN_BARU => 'info'];
   $warnaMaster = ['' => 'netral', $DP::STATUS_PENDING => 'warn', $DP::STATUS_APPROVED => 'ok', $DP::STATUS_REJECTED => 'err'];
   $saring = array_filter($filter, fn ($v) => $v !== null && $v !== '');
   $labelAktif = $saring['label'] ?? '';
@@ -60,6 +60,9 @@
 @if (! $siap)
   <div class="sr-banner warn"><span class="material-symbols-outlined">database</span><div>Tabel penyimpanan belum dibuat. Jalankan migrasi <code>2026_12_27_100000_create_drm_status_relevansi_luar_table</code> dulu.</div></div>
 @else
+@if (! $hiraTerbaca)
+  <div class="sr-banner warn"><span class="material-symbols-outlined">cloud_off</span><div>Data HIRA sedang tidak terbaca. Untuk sementara, aktivitas berlabel "{{ $L::LABEL[$L::TANPA_DOKUMEN] }}" tampil sebagai "{{ $L::LABEL[$L::BELUM_ADA] }}". Muat ulang halaman ini beberapa menit lagi.</div></div>
+@endif
 <div class="pr-card" style="padding:0">
   <div class="rl-tabs">
     @foreach (['' => 'Semua'] + $L::LABEL as $kode => $teks)

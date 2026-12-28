@@ -10,7 +10,9 @@ use App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiExcel;
 use App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiLuar;
 use App\Services\PetaRisiko\Drm\Master\DrmStatusRelevansiUnggah;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use RuntimeException;
@@ -26,12 +28,21 @@ class DrmStatusRelevansiLuarTest extends TestCase
 
     private string $koneksiAsal;
 
+    /** Baris hira_activity tiruan dari ClickHouse; null = ClickHouse gagal dihubungi. */
+    private ?array $aktivitasClickHouse = [];
+
     protected function setUp(): void
     {
         parent::setUp();
         if (! extension_loaded('pdo_sqlite')) {
             $this->markTestSkipped('pdo_sqlite tidak tersedia.');
         }
+        config(['cache.default' => 'array', 'database.connections.clickhouse_obds.host' => 'clickhouse.test', 'database.connections.clickhouse_obds.port' => '8123']);
+        Cache::flush();
+        Http::preventStrayRequests();
+        Http::fake(['clickhouse.test*' => fn () => $this->aktivitasClickHouse === null
+            ? Http::response('mati', 500)
+            : Http::response(implode("\n", array_map('json_encode', $this->aktivitasClickHouse)))]);
         $this->koneksiAsal = (string) config('database.default');
         config(['database.connections.uji_drm' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
         DB::setDefaultConnection('uji_drm');
@@ -118,6 +129,72 @@ class DrmStatusRelevansiLuarTest extends TestCase
         $this->assertSame([
             DrmStatusRelevansiLuar::BELUM_DIPETAKAN, DrmStatusRelevansiLuar::RINCIAN_BARU, DrmStatusRelevansiLuar::BELUM_DIPETAKAN,
         ], array_column($p['luar'], 'label'));
+    }
+
+    /** Perbaikan Genset terdaftar; dokumennya (kalau ada) menempel di aktivitas spesifik, dua tingkat di bawahnya. */
+    private function daftarkanGenset(bool $berdokumen): void
+    {
+        $this->aktivitasClickHouse = [
+            ['id' => '10', 'name' => 'Perbaikan  GENSET', 'parent_id' => null, 'dok' => 0],
+            ['id' => '11', 'name' => 'Servis', 'parent_id' => '10', 'dok' => 0],
+            ['id' => '12', 'name' => 'Ganti oli genset', 'parent_id' => '11', 'dok' => (int) $berdokumen],
+        ];
+    }
+
+    public function test_aktivitas_terdaftar_tanpa_dokumen_punya_label_sendiri(): void
+    {
+        $this->daftarkanGenset(berdokumen: false);
+
+        $p = $this->pratinjau($this->baris(5), $this->baris(6, ['aktivitas' => 'Servis']));
+        $this->assertSame([DrmStatusRelevansiLuar::TANPA_DOKUMEN, DrmStatusRelevansiLuar::BELUM_ADA], array_column($p['luar'], 'label'));
+
+        $this->simpan($this->baris(5));
+        $b = app(DrmStatusRelevansiLuar::class)->daftar()[0];
+        $this->assertSame(DrmStatusRelevansiLuar::TANPA_DOKUMEN, $b['label']);
+        $this->assertSame('', $b['mirip']);
+    }
+
+    public function test_aktivitas_yang_dokumennya_ada_tidak_dilabeli_tanpa_dokumen(): void
+    {
+        $this->daftarkanGenset(berdokumen: true);
+
+        $this->assertSame(DrmStatusRelevansiLuar::BELUM_ADA, $this->pratinjau($this->baris(5))['luar'][0]['label']);
+    }
+
+    public function test_nama_kembar_dianggap_berdokumen_bila_salah_satunya_berdokumen(): void
+    {
+        $this->daftarkanGenset(berdokumen: true);
+        $this->aktivitasClickHouse[] = ['id' => '20', 'name' => 'perbaikan genset', 'parent_id' => null, 'dok' => 0];
+
+        $this->assertSame(DrmStatusRelevansiLuar::BELUM_ADA, $this->pratinjau($this->baris(5))['luar'][0]['label']);
+    }
+
+    public function test_clickhouse_mati_halaman_tetap_terbuka_dengan_keterangan_dan_tidak_dicoba_berulang(): void
+    {
+        $this->aktivitasClickHouse = null;
+        $this->simpan($this->baris(5));
+        $this->masuk();
+
+        $this->get(route('peta-risiko-pja.master.relevansi.luar.index'))->assertOk()
+            ->assertSee('Belum ada di HIRA (1)')->assertSee('sedang tidak terbaca');
+        app(DrmStatusRelevansiLuar::class)->daftar();
+        Http::assertSentCount(1);
+    }
+
+    public function test_label_tanpa_dokumen_bisa_disaring_dan_diajukan_ke_master(): void
+    {
+        $this->daftarkanGenset(berdokumen: false);
+        $this->simpan($this->baris(5));
+        $this->masuk();
+        config(['peta_risiko_drm.master.editor' => []]);
+
+        $this->get(route('peta-risiko-pja.master.relevansi.luar.index', ['label' => 'tanpa_dokumen']))->assertOk()
+            ->assertSee('Terdaftar di HIRA, dokumen belum ada (1)')->assertSee('Ajukan ke master')->assertDontSee('sedang tidak terbaca');
+
+        $svc = app(DrmStatusRelevansiLuar::class);
+        $p = $svc->ajukanKeMaster((int) DB::table('drm_status_relevansi_luar')->value('id'), ['sub' => '', 'bahaya' => 'Tersengat listrik', 'kb' => ''], 7, 'Budi');
+        app(DrmMasterBarisManual::class)->setujui($p, 1, 'Admin');
+        $this->assertSame(['perbaikan genset' => 'Terdaftar di HIRA, dokumen belum ada'], $svc->aktivitasHanyaManual());
     }
 
     public function test_baris_tanpa_id_yang_sudah_ada_di_daftar_tetap_galat(): void
