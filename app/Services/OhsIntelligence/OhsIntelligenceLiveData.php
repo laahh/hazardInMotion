@@ -23,14 +23,21 @@ class OhsIntelligenceLiveData
 {
     public const DOMAINS = ['line', 'ban', 'project', 'coverage', 'ikk', 'rec', 'inc', 'dms'];
 
+    /** Oldest selectable date; RFID and SAP records start in December 2025. */
+    public const EARLIEST_DATE = '2026-01-01';
+
+    /** Sources that only hold the present status, so they ignore the selected date. */
+    public const CURRENT_ONLY_DOMAINS = ['project', 'inc'];
+
     /**
      * @return array{records: list<array<string, mixed>>, metrics: array<string, array<string, mixed>>, population_count: int, gap_count: int}
      *
-     * @throws \InvalidArgumentException if $domain is not one of self::DOMAINS
+     * @throws \InvalidArgumentException if $domain is not one of self::DOMAINS, or the selected shift has not started
+     * @throws OhsIntelligenceNoHistoryException if the source holds nothing for the selected past date
      */
-    public function fetch(RfidClickHouseClient $ch, string $domain, ?Carbon $nowWita = null): array
+    public function fetch(RfidClickHouseClient $ch, string $domain, ?Carbon $nowWita = null, ?string $date = null, ?int $shift = null): array
     {
-        $time = $this->timeContext($nowWita);
+        $time = $this->domainTimeContext($domain, $nowWita, $date, $shift);
 
         return match ($domain) {
             'line' => $this->fetchLine($ch, $time),
@@ -45,10 +52,36 @@ class OhsIntelligenceLiveData
         };
     }
 
-    /** Same time-slot derivation OhsIntelligenceSnapshotBuilder uses for the scheduled sync. */
-    public function timeContext(?Carbon $nowWita = null): array
+    /** timeContext(), except that domains without history always stay on the running shift. */
+    public function domainTimeContext(string $domain, ?Carbon $nowWita = null, ?string $date = null, ?int $shift = null): array
+    {
+        return in_array($domain, self::CURRENT_ONLY_DOMAINS, true)
+            ? $this->timeContext($nowWita)
+            : $this->timeContext($nowWita, $date, $shift);
+    }
+
+    /**
+     * Same time-slot derivation OhsIntelligenceSnapshotBuilder uses for the scheduled sync. With $date and $shift
+     * it describes that (finished) shift instead of the running one.
+     *
+     * @throws \InvalidArgumentException if the selected shift has not started yet
+     */
+    public function timeContext(?Carbon $nowWita = null, ?string $date = null, ?int $shift = null): array
     {
         $slot = OhsIntelligenceClock::resolveSlot($nowWita);
+        $isBackdate = false;
+        if ($date !== null && $shift !== null) {
+            $order = [$date, $shift] <=> [$slot['work_date'], $slot['shift']];
+            if ($order > 0) {
+                throw new \InvalidArgumentException('Shift yang dipilih belum berlangsung.');
+            }
+            if ($order < 0) {
+                $isBackdate = true;
+                // The last minute of the shift resolves to that shift with window "akhir".
+                $lastMinute = Carbon::parse($date.' 00:00:00', 'Asia/Makassar')->addMinutes($shift === 1 ? 17 * 60 - 1 : 29 * 60 - 1);
+                $slot = OhsIntelligenceClock::resolveSlot($lastMinute);
+            }
+        }
         $workDate = $slot['work_date'];
         $shift = $slot['shift'];
         $window = $slot['window'];
@@ -59,6 +92,9 @@ class OhsIntelligenceLiveData
         $cutoffLocal = $nowLocal->format('Y-m-d H:i:s');
         $dayStartLocal = $workDate.' 00:00:00';
         $dayEndLocal = Carbon::parse($workDate)->addDay()->format('Y-m-d').' 00:00:00';
+        // Day/week-to-date domains stop at the end of a past day; Line Up keeps the real cutoff because it pairs
+        // check-outs from after the shift.
+        $dayCutoffLocal = $isBackdate ? min($cutoffLocal, $dayEndLocal) : $cutoffLocal;
         $weekStartLocal = Carbon::parse($workDate)->startOfWeek(Carbon::SUNDAY)->format('Y-m-d').' 00:00:00';
 
         $shiftEndForUtc = $nowLocal->lt(Carbon::parse($shiftEndLocal, 'Asia/Makassar')) ? $cutoffLocal : $shiftEndLocal;
@@ -67,14 +103,24 @@ class OhsIntelligenceLiveData
 
         return compact(
             'workDate', 'shift', 'window', 'shiftStartLocal', 'shiftEndLocal',
-            'cutoffLocal', 'dayStartLocal', 'dayEndLocal', 'weekStartLocal', 'shiftStartUtc', 'shiftEndUtc'
+            'cutoffLocal', 'dayStartLocal', 'dayEndLocal', 'weekStartLocal', 'shiftStartUtc', 'shiftEndUtc',
+            'isBackdate', 'dayCutoffLocal'
         );
+    }
+
+    private function requireHistory(array $t, bool $hasData, string $source): void
+    {
+        if ($t['isBackdate'] && ! $hasData) {
+            $date = Carbon::parse($t['workDate'])->locale('id')->translatedFormat('j M Y');
+            throw new OhsIntelligenceNoHistoryException("Data {$source} untuk {$date} tidak tersedia di sumber.");
+        }
     }
 
     private function fetchLine(RfidClickHouseClient $ch, array $t): array
     {
         $builder = new LineUpBuilder();
         $results = $builder->computeResults($ch, $t['workDate'], $t['shift'], $t['shiftStartLocal'], $t['shiftEndLocal'], $t['cutoffLocal']);
+        $this->requireHistory($t, in_array(true, array_column($results, 'present'), true), 'check-in RFID');
 
         return [
             'records' => array_map([$builder, 'toPublicRecord'], $results),
@@ -87,6 +133,7 @@ class OhsIntelligenceLiveData
     private function fetchBan(RfidClickHouseClient $ch, array $t): array
     {
         $builder = new BeArcBuilder();
+        $this->requireHistory($t, ! $t['isBackdate'] || $builder->hasDailyData($ch, $t['workDate']), 'Potential Banned');
         $candidates = $builder->computeCandidates($ch, $t['workDate'], $t['weekStartLocal']);
 
         return [
@@ -113,7 +160,8 @@ class OhsIntelligenceLiveData
     private function fetchCoverage(RfidClickHouseClient $ch, array $t): array
     {
         $builder = new CoverageBuilder();
-        $locations = $builder->computeLocations($ch, $t['weekStartLocal'], $t['cutoffLocal'], $t['dayStartLocal'], $t['dayEndLocal']);
+        $locations = $builder->computeLocations($ch, $t['weekStartLocal'], $t['dayCutoffLocal'], $t['dayStartLocal'], $t['dayEndLocal']);
+        $this->requireHistory($t, array_sum(array_column($locations, 'sap_wtd')) > 0, 'SAP per lokasi');
 
         return [
             'records' => array_map([$builder, 'toPublicRecord'], $locations),
@@ -126,7 +174,8 @@ class OhsIntelligenceLiveData
     private function fetchIkk(RfidClickHouseClient $ch, array $t): array
     {
         $builder = new IkkBuilder();
-        $permits = $builder->computePermits($ch, $t['cutoffLocal'], $t['dayStartLocal']);
+        $permits = $builder->computePermits($ch, $t['dayCutoffLocal'], $t['dayStartLocal']);
+        $this->requireHistory($t, $permits !== [], 'IKK');
 
         return [
             'records' => array_map([$builder, 'toPublicRecord'], $permits),
@@ -139,7 +188,7 @@ class OhsIntelligenceLiveData
     private function fetchRec(RfidClickHouseClient $ch, array $t): array
     {
         $builder = new RecommendationBuilder();
-        $records = $builder->computeRecords($ch, $t['workDate']);
+        $records = $builder->computeRecords($ch, $t['workDate'], $t['isBackdate']);
 
         return [
             'records' => array_map([$builder, 'toPublicRecord'], $records),

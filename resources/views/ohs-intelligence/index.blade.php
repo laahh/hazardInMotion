@@ -10,11 +10,12 @@
 .sitepicker{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin-top:8px}.sitepick{padding:10px 4px;text-align:center;min-height:44px;font-size:12px;overflow-wrap:anywhere}.sitepick.active{background:var(--nav);border-color:var(--nav);color:#fff}.sitepick small{display:block;font-size:10px;font-weight:500;opacity:.8}.sitepick:not(.active) small{color:var(--muted)}.actiontoolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0}.actiontoolbar .toolbarbuttons{display:flex;gap:6px;flex-wrap:wrap}.actiontoolbar button{font-size:12px;min-height:36px}.actionfilterflat{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;margin-bottom:12px}.actionfilterflat .field input,.actionfilterflat select{width:100%}.flat-section .module-note{font-size:12px;color:var(--muted);margin:0 0 10px}.actiontable{table-layout:auto}.actiontable th{white-space:normal;font-size:11px;letter-spacing:0;text-transform:none}.actiontable td{font-size:12px;overflow-wrap:break-word}.actiontable td:first-child{font-weight:650}.actiontable td .subline{display:block;color:var(--muted);font-size:11px;font-weight:450;margin-top:4px}.flat-section .tablewrap{margin-bottom:0!important}.actioncount{font-size:12px;font-weight:650;color:var(--muted)}.actioncount.hot{color:var(--red)}.flat-section .empty{padding:9px 0;text-align:left;font-size:12px}.prioritystrip .prio.active{outline:2px solid var(--teal)}.prioritystrip .prio b.teal{color:var(--teal)}.actionheading{display:flex;align-items:center;justify-content:space-between;gap:8px}.actionheading h3{margin:0}.filter-hint{font-size:11px;color:var(--muted)}
 @media(max-width:900px){.sitepicker{grid-template-columns:repeat(5,minmax(0,1fr))}.actionfilterflat{grid-template-columns:1fr 1fr}.actionfilterflat .field:nth-child(2){grid-row:2;grid-column:1/-1}}
 @media(max-width:600px){.sitepicker{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.sitepick{padding:7px 2px;font-size:11px;min-height:44px}.sitepick small{font-size:9px}.actiontoolbar{gap:6px}.actiontoolbar .toolbarbuttons{gap:5px}.actiontoolbar button{font-size:11px;padding:7px 9px}.actionfilterflat{gap:7px}.flat-section .panelhead{margin-bottom:7px}.flat-section .module-note{font-size:11px}.actioncount{font-size:11px}.actionheading h3{font-size:15px}}
-.snapshotfields{display:grid;grid-template-columns:1fr;gap:8px}.snapshotfields select{width:100%}.headmeta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.headmeta .caption{line-height:1.45}
+.snapshotfields{display:grid;grid-template-columns:1fr;gap:8px}.snapshotfields select{width:100%}.headmeta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.headmeta .caption{line-height:1.45}.datefilter{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-left:auto}.datefilter input,.datefilter select{border:1px solid var(--line);background:var(--panel);padding:7px 10px;border-radius:10px;min-height:40px}.datefilter [hidden]{display:none}.datenotice{margin:0 0 12px;padding:11px 14px;border-radius:11px;background:var(--amberbg);color:var(--amber);font-size:12.5px;line-height:1.5}
+@media(max-width:700px){.datefilter{width:100%;margin-left:0}.datefilter input{flex:1;min-width:150px}}
 @media(min-width:1200px){.kpis{grid-template-columns:repeat(7,minmax(0,1fr))}}
 </style></head><body>
-<header class="top"><div class="shell"><div class="headcard"><span class="accesspill">&#128274; Tanpa Login</span><div class="brand"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 6v5c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6Z"/><path d="m8 12 3 3 5-6"/></svg></div><h1>OHS Intelligence Center</h1></div><p class="headdesc">Ringkasan performa OHS terintegrasi lintas Line Up, Coverage Area, IKK &amp; OKK, Potential Banned, Closing SAP dan Rekomendasi Insiden.</p><div class="headmeta"><div class="caption" id="snapshotCaption">Menarik data langsung dari ClickHouse&hellip;</div><div class="tools"><button class="noprint" id="refreshNow">Refresh Data</button><button id="waBtn">WA Brief</button><button class="iconbtn" id="theme" aria-label="Ubah tema">&#9680;</button></div></div></div></div></header>
-<div class="shell"><nav class="navigation"><div class="switch"><button data-mode="executive" class="active">Executive Summary<small>Performance &amp; detail</small></button><button data-mode="action">Action &amp; Gap<small>Operational follow-up</small></button></div></nav><main class="main" id="main"></main><footer class="bottomnote">OHS Intelligence Center &middot; Snapshot ekstraksi OBDS read-only; cakupan dan freshness berbeda per sumber. Bukan live feed. Tidak terhubung ke OBDS/WhatsApp API. Tidak ada perubahan status yang dikirim ke sistem sumber. Lihat <code>docs/notifwa.md</code> untuk definisi tiap parameter.</footer></div>
+<header class="top"><div class="shell"><div class="headcard"><span class="accesspill">&#128274; Tanpa Login</span><div class="brand"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 6v5c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6Z"/><path d="m8 12 3 3 5-6"/></svg></div><h1>OHS Intelligence Center</h1></div><p class="headdesc">Ringkasan performa OHS terintegrasi lintas Line Up, Coverage Area, IKK &amp; OKK, Potential Banned, Closing SAP dan Rekomendasi Insiden.</p><div class="headmeta"><div class="caption" id="snapshotCaption">Menarik data langsung dari ClickHouse&hellip;</div><div class="datefilter noprint"><input type="date" id="dateSel" aria-label="Tanggal kerja" required min="{{ $earliestDate }}" max="{{ $workDate }}" value="{{ $workDate }}"><select id="shiftSel" aria-label="Shift"><option value="1" @selected($shift === 1)>Shift 1</option><option value="2" @selected($shift === 2)>Shift 2</option></select><button id="liveBtn" hidden>Kembali ke hari ini</button></div><div class="tools"><button class="noprint" id="refreshNow">Refresh Data</button><button id="waBtn">WA Brief</button><button class="iconbtn" id="theme" aria-label="Ubah tema">&#9680;</button></div></div></div></div></header>
+<div class="shell"><nav class="navigation"><div class="switch"><button data-mode="executive" class="active">Executive Summary<small>Performance &amp; detail</small></button><button data-mode="action">Action &amp; Gap<small>Operational follow-up</small></button></div></nav><div class="datenotice" id="dateNotice" role="status" hidden></div><main class="main" id="main"></main><footer class="bottomnote">OHS Intelligence Center &middot; Snapshot ekstraksi OBDS read-only; cakupan dan freshness berbeda per sumber. Bukan live feed. Tidak terhubung ke OBDS/WhatsApp API. Tidak ada perubahan status yang dikirim ke sistem sumber. Lihat <code>docs/notifwa.md</code> untuk definisi tiap parameter.</footer></div>
 <div class="overlay" id="overlay" aria-hidden="true"><aside class="drawer" role="dialog" aria-modal="true" aria-label="Detail"><div id="drawerContent"></div></aside></div><div class="toast" id="toast" role="status"></div>
 <script>
 (function () {
@@ -98,7 +99,11 @@
         dms: [['all', 'Semua alert', function () { return true; }]],
     };
 
+    // Sources without history: they keep showing current data when a past date is selected.
+    var CURRENT_ONLY = ['project', 'inc'];
     var RAW = {}, D = {};
+    var SELECTED = null; // { date, shift } of a past shift; null = running shift
+    var LOAD_ID = 0, LOADING = true;
     var STATE = { mode: 'executive', site: 'all', mod: 'line', amod: 'all', page: 0, pageSize: 25, search: '', pic: 'all', detailFilter: 'all', gapFilter: 'all', advanced: false, waMode: 'executive' };
 
     var $ = function (s) { return document.querySelector(s); };
@@ -213,17 +218,26 @@
     var NORMALIZERS = { line: normLine, ban: normBan, project: normProject, coverage: normCoverage, ikk: normIkk, rec: normRec, inc: normInc, dms: normDms };
 
     function fetchJson(url) {
-        return fetch(url).then(function (r) { return r.json(); });
+        return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) {
+            if (r.ok) return r.json();
+            if (r.status === 429) throw new Error('Terlalu banyak permintaan. Tunggu sebentar, lalu coba lagi.');
+            return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(r.status === 422 && j.message ? j.message : 'Gagal memuat data dari server. Coba muat ulang halaman.'); });
+        });
     }
     function loadAll() {
         // Every call hits ClickHouse live, right now — no snapshot id to carry between them.
+        var query = SELECTED ? '?date=' + encodeURIComponent(SELECTED.date) + '&shift=' + encodeURIComponent(SELECTED.shift) : '';
+        var raw = {}, d = {};
         return Promise.all(MODS.map(function (k) {
-            return fetchJson(BASE + '/data/' + k).then(function (json) {
-                RAW[k] = json;
-                D[k] = (json.records || []).map(NORMALIZERS[k]);
+            return fetchJson(BASE + '/data/' + k + query).then(function (json) {
+                raw[k] = json;
+                d[k] = (json.records || []).map(NORMALIZERS[k]);
             });
-        }));
+        })).then(function () { return { raw: raw, d: d }; });
     }
+    function lineSnapshot() { return RAW.line && RAW.line.snapshot; }
+    function isBackdate() { var snap = lineSnapshot(); return Boolean(snap && snap.is_backdate); }
+    function currentOnly(m) { return isBackdate() && CURRENT_ONLY.indexOf(m) >= 0; }
 
     function scope(m, st) {
         st = st === undefined ? STATE.site : st;
@@ -312,7 +326,7 @@
             if (m === 'rec') { val = v[5]; desc = v[0] + ' belum closing · ' + v[4] + ' DONE'; }
             var avail = available(m);
             var errNote = (!avail && RAW[m] && RAW[m].status && RAW[m].status.note) ? RAW[m].status.note : '';
-            return '<button class="kpi ' + (STATE.mod === m ? 'active' : '') + '" data-mod="' + m + '"' + (errNote ? ' title="' + esc(errNote) + '"' : '') + '><span class="label">' + String(EXEC_MODS.indexOf(m) + 1).padStart(2, '0') + ' · ' + NAMES[m] + '</span><span class="num ' + (m === 'project' && v[0] ? 'red' : '') + '">' + (avail ? esc(val) : '—') + '</span><span class="desc">' + (avail ? esc(desc) : (errNote ? esc(errNote) : 'Tidak tercakup')) + '</span><span class="link">Lihat detail &#8599;</span></button>';
+            return '<button class="kpi ' + (STATE.mod === m ? 'active' : '') + '" data-mod="' + m + '"' + (errNote ? ' title="' + esc(errNote) + '"' : '') + '><span class="label">' + String(EXEC_MODS.indexOf(m) + 1).padStart(2, '0') + ' · ' + NAMES[m] + '</span><span class="num ' + (m === 'project' && v[0] ? 'red' : '') + '">' + (avail ? esc(val) : '—') + '</span><span class="desc">' + (avail ? esc((currentOnly(m) ? 'Data terkini · ' : '') + desc) : (errNote ? esc(errNote) : 'Tidak tercakup')) + '</span><span class="link">Lihat detail &#8599;</span></button>';
         }).join('') + '</div>';
     }
 
@@ -352,13 +366,13 @@
     }
     function matrixHead() {
         return '<thead>' +
-            '<tr><th rowspan="3">Site</th><th class="grouphead" colspan="4">Line Up Personnel</th><th class="grouphead" colspan="3">Potential Banned</th><th class="grouphead" colspan="6">Coverage Area</th><th rowspan="3">IKK Aktivitas &amp; OKK tercatat</th><th rowspan="3">Closing SAP Due &lt;3 Hari</th><th class="grouphead" colspan="3">Rekomendasi Insiden</th></tr>' +
+            '<tr><th rowspan="3">Site</th><th class="grouphead" colspan="4">Line Up Personnel</th><th class="grouphead" colspan="3">Potential Banned</th><th class="grouphead" colspan="6">Coverage Area</th><th rowspan="3">IKK Aktivitas &amp; OKK tercatat</th><th rowspan="3">Closing SAP Due &lt;3 Hari</th><th class="grouphead" colspan="3">Rekomendasi Insiden' + (currentOnly('inc') ? ' (data terkini)' : '') + '</th></tr>' +
             '<tr><th rowspan="2">RFID (Org)</th><th rowspan="2">Sesuai Roster</th><th rowspan="2">Belum Sesuai Roster</th><th rowspan="2">Di Luar Roster (Org)</th><th rowspan="2">Weekly</th><th rowspan="2">Daily</th><th rowspan="2">Repeat</th><th colspan="3">Daily</th><th colspan="3">WTD</th><th rowspan="2">Open Overdue</th><th rowspan="2">Open Due</th><th rowspan="2">Open</th></tr>' +
             '<tr><th>Overall</th><th>Kritis</th><th>Non Kritis</th><th>Overall</th><th>Kritis</th><th>Non Kritis</th></tr>' +
             '</thead>';
     }
     function matrix() {
-        var heads = ['Line Up Personnel', 'Potential Banned', 'Coverage Area', 'IKK Aktivitas & OKK tercatat', 'Closing SAP Due <3 Hari', 'Rekomendasi Insiden'];
+        var heads = ['Line Up Personnel', 'Potential Banned', 'Coverage Area', 'IKK Aktivitas & OKK tercatat', 'Closing SAP Due <3 Hari', 'Rekomendasi Insiden' + (currentOnly('inc') ? ' (data terkini)' : '')];
         return '<div class="panel"><div class="panelhead"><div><h3>Integrated Site Performance</h3><div class="caption">Perbandingan semua parameter per site dalam satu matrix</div></div><button class="noprint" id="allSites">All Site</button></div><div class="matrix"><table>' + matrixHead() + '<tbody>' + SITES.map(function (st) { return '<tr><td><button class="textbtn" data-site="' + st + '">' + st + '</button></td>' + siteFlatCells(st).map(function (x) { return '<td>' + x + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div><div class="sitecards" style="display:none">' + SITES.map(function (st) {
             var cells = siteCells(st), l = calc('line', st), c = calc('coverage', st), i = calc('ikk', st), b = calc('ban', st), r = calc('rec', st);
             var urgent = c[4] > 0 || i[0] > i[1] || b[1] > 0 || (l[1] && l[0] / l[1] < .5);
@@ -372,7 +386,7 @@
             var rr = rows.filter(function (x) { return x.pic === p; });
             return '<tr><td>' + esc(p) + '</td><td>' + gapbox(cnt(rr, function (x) { return x.state === 'Overdue'; }), true, true) + '</td><td>' + gapbox(cnt(rr, function (x) { return x.state === 'Due <3 hari'; }), true, false) + '</td><td>' + rr.length + '</td></tr>';
         }).join('');
-        return '<section class="panel"><div class="panelhead"><div><h3>Project Accountability</h3><div class="caption">Detail PIC untuk item belum closed · ' + (STATE.site === 'all' ? 'All Site' : STATE.site) + '</div></div><button data-mod="project">Detail project &rarr;</button></div><div class="tablewrap"><table><thead><tr><th>PIC</th><th>Overdue</th><th>Due &lt;3 hari</th><th>Open items</th></tr></thead><tbody>' + (body || '<tr><td colspan="4" class="empty">Tidak ada data project.</td></tr>') + '</tbody></table></div></section>';
+        return '<section class="panel"><div class="panelhead"><div><h3>Project Accountability</h3><div class="caption">' + (currentOnly('project') ? 'Data terkini · ' : '') + 'Detail PIC untuk item belum closed · ' + (STATE.site === 'all' ? 'All Site' : STATE.site) + '</div></div><button data-mod="project">Detail project &rarr;</button></div><div class="tablewrap"><table><thead><tr><th>PIC</th><th>Overdue</th><th>Due &lt;3 hari</th><th>Open items</th></tr></thead><tbody>' + (body || '<tr><td colspan="4" class="empty">Tidak ada data project.</td></tr>') + '</tbody></table></div></section>';
     }
     function siteInsights(st) {
         var l = calc('line', st), b = calc('ban', st), c = calc('coverage', st), i = calc('ikk', st), p = calc('project', st), r = calc('rec', st);
@@ -544,7 +558,7 @@
             var rr = r.filter(function (x) { return x.module === m; });
             if (m === 'coverage') rr.sort(function (a, b) { return (b.dgap - a.dgap) || (Number(b.critical) - Number(a.critical)) || (SITES.indexOf(a.site) - SITES.indexOf(b.site)); });
             var msg = filtered ? 'Tidak ada record yang cocok dengan filter.' : (!available(m) && m !== 'dms' ? 'Parameter tidak tercakup pada snapshot site ini.' : 'Tidak ada record gap pada detail yang diekstrak; lihat cakupan sumber.');
-            return '<section class="panel flat-section" id="action-' + m + '"><div class="panelhead"><h3>' + esc(ACTION_NAMES[m]) + '</h3><span class="actioncount ' + (rr.some(function (x) { return x.priority === 1; }) ? 'hot' : '') + '">' + rr.length + ' detail</span></div>' + (m === 'coverage' ? coverageBoxes(calc('coverage')) : m === 'inc' ? incSummary() : '') + (m === 'line' ? lineSummary() : '') + '<p class="module-note">' + esc(SCOPE_NOTES[m] || '') + '</p>' + (STATE.amod === 'all' && ['coverage', 'ban', 'inc'].indexOf(m) >= 0 ? categoryChips(m, true) : '') + (rr.length ? ('<p class="module-note">' + esc(ACTION_GUIDE[m]) + '</p>' + actionTable(m, rr)) : ('<div class="empty">' + esc(msg) + '</div>')) + '</section>';
+            return '<section class="panel flat-section" id="action-' + m + '"><div class="panelhead"><h3>' + esc(ACTION_NAMES[m] + (currentOnly(m) ? ' (data terkini)' : '')) + '</h3><span class="actioncount ' + (rr.some(function (x) { return x.priority === 1; }) ? 'hot' : '') + '">' + rr.length + ' detail</span></div>' + (m === 'coverage' ? coverageBoxes(calc('coverage')) : m === 'inc' ? incSummary() : '') + (m === 'line' ? lineSummary() : '') + '<p class="module-note">' + esc(SCOPE_NOTES[m] || '') + '</p>' + (STATE.amod === 'all' && ['coverage', 'ban', 'inc'].indexOf(m) >= 0 ? categoryChips(m, true) : '') + (rr.length ? ('<p class="module-note">' + esc(ACTION_GUIDE[m]) + '</p>' + actionTable(m, rr)) : ('<div class="empty">' + esc(msg) + '</div>')) + '</section>';
         }).join('');
         wireRecordControls();
     }
@@ -579,7 +593,7 @@
     function snapshotLabel() {
         var ref = RAW.line;
         var snap = ref && ref.snapshot;
-        return snap ? (fmtDate(snap.work_date) + ' · Shift ' + snap.shift + ' · ' + snap.window) : 'Belum ada snapshot';
+        return snap ? (fmtDate(snap.work_date) + ' · Shift ' + snap.shift + ' · ' + (snap.is_backdate ? 'selesai' : snap.window)) : 'Belum ada snapshot';
     }
     function brief(m) {
         var l = calc('line', 'all'), r = D.line || [], b = calc('ban', 'all'), pr = calc('project', 'all'), c = calc('coverage', 'all'), i = calc('ikk', 'all'), re = calc('rec', 'all'), inc = calc('inc', 'all');
@@ -588,15 +602,15 @@
             '• Personel belum sesuai roster: ' + l[2] + '/' + l[1] + ' (' + pct(l[2], l[1]) + ')', '• Indikasi check-in di luar roster: ' + l[6] + ' orang'];
         SITES.forEach(function (st) { var v = calc('line', st); if (v[8]) a.push(st + ': RFID ' + v[5] + ' | sesuai ' + v[0] + '/' + v[1] + ' | luar ' + v[6]); });
         if (m === 'action') SITES.forEach(function (st) { var rr = r.filter(function (x) { return x.site === st && x.action; }); if (rr.length) a.push(st + ': ' + rr.map(function (x) { return x.title + ' (' + x.state + ')'; }).join('; ')); });
-        a.push('', '*2️⃣ POTENTIAL BANNED — BeARC*', b[0] + ' Weekly | ' + b[1] + ' Daily | ' + b[2] + ' Repeat (exclude HSPA/SDCER)');
+        a.push('', '*2️⃣ POTENTIAL BANNED — BeARC*', !available('ban', 'all') ? 'Data tidak tersedia' : b[0] + ' Weekly | ' + b[1] + ' Daily | ' + b[2] + ' Repeat (exclude HSPA/SDCER)');
         SITES.forEach(function (st) { var v = calc('ban', st); if (v[0] || v[1]) a.push(st + ': ' + v[0] + 'W / ' + v[1] + 'D / ' + v[2] + 'R'); });
-        a.push('', '*3️⃣ PROJECT TRACKER*', pr[0] + ' overdue | ' + pr[1] + ' due <3 hari | ' + pr[2] + '/' + pr[3] + ' closed');
+        a.push('', '*3️⃣ PROJECT TRACKER*' + (currentOnly('project') ? ' (data terkini)' : ''), pr[0] + ' overdue | ' + pr[1] + ' due <3 hari | ' + pr[2] + '/' + pr[3] + ' closed');
         a.push('', '*4️⃣ COVERAGE AREA*', 'Daily Overall ' + pct(c[1] + c[3] - c[4] - c[5], c[1] + c[3]) + ' | Kritis ' + pct(c[1] - c[4], c[1]) + ' | Non Kritis ' + pct(c[3] - c[5], c[3]));
         a.push('WTD Overall ' + pct(c[0] + c[2], c[1] + c[3]) + ' | Kritis ' + pct(c[0], c[1]) + ' | Non Kritis ' + pct(c[2], c[3]));
         SITES.forEach(function (st) { var v = calc('coverage', st); a.push(st + ': Daily O ' + pct(v[1] + v[3] - v[4] - v[5], v[1] + v[3]) + ' | WTD O ' + pct(v[0] + v[2], v[1] + v[3])); });
-        a.push('', '*5️⃣ IKK & OKK*', i[0] + ' IKK | ' + i[3] + ' IPK | ' + i[1] + ' IPK ada record OKK | ' + (i[0] - i[1]) + ' perlu verifikasi');
+        a.push('', '*5️⃣ IKK & OKK*', !available('ikk', 'all') ? 'Data tidak tersedia' : i[0] + ' IKK | ' + i[3] + ' IPK | ' + i[1] + ' IPK ada record OKK | ' + (i[0] - i[1]) + ' perlu verifikasi');
         a.push('', '*6️⃣ CLOSING SAP DUE <3 HARI*', re[5] + ' total | ' + re[0] + ' belum closing | ' + re[4] + ' DONE pending verifikasi');
-        a.push('', '*7️⃣ REKOMENDASI INSIDEN*', inc[0] + ' OPEN | ' + inc[1] + ' OPEN Overdue | ' + inc[2] + ' OPEN due <3 hari | ' + inc[4] + ' Pending Approval | ' + inc[5] + ' Reject');
+        a.push('', '*7️⃣ REKOMENDASI INSIDEN*' + (currentOnly('inc') ? ' (data terkini)' : ''), inc[0] + ' OPEN | ' + inc[1] + ' OPEN Overdue | ' + inc[2] + ' OPEN due <3 hari | ' + inc[4] + ' Pending Approval | ' + inc[5] + ' Reject');
         if (m === 'action') { a.push('', '*8️⃣ TRUE ALERT FATIGUE*'); (D.dms || []).forEach(function (d) { a.push(d.site + ': ' + d.title + ' | ' + d.unit + ' | ' + d.alert + ' | ' + d.eventTime); }); }
         a.push('', '🔗 Detail: [Link Web App]');
         return a.join('\n');
@@ -608,12 +622,26 @@
     function renderTopmeta() {
         var ref = RAW.line || RAW[STATE.mod];
         var snap = ref && ref.snapshot;
+        renderDateFilter(snap);
         if (!snap) { $('#snapshotCaption').textContent = 'Belum ada data dari ClickHouse.'; return; }
-        $('#snapshotCaption').innerHTML = '<b>' + esc(fmtDate(snap.work_date)) + '</b> · Shift ' + snap.shift + ' (' + snap.window + ') · Cut-off ' + fmtTime(snap.captured_at) + ' WITA';
+        $('#snapshotCaption').innerHTML = '<b>' + esc(fmtDate(snap.work_date)) + '</b> · Shift ' + snap.shift + (snap.is_backdate ? ' · data tanggal lampau' : ' (' + snap.window + ') · Cut-off ' + fmtTime(snap.captured_at) + ' WITA');
+    }
+    function renderDateFilter(snap) {
+        var past = isBackdate(), notice = $('#dateNotice');
+        if (snap) {
+            // On live data the server's work date is the newest one that can be picked.
+            if (!past) { SELECTED = null; $('#dateSel').max = snap.work_date; }
+            $('#dateSel').value = snap.work_date;
+            $('#shiftSel').value = String(snap.shift);
+        }
+        $('#liveBtn').hidden = !past;
+        notice.hidden = !past;
+        notice.textContent = past ? 'Menampilkan ' + fmtDate(snap.work_date) + ', Shift ' + snap.shift + '. Project Tracker dan Rekomendasi Insiden tetap data terkini karena sumbernya tidak menyimpan riwayat. Closing SAP dihitung ulang dari tanggal selesai dan verifikasi. Potential Banned Weekly memakai hasil seluruh minggu itu.' : '';
     }
 
     function render() {
         document.querySelectorAll('[data-mode]').forEach(function (b) { b.classList.toggle('active', b.dataset.mode === STATE.mode); });
+        if (LOADING) return; // keep the spinner or error; the data in memory belongs to the previous selection
         renderTopmeta();
         if (STATE.mode === 'executive') renderExecutive(); else renderAction();
         wireEvents();
@@ -669,6 +697,15 @@
 
     document.querySelectorAll('[data-mode]').forEach(function (b) { b.addEventListener('click', function () { changeMode(b.dataset.mode); }); });
     $('#refreshNow').addEventListener('click', function () { $('#snapshotCaption').textContent = 'Menarik data terbaru dari ClickHouse…'; boot(); });
+    function selectDate() {
+        // A half-typed or out-of-range date fires "change" too; the browser explains it, nothing is loaded.
+        if (!$('#dateSel').reportValidity()) return;
+        SELECTED = { date: $('#dateSel').value, shift: $('#shiftSel').value };
+        boot();
+    }
+    $('#dateSel').addEventListener('change', selectDate);
+    $('#shiftSel').addEventListener('change', selectDate);
+    $('#liveBtn').addEventListener('click', function () { SELECTED = null; boot(); });
     $('#waBtn').addEventListener('click', function () { STATE.waMode = STATE.mode; openWA(); });
     $('#theme').addEventListener('click', function () { document.body.classList.toggle('dark'); });
     $('#overlay').addEventListener('click', function (e) { if (e.target.id === 'overlay') closeDrawer(); });
@@ -689,7 +726,22 @@
 
     function boot() {
         $('#main').innerHTML = '<div class="loadingstate"><div class="spinner" aria-hidden="true"></div><div>Menarik data langsung dari ClickHouse untuk seluruh domain&hellip;<br>proses ini bisa memakan waktu beberapa detik.</div></div>';
-        loadAll().then(render).catch(function () { $('#main').innerHTML = '<div class="note">Gagal memuat data dari server. Coba muat ulang halaman.</div>'; });
+        // Only the newest request may draw: a slower, older date must not overwrite the one selected last.
+        var id = ++LOAD_ID;
+        LOADING = true;
+        $('#dateNotice').hidden = true;
+        $('#liveBtn').hidden = !SELECTED;
+        $('#waBtn').disabled = true;
+        loadAll().then(function (result) {
+            if (id !== LOAD_ID) return;
+            RAW = result.raw; D = result.d; STATE.page = 0; LOADING = false;
+            $('#waBtn').disabled = false;
+            render();
+        }).catch(function (e) {
+            if (id !== LOAD_ID) return;
+            $('#snapshotCaption').textContent = 'Data belum dimuat.';
+            $('#main').innerHTML = '<div class="note">' + esc(e.message) + '</div>';
+        });
     }
     boot();
 })();

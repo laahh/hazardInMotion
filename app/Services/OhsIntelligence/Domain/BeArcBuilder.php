@@ -34,6 +34,15 @@ class BeArcBuilder
         ];
     }
 
+    /** The source only keeps a few weeks; "no rows at all" must not be read as "nobody is a candidate". */
+    public function hasDailyData(RfidClickHouseClient $ch, string $workDate): bool
+    {
+        $date = RfidClickHouseClient::quote($workDate);
+        $rows = $ch->select("SELECT count() AS n FROM obds.ch_banned_layer_daily WHERE `tanggal kerja`=toDate({$date})");
+
+        return (int) ($rows[0]['n'] ?? 0) > 0;
+    }
+
     /** Pure ClickHouse-to-candidates computation, with no MySQL side effect. */
     public function computeCandidates(RfidClickHouseClient $ch, string $workDate, string $weekStart): array
     {

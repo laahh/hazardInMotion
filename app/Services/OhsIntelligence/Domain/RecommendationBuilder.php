@@ -25,10 +25,14 @@ class RecommendationBuilder
         ];
     }
 
-    /** Pure ClickHouse-to-records computation, with no MySQL side effect. */
-    public function computeRecords(RfidClickHouseClient $ch, string $asOfDate): array
+    /**
+     * Pure ClickHouse-to-records computation, with no MySQL side effect.
+     *
+     * @param  bool  $isPast  rebuild the status at the end of $asOfDate instead of reading today's status
+     */
+    public function computeRecords(RfidClickHouseClient $ch, string $asOfDate, bool $isPast = false): array
     {
-        $rows = $ch->select($this->sql($asOfDate));
+        $rows = $ch->select($isPast ? $this->pastSql($asOfDate) : $this->sql($asOfDate));
 
         return array_map(function (array $row) {
             $status = $row['status_laporan'] ?? null;
@@ -132,6 +136,41 @@ class RecommendationBuilder
             }
         }
         DB::table('ohsic_metrics')->insert($metricRows);
+    }
+
+    /**
+     * The source keeps only the latest status, but also when a report was completed and verified: not completed by
+     * $asOfDate = OPEN, completed but not yet verified = DONE, verified = closed (left out, as in sql()).
+     */
+    private function pastSql(string $asOfDate): string
+    {
+        $asOf = RfidClickHouseClient::quote($asOfDate);
+
+        return <<<SQL
+            SELECT site,id_laporan,jenis_laporan,nama_pic,kode_sid_pic,
+                   departemen_pic,perusahaan_pic,tanggal_janji_penyelesaian,
+                   if(masih_open,NULL,aktual) AS tanggal_aktual_penyelesaian,
+                   if(masih_open,'OPEN','DONE') AS status_laporan,
+                   deskripsi_temuan,uraian_temuan_tindak_lanjut,tindakan_perbaikan
+            FROM (
+             SELECT site,id_laporan,jenis_laporan,nama_pic,kode_sid_pic,
+                    departemen_pic,perusahaan_pic,tanggal_janji_penyelesaian,
+                    tanggal_aktual_penyelesaian AS aktual,
+                    (tanggal_aktual_penyelesaian IS NULL
+                     OR tanggal_aktual_penyelesaian > toDate({$asOf})) AS masih_open,
+                    deskripsi_temuan,uraian_temuan_tindak_lanjut,tindakan_perbaikan
+             FROM obds.ch_inspeksi_hazard
+             WHERE tanggal_janji_penyelesaian >= toDate({$asOf})
+               AND tanggal_janji_penyelesaian < addDays(toDate({$asOf}),3)
+               AND toDate(tanggal_laporan) <= toDate({$asOf})
+               AND ifNull(status_laporan,'') != 'BUKAN TEMUAN'
+               AND (tanggal_aktual_penyelesaian IS NULL
+                    OR tanggal_aktual_penyelesaian > toDate({$asOf})
+                    OR waktu_verifikasi IS NULL
+                    OR toDate(waktu_verifikasi) > toDate({$asOf}))
+            )
+            ORDER BY tanggal_janji_penyelesaian,id_laporan
+            SQL;
     }
 
     private function sql(string $asOfDate): string
