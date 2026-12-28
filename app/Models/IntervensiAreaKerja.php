@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DibatasiPihakIntervensi;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class IntervensiAreaKerja extends Model
 {
-    use HasFactory;
+    use DibatasiPihakIntervensi, HasFactory;
 
     protected $table = 'intervensi_area_kerja';
 

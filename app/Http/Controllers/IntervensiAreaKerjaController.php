@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\IntervensiAreaKerja;
 use Illuminate\Http\Request;
 use Exception;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class IntervensiAreaKerjaController extends Controller
 {
@@ -42,7 +44,7 @@ class IntervensiAreaKerjaController extends Controller
             $orderDir = in_array(strtolower($orderDir), ['asc', 'desc']) ? strtolower($orderDir) : 'desc';
 
             // Base query - only open issues
-            $query = IntervensiAreaKerja::where('status', 'open');
+            $query = IntervensiAreaKerja::terlihatOleh(Auth::user())->where('status', 'open');
 
             // Search functionality
             if (!empty($searchValue)) {
@@ -58,7 +60,7 @@ class IntervensiAreaKerjaController extends Controller
 
             // Get total records
             try {
-                $recordsTotal = IntervensiAreaKerja::where('status', 'open')->count();
+                $recordsTotal = IntervensiAreaKerja::terlihatOleh(Auth::user())->where('status', 'open')->count();
                 $recordsFiltered = $query->count();
             } catch (\Exception $e) {
                 Log::error('Error counting records: ' . $e->getMessage());
@@ -181,7 +183,7 @@ class IntervensiAreaKerjaController extends Controller
             $orderDir = in_array(strtolower($orderDir), ['asc', 'desc']) ? strtolower($orderDir) : 'desc';
 
             // Base query - only closed issues
-            $query = IntervensiAreaKerja::where('status', 'closed');
+            $query = IntervensiAreaKerja::terlihatOleh(Auth::user())->where('status', 'closed');
 
             // Search functionality
             if (!empty($searchValue)) {
@@ -196,7 +198,7 @@ class IntervensiAreaKerjaController extends Controller
 
             // Get total records
             try {
-                $recordsTotal = IntervensiAreaKerja::where('status', 'closed')->count();
+                $recordsTotal = IntervensiAreaKerja::terlihatOleh(Auth::user())->where('status', 'closed')->count();
                 $recordsFiltered = $query->count();
             } catch (\Exception $e) {
                 Log::error('Error counting done records: ' . $e->getMessage());
@@ -293,7 +295,7 @@ class IntervensiAreaKerjaController extends Controller
     public function getDoneDetail($id)
     {
         try {
-            $intervensi = IntervensiAreaKerja::where('status', 'closed')->findOrFail($id);
+            $intervensi = IntervensiAreaKerja::terlihatOleh(Auth::user())->where('status', 'closed')->findOrFail($id);
             
             // Format dates
             $tanggalPelaporan = $intervensi->created_at ? (is_string($intervensi->created_at) ? \Carbon\Carbon::parse($intervensi->created_at) : $intervensi->created_at)->format('j M Y') : '-';
@@ -318,6 +320,8 @@ class IntervensiAreaKerjaController extends Controller
                     'tanggal_selesai' => $tanggalSelesai,
                 ]
             ]);
+        } catch (HttpExceptionInterface|ModelNotFoundException $e) {
+            throw $e;
         } catch (Exception $e) {
             Log::error('Error getting done intervensi detail: ' . $e->getMessage());
             return response()->json([
@@ -333,7 +337,7 @@ class IntervensiAreaKerjaController extends Controller
     public function getDetail($id)
     {
         try {
-            $intervensi = IntervensiAreaKerja::findOrFail($id);
+            $intervensi = IntervensiAreaKerja::terlihatOleh(Auth::user())->findOrFail($id);
             
             return response()->json([
                 'success' => true,
@@ -347,6 +351,8 @@ class IntervensiAreaKerjaController extends Controller
                     'status' => $intervensi->status,
                 ]
             ]);
+        } catch (HttpExceptionInterface|ModelNotFoundException $e) {
+            throw $e;
         } catch (Exception $e) {
             Log::error('Error getting intervensi detail: ' . $e->getMessage());
             return response()->json([
@@ -361,65 +367,28 @@ class IntervensiAreaKerjaController extends Controller
      */
     public function updateStatus(Request $request, $id)
     {
-        try {
-            // Validate basic fields first
-            $validated = $request->validate([
-                'status' => 'required|in:open,closed',
-                'resolution' => 'nullable|string',
-                'evidence' => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240', // Max 10MB
-            ]);
+        // Hanya menutup: status ditentukan server, nilai selain closed ditolak.
+        $validated = $request->validate([
+            'status' => 'nullable|in:closed',
+            'resolution' => 'nullable|string',
+            'evidence' => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240', // Max 10MB
+        ]);
 
-            $intervensi = IntervensiAreaKerja::findOrFail($id);
-            
-            // Get authenticated user
-            $user = Auth::user();
-            $closedBy = $user ? $user->name : 'Unknown';
-
-            $intervensi->status = $validated['status'];
-            
-            if ($validated['status'] === 'closed') {
-                $intervensi->closed_at = now();
-                $intervensi->closed_by = $closedBy;
-                
-                // Handle resolution
-                if (isset($validated['resolution'])) {
-                    $intervensi->resolution = $validated['resolution'];
-                }
-                
-                // Handle main evidence file
+        IntervensiAreaKerja::tutup(
+            $id,
+            Auth::user(),
+            ['resolution' => $validated['resolution'] ?? null],
+            function (IntervensiAreaKerja $intervensi) use ($request): void {
                 if ($request->hasFile('evidence')) {
-                    $evidenceFile = $request->file('evidence');
-                    $evidencePath = $evidenceFile->store('intervensi-area-kerja/evidence', 'public');
-                    $intervensi->evidence_path = $evidencePath;
+                    $intervensi->evidence_path = $request->file('evidence')
+                        ->store('intervensi-area-kerja/evidence', 'public');
                 }
-            } else {
-                $intervensi->closed_at = null;
-                $intervensi->closed_by = null;
-                $intervensi->resolution = null;
-                // Don't delete evidence files when reopening, just clear the path
-                $intervensi->evidence_path = null;
-            }
-            
-            $intervensi->save();
+            },
+        );
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Status intervensi berhasil diupdate.'
-            ]);
-
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal: ' . implode(', ', $e->errors())
-            ], 422);
-        } catch (Exception $e) {
-            Log::error('Error updating intervensi status: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
-            ]);
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan saat mengupdate status: ' . $e->getMessage()
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'message' => 'Status intervensi berhasil diupdate.',
+        ]);
     }
 }

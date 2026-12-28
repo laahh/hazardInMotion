@@ -59,6 +59,18 @@
    @endisset
 </div>
 
+@if($adaKolomMedis)
+<div class="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-on-surface-variant">
+   @if($medisTampil)
+   Data kesehatan per orang sedang ditampilkan. Pembukaan ini tercatat atas nama Anda.
+   <a href="{{ request()->fullUrlWithoutQuery('tampilkan_medis') }}" class="font-bold text-primary underline">Sembunyikan</a>
+   @else
+   Data kesehatan per orang disembunyikan.
+   <a href="{{ request()->fullUrlWithQuery(['tampilkan_medis' => 1]) }}" class="font-bold text-primary underline">Tampilkan (akan dicatat)</a>
+   @endif
+</div>
+@endif
+
 @php
    $currentSortBy  = $filters['sort_by']  ?? '';
    $currentSortDir = $filters['sort_dir'] ?? 'asc';

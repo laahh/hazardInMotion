@@ -51,7 +51,7 @@
          </span>
          <span>
             <strong class="text-on-background">{{ $detail['nama'] }}</strong>
-            ({{ $detail['email'] }}) — {{ $detail['message'] }}
+            ({{ \App\Support\Audit\Samarkan::email($detail['email']) }}) — {{ $detail['message'] }}
          </span>
       </li>
       @endforeach
@@ -300,8 +300,8 @@
                   </td>
                   <td class="px-3 py-3 min-w-[12rem]">{{ $row['perusahaan'] !== '' ? $row['perusahaan'] : '—' }}</td>
                   <td class="px-3 py-3 whitespace-nowrap">
-                     <div>{{ $row['no'] !== '' ? $row['no'] : '—' }}</div>
-                     <div class="text-[11px] text-on-surface-variant truncate max-w-[14rem]">{{ $row['email'] }}</div>
+                     <div>{{ \App\Support\Audit\Samarkan::telepon($row['no']) ?: '—' }}</div>
+                     <div class="text-[11px] text-on-surface-variant truncate max-w-[14rem]">{{ \App\Support\Audit\Samarkan::email($row['email']) }}</div>
                   </td>
                   <td class="px-3 py-3 text-right font-bold">{{ number_format($row['total_records']) }}</td>
                   <td class="px-3 py-3">
@@ -337,8 +337,7 @@
                            class="hsecm-edit-btn inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
                            data-id="{{ $row['id'] }}"
                            data-nama="{{ $row['nama'] }}"
-                           data-email="{{ $row['email'] }}"
-                           data-no="{{ $row['no'] }}"
+                           data-kontak-url="{{ route('hsecm.wa-notify.recipients.show', $row['id']) }}"
                            data-role="{{ $row['role'] }}"
                            data-site="{{ $row['site'] ?? '' }}"
                            data-perusahaan="{{ $row['perusahaan'] }}"
@@ -573,13 +572,23 @@
       selectEl.value = normalized;
    };
 
-   const openEditModal = (btn) => {
+   const openEditModal = async (btn) => {
       if (!editModal || !editForm) return;
+      // Email & nomor tidak ada di halaman; diambil per penerima dan tercatat di log audit.
+      let kontak;
+      try {
+         const res = await fetch(btn.getAttribute('data-kontak-url'), { headers: { Accept: 'application/json' } });
+         if (!res.ok) throw new Error(String(res.status));
+         kontak = await res.json();
+      } catch (e) {
+         alert('Gagal memuat kontak penerima. Muat ulang halaman lalu coba lagi.');
+         return;
+      }
       const id = btn.getAttribute('data-id') || '';
       editForm.action = updateUrlTemplate.replace('__ID__', encodeURIComponent(id));
       document.getElementById('hsecm-edit-nama').value = btn.getAttribute('data-nama') || '';
-      document.getElementById('hsecm-edit-email').value = btn.getAttribute('data-email') || '';
-      document.getElementById('hsecm-edit-no').value = btn.getAttribute('data-no') || '';
+      document.getElementById('hsecm-edit-email').value = kontak.email || '';
+      document.getElementById('hsecm-edit-no').value = kontak.no || '';
       document.getElementById('hsecm-edit-role').value = btn.getAttribute('data-role') || '';
       ensureSelectValue(document.getElementById('hsecm-edit-site'), btn.getAttribute('data-site') || '');
       ensureSelectValue(document.getElementById('hsecm-edit-perusahaan'), btn.getAttribute('data-perusahaan') || '');

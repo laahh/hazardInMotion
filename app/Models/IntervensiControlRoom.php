@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DibatasiPihakIntervensi;
+use App\Support\Akses\AksesModul;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class IntervensiControlRoom extends Model
 {
-    use HasFactory;
+    use DibatasiPihakIntervensi, HasFactory;
 
     protected $table = 'intervensi_control_room';
 
@@ -34,6 +37,18 @@ class IntervensiControlRoom extends Model
         'updated_at' => 'datetime',
         'closed_at' => 'datetime',
     ];
+
+    /** Operator control room melihat intervensi pada kamera perusahaan + site-nya. */
+    protected function tambahLingkupRole(Builder $query, User $user): void
+    {
+        $kamera = CctvData::query()->select('cctv_data_bmo2.id');
+        AksesModul::saring($kamera, $user, 'perusahaan', ['site']);
+
+        $query->orWhereIn('cctv_id', $kamera)
+            ->orWhereIn('id', fn ($q) => $q->select('intervensi_id')
+                ->from('intervensi_control_room_cctv')
+                ->whereIn('cctv_id', $kamera));
+    }
 
     /**
      * Get the CCTV associated with this intervensi (many-to-many relationship)

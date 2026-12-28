@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\Akses\AksesModul;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -33,6 +35,12 @@ class DailyOperationPlan extends Model
         'tanggal' => 'date',
         'status' => 'boolean',
     ];
+
+    /** Hanya DOP perusahaan + site user; kolom unit_id berisi nama site untuk data hasil form/import. */
+    public function scopeTerlihatOleh(Builder $query, ?User $user): void
+    {
+        AksesModul::saring($query, $user, 'perusahaan', ['unit_id', 'site']);
+    }
 
     /**
      * Get the PIC Berau Coal entries for this DOP

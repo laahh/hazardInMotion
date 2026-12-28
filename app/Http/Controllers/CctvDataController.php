@@ -10,18 +10,22 @@ use App\Models\CctvControlRoomPengawas;
 use App\Models\IntervensiControlRoom;
 use App\Services\ClickHouseService;
 use App\Jobs\ImportPjaCctvJob;
+use App\Support\Akses\AksesModul;
+use App\Support\Audit\JejakAudit;
 use App\Support\SpreadsheetExporter;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Exception;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Illuminate\Support\Facades\File;
 
 class CctvDataController extends Controller
@@ -34,39 +38,13 @@ class CctvDataController extends Controller
      */
     private function getAllowedCompanyAndSiteByPermission()
     {
-        $user = Auth::user();
-        if (!$user) {
-            return ['company' => null, 'sites' => []];
-        }
+        $lingkup = AksesModul::lingkup(Auth::user());
 
-        // Permission-based access mapping
-        // Format: 'permission_slug' => ['company' => 'Company Name', 'sites' => ['Site 1', 'Site 2']]
-        // If 'sites' is empty array, user can access all sites within the company
-        // If 'company' is null, user can access all companies
-        $permissionAccessMap = [
-            'hazard-motion-it-pama' => [
-                'company' => 'PT Pamapersada Nusantara',
-                'sites' => ['BMO 2'] // User dengan permission ini hanya bisa akses site BMO 2
-            ],
-            'hazard-motion-it-mtl' => [
-                'company' => 'PT Madhani Talatah Nusantara',
-                'sites' => ['SMO']
-            ],
-            // Add more permission mappings here as needed
+        // null = semua perusahaan. Semua role terbatas saat ini punya satu perusahaan.
+        return [
+            'company' => $lingkup === null ? null : ($lingkup[0]['perusahaan'] ?? '-'),
+            'sites' => array_column($lingkup ?? [], 'site'),
         ];
-
-        // Check user's permissions and return first matching restriction
-        foreach ($permissionAccessMap as $permissionSlug => $access) {
-            if ($user->hasPermission($permissionSlug)) {
-                return [
-                    'company' => $access['company'],
-                    'sites' => $access['sites']
-                ];
-            }
-        }
-
-        // Admin or other users can see all companies and sites
-        return ['company' => null, 'sites' => []];
     }
 
     /**
@@ -393,7 +371,8 @@ class CctvDataController extends Controller
                 $sheet->setCellValue('W' . $rowNum, $item->kategori_aktivitas_tercapture ?? '');
                 $sheet->setCellValue('X' . $rowNum, $item->link_akses ?? '');
                 $sheet->setCellValue('Y' . $rowNum, $item->user_name ?? '');
-                $sheet->setCellValue('Z' . $rowNum, $item->password ?? '');
+                // Kolom password sengaja kosong; impor ulang file ini tidak menghapus password lama.
+                $sheet->setCellValue('Z' . $rowNum, '');
                 $sheet->setCellValue('AA' . $rowNum, $item->connected ?? '');
                 $sheet->setCellValue('AB' . $rowNum, $item->mirrored ?? '');
                 $sheet->setCellValue('AC' . $rowNum, $item->fitur_auto_alert ?? '');
@@ -472,6 +451,12 @@ class CctvDataController extends Controller
             'tahun_update' => 'nullable|integer|min:2000|max:2100',
         ]);
 
+        abort_unless(
+            AksesModul::dalamLingkup(Auth::user(), $validated['perusahaan'] ?? null, [$validated['site'] ?? null]),
+            403,
+            'CCTV hanya boleh untuk perusahaan dan site Anda.'
+        );
+
         $cctvData = CctvData::create($validated);
 
         return redirect()->route('cctv-data.index')
@@ -483,7 +468,7 @@ class CctvDataController extends Controller
      */
     public function show($id)
     {
-        $cctvData = CctvData::findOrFail($id);
+        $cctvData = CctvData::terlihatOleh(Auth::user())->findOrFail($id);
         return view('cctv-data.show', compact('cctvData'));
     }
 
@@ -492,7 +477,7 @@ class CctvDataController extends Controller
      */
     public function edit($id)
     {
-        $cctvData = CctvData::findOrFail($id);
+        $cctvData = CctvData::terlihatOleh(Auth::user())->findOrFail($id);
         return view('cctv-data.edit', compact('cctvData'));
     }
 
@@ -502,7 +487,7 @@ class CctvDataController extends Controller
     public function update(Request $request, $id)
     {
         try {
-            $cctvData = CctvData::findOrFail($id);
+            $cctvData = CctvData::terlihatOleh(Auth::user())->findOrFail($id);
             
             $validated = $request->validate([
                 'site' => 'nullable|string|max:255',
@@ -538,6 +523,16 @@ class CctvDataController extends Controller
                 'tahun_update' => 'nullable|integer|min:2000|max:2100',
             ]);
 
+            // Form tidak pernah menampilkan password lama; kosong berarti tidak diganti.
+            if (blank($validated['password'] ?? null)) {
+                unset($validated['password']);
+            }
+            abort_unless(
+                AksesModul::dalamLingkup(Auth::user(), $validated['perusahaan'] ?? null, [$validated['site'] ?? null]),
+                403,
+                'CCTV hanya boleh untuk perusahaan dan site Anda.'
+            );
+
             $cctvData->update($validated);
 
             if ($request->ajax()) {
@@ -558,6 +553,8 @@ class CctvDataController extends Controller
                 ], 422);
             }
             return back()->withErrors($e->errors())->withInput();
+        } catch (HttpExceptionInterface|ModelNotFoundException $e) {
+            throw $e;
         } catch (Exception $e) {
             \Log::error('Error updating CCTV data: ' . $e->getMessage());
             if ($request->ajax()) {
@@ -576,7 +573,7 @@ class CctvDataController extends Controller
     public function destroy($id)
     {
         try {
-            $cctvData = CctvData::findOrFail($id);
+            $cctvData = CctvData::terlihatOleh(Auth::user())->findOrFail($id);
             
             // Delete QR code file if exists (jika masih menggunakan file storage)
             if ($cctvData->qr_code && filter_var($cctvData->qr_code, FILTER_VALIDATE_URL)) {
@@ -778,6 +775,12 @@ class CctvDataController extends Controller
                         continue;
                     }
 
+                    if (! AksesModul::dalamLingkup(Auth::user(), $data['perusahaan'] ?? null, [$data['site'] ?? null])) {
+                        $errorCount++;
+                        $errors[] = 'Baris ' . ($i + 1) . ': perusahaan/site di luar akses Anda.';
+                        continue;
+                    }
+
                     // Cek apakah data dengan no_cctv sudah ada di database
                     // Jika sudah ada, update data yang ada dengan nilai baru
                     if (!empty($data['no_cctv'])) {
@@ -786,6 +789,14 @@ class CctvDataController extends Controller
 
                         // Update jika data sudah ada
                         if ($existingData) {
+                            if (! AksesModul::dalamLingkup(Auth::user(), $existingData->perusahaan, [$existingData->site])) {
+                                $errorCount++;
+                                $errors[] = 'Baris ' . ($i + 1) . ': CCTV ini di luar perusahaan/site Anda.';
+                                continue;
+                            }
+                            if (blank($data['password'] ?? null)) {
+                                unset($data['password']);
+                            }
                             try {
                                 $existingData->update($data);
                                 $updatedCount++;
@@ -1052,8 +1063,6 @@ class CctvDataController extends Controller
                 'controlRoom' => $cctv->control_room ?? '',
                 'liveView' => $cctv->status ?? '',
                 'link_akses' => $cctv->link_akses ?? '',
-                'user_name' => $cctv->user_name ?? '',
-                'password' => $cctv->password ?? '',
                 'connected' => $cctv->connected ?? '',
                 'mirrored' => $cctv->mirrored ?? '',
                 'site' => $cctv->site ?? '',
@@ -2915,7 +2924,7 @@ class CctvDataController extends Controller
     public function getCctvDetails(Request $request, $id)
 {
     try {
-        $cctv = CctvData::findOrFail($id);
+        $cctv = CctvData::terlihatOleh(Auth::user())->findOrFail($id);
 
         // Get coverage locations
         $coverages = CctvCoverage::where('id_cctv', $id)
@@ -3073,7 +3082,9 @@ class CctvDataController extends Controller
                         'unmatched_count'          => $unmatchedCount,
                         'final_hazard_stats_count' => count($hazardStats),
                     ]);
-                } catch (Exception $e) {
+                } catch (ModelNotFoundException $e) {
+        throw $e;
+    } catch (Exception $e) {
                     Log::error('Error querying hazard from nitip.aaj_car_all_year_from_dav: ' . $e->getMessage());
                 }
             }
@@ -4932,7 +4943,7 @@ class CctvDataController extends Controller
             $total = $query->count();
             
             // Apply pagination
-            $users = $query->select('id', 'username', 'nama', 'email', 'selular', 'nik')
+            $users = $query->select('id', 'username', 'nama')
                 ->orderBy('username', 'ASC')
                 ->skip(($page - 1) * $perPage)
                 ->take($perPage)
@@ -4954,9 +4965,6 @@ class CctvDataController extends Controller
                     'text' => $username . ' - ' . $nama, // Format: username - nama
                     'username' => $username,
                     'nama' => $nama,
-                    'email' => $user->email ?? '',
-                    'selular' => $user->selular ?? '',
-                    'nik' => $user->nik ?? ''
                 ];
             }
 
@@ -4973,7 +4981,7 @@ class CctvDataController extends Controller
             return response()->json([
                 'results' => [],
                 'pagination' => ['more' => false],
-                'error' => $e->getMessage()
+                'error' => 'Gagal memuat daftar user.'
             ], 500);
         }
     }
@@ -5207,7 +5215,7 @@ class CctvDataController extends Controller
             $orderDir = in_array(strtolower($orderDir), ['asc', 'desc']) ? strtolower($orderDir) : 'desc';
 
             // Base query - only open issues
-            $query = IntervensiControlRoom::where('status', 'open');
+            $query = IntervensiControlRoom::terlihatOleh(Auth::user())->where('status', 'open');
 
             // Search functionality
             if (!empty($searchValue)) {
@@ -5222,7 +5230,7 @@ class CctvDataController extends Controller
 
             // Get total records
             try {
-                $recordsTotal = IntervensiControlRoom::where('status', 'open')->count();
+                $recordsTotal = IntervensiControlRoom::terlihatOleh(Auth::user())->where('status', 'open')->count();
                 $recordsFiltered = $query->count();
             } catch (\Exception $e) {
                 Log::error('Error counting records: ' . $e->getMessage());
@@ -5381,7 +5389,7 @@ class CctvDataController extends Controller
             $orderDir = in_array(strtolower($orderDir), ['asc', 'desc']) ? strtolower($orderDir) : 'desc';
 
             // Base query - only closed issues
-            $query = IntervensiControlRoom::where('status', 'closed');
+            $query = IntervensiControlRoom::terlihatOleh(Auth::user())->where('status', 'closed');
 
             // Search functionality
             if (!empty($searchValue)) {
@@ -5395,7 +5403,7 @@ class CctvDataController extends Controller
 
             // Get total records
             try {
-                $recordsTotal = IntervensiControlRoom::where('status', 'closed')->count();
+                $recordsTotal = IntervensiControlRoom::terlihatOleh(Auth::user())->where('status', 'closed')->count();
                 $recordsFiltered = $query->count();
             } catch (\Exception $e) {
                 Log::error('Error counting done records: ' . $e->getMessage());
@@ -5525,7 +5533,7 @@ class CctvDataController extends Controller
     public function getDoneIntervensiDetail($id)
     {
         try {
-            $intervensi = IntervensiControlRoom::with('cctvs')->where('status', 'closed')->findOrFail($id);
+            $intervensi = IntervensiControlRoom::with('cctvs')->terlihatOleh(Auth::user())->where('status', 'closed')->findOrFail($id);
             
             // Format CCTV data with resolution and evidence
             $cctvList = $intervensi->cctvs->map(function($cctv) {
@@ -5567,6 +5575,8 @@ class CctvDataController extends Controller
                     'cctvs' => $cctvList
                 ]
             ]);
+        } catch (HttpExceptionInterface|ModelNotFoundException $e) {
+            throw $e;
         } catch (Exception $e) {
             Log::error('Error getting done intervensi detail: ' . $e->getMessage());
             return response()->json([
@@ -5582,7 +5592,7 @@ class CctvDataController extends Controller
     public function getIntervensiDetail($id)
     {
         try {
-            $intervensi = IntervensiControlRoom::with('cctvs')->findOrFail($id);
+            $intervensi = IntervensiControlRoom::with('cctvs')->terlihatOleh(Auth::user())->findOrFail($id);
             
             $cctvList = $intervensi->cctvs->map(function($cctv) {
                 return [
@@ -5607,6 +5617,8 @@ class CctvDataController extends Controller
                     'cctvs' => $cctvList
                 ]
             ]);
+        } catch (HttpExceptionInterface|ModelNotFoundException $e) {
+            throw $e;
         } catch (Exception $e) {
             Log::error('Error getting intervensi detail: ' . $e->getMessage());
             return response()->json([
@@ -5621,114 +5633,49 @@ class CctvDataController extends Controller
      */
     public function updateIntervensiStatus(Request $request, $id)
     {
-        try {
-            // Validate basic fields first
-            $validated = $request->validate([
-                'status' => 'required|in:open,closed',
-                'resolution' => 'nullable|string',
-                'evidence' => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240', // Max 10MB
-                'cctv_resolutions' => 'nullable|array',
-            ]);
-            
-            // Validate CCTV resolutions if provided
-            if ($request->has('cctv_resolutions') && is_array($request->input('cctv_resolutions'))) {
-                foreach ($request->input('cctv_resolutions') as $index => $cctvData) {
-                    $request->validate([
-                        'cctv_resolutions.' . $index . '.cctv_id' => 'required|exists:cctv_data_bmo2,id',
-                        'cctv_resolutions.' . $index . '.status_done' => 'nullable|in:belum,sudah',
-                        'cctv_resolutions.' . $index . '.resolution' => 'nullable|string',
-                    ]);
-                    
-                    // Validate file if exists
-                    if ($request->hasFile('cctv_resolutions.' . $index . '.evidence')) {
-                        $request->validate([
-                            'cctv_resolutions.' . $index . '.evidence' => 'file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240',
-                        ]);
-                    }
-                }
-            }
+        // Endpoint ini hanya menutup intervensi. `status` boleh dikirim (form lama
+        // mengirimnya), tapi nilai selain closed ditolak dan tidak pernah dipakai.
+        $validated = $request->validate([
+            'status' => 'nullable|in:closed',
+            'resolution' => 'nullable|string',
+            'evidence' => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240', // Max 10MB
+            'cctv_resolutions' => 'nullable|array',
+            'cctv_resolutions.*.cctv_id' => 'required|integer|exists:cctv_data_bmo2,id',
+            'cctv_resolutions.*.status_done' => 'nullable|in:belum,sudah',
+            'cctv_resolutions.*.resolution' => 'nullable|string',
+            'cctv_resolutions.*.evidence' => 'nullable|file|mimes:jpg,jpeg,png,pdf,doc,docx|max:10240',
+        ]);
 
-            $intervensi = IntervensiControlRoom::with('cctvs')->findOrFail($id);
-            
-            // Get authenticated user
-            $user = Auth::user();
-            $closedBy = $user ? $user->name : 'Unknown';
-
-            $intervensi->status = $validated['status'];
-            
-            if ($validated['status'] === 'closed') {
-                $intervensi->closed_at = now();
-                $intervensi->closed_by = $closedBy;
-                
-                // Handle resolution
-                if (isset($validated['resolution'])) {
-                    $intervensi->resolution = $validated['resolution'];
-                }
-                
-                // Handle main evidence file
+        IntervensiControlRoom::tutup(
+            $id,
+            Auth::user(),
+            ['resolution' => $validated['resolution'] ?? null],
+            function (IntervensiControlRoom $intervensi) use ($request, $validated): void {
+                // File baru disimpan setelah hak akses dan status lolos pengecekan.
                 if ($request->hasFile('evidence')) {
-                    $evidenceFile = $request->file('evidence');
-                    $evidencePath = $evidenceFile->store('intervensi/evidence', 'public');
-                    $intervensi->evidence_path = $evidencePath;
+                    $intervensi->evidence_path = $request->file('evidence')->store('intervensi/evidence', 'public');
                 }
-                
-                // Handle CCTV-specific resolutions and evidence
-                if ($request->has('cctv_resolutions') && is_array($request->input('cctv_resolutions'))) {
-                    foreach ($request->input('cctv_resolutions') as $index => $cctvData) {
-                        $cctvId = $cctvData['cctv_id'];
-                        $updateData = [];
-                        
-                        if (isset($cctvData['status_done'])) {
-                            $updateData['status_done'] = $cctvData['status_done'];
-                        }
-                        
-                        if (isset($cctvData['resolution'])) {
-                            $updateData['resolution'] = $cctvData['resolution'];
-                        }
-                        
-                        // Handle evidence file for this CCTV
-                        $evidenceKey = 'cctv_resolutions.' . $index . '.evidence';
-                        if ($request->hasFile($evidenceKey)) {
-                            $evidenceFile = $request->file($evidenceKey);
-                            $evidencePath = $evidenceFile->store('intervensi/cctv-evidence', 'public');
-                            $updateData['evidence_path'] = $evidencePath;
-                        }
-                        
-                        // Update pivot table
-                        if (!empty($updateData)) {
-                            $intervensi->cctvs()->updateExistingPivot($cctvId, $updateData);
-                        }
+
+                foreach ($validated['cctv_resolutions'] ?? [] as $index => $kamera) {
+                    $isian = array_filter(
+                        ['status_done' => $kamera['status_done'] ?? null, 'resolution' => $kamera['resolution'] ?? null],
+                        static fn ($nilai): bool => $nilai !== null,
+                    );
+                    if ($request->hasFile("cctv_resolutions.{$index}.evidence")) {
+                        $isian['evidence_path'] = $request->file("cctv_resolutions.{$index}.evidence")
+                            ->store('intervensi/cctv-evidence', 'public');
+                    }
+                    if ($isian !== []) {
+                        $intervensi->cctvs()->updateExistingPivot($kamera['cctv_id'], $isian);
                     }
                 }
-            } else {
-                $intervensi->closed_at = null;
-                $intervensi->closed_by = null;
-                $intervensi->resolution = null;
-                // Don't delete evidence files when reopening, just clear the path
-                $intervensi->evidence_path = null;
-            }
-            
-            $intervensi->save();
+            },
+        );
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Status intervensi berhasil diupdate.'
-            ]);
-
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validasi gagal: ' . implode(', ', $e->errors())
-            ], 422);
-        } catch (Exception $e) {
-            Log::error('Error updating intervensi status: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
-            ]);
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan saat mengupdate status: ' . $e->getMessage()
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'message' => 'Status intervensi berhasil diupdate.',
+        ]);
     }
 
     /**
@@ -5736,39 +5683,31 @@ class CctvDataController extends Controller
      */
     public function updateIntervensiStatusDone(Request $request, $id)
     {
-        try {
-            $validated = $request->validate([
-                'status_done' => 'required|in:belum,sudah'
+        $validated = $request->validate([
+            'status_done' => 'required|in:belum,sudah',
+        ]);
+
+        DB::transaction(function () use ($id, $validated): void {
+            $intervensi = IntervensiControlRoom::terlihatOleh(Auth::user())->lockForUpdate()->findOrFail($id);
+            $intervensi->pastikanMasihTerbuka();
+
+            $lama = $intervensi->status_done;
+            $intervensi->update(['status_done' => $validated['status_done']]);
+            DB::table('intervensi_control_room_cctv')
+                ->where('intervensi_id', $intervensi->id)
+                ->update(['status_done' => $validated['status_done'], 'updated_at' => now()]);
+
+            JejakAudit::catat('intervensi.status_done', [
+                'intervensi_id' => $intervensi->id,
+                'sebelum' => $lama,
+                'sesudah' => $validated['status_done'],
             ]);
+        });
 
-            $intervensi = IntervensiControlRoom::findOrFail($id);
-            
-            // Update status_done di intervensi (for backward compatibility)
-            $intervensi->status_done = $validated['status_done'];
-            $intervensi->save();
-            
-            // Update status_done di pivot table untuk semua CCTV dalam intervensi ini
-            if ($intervensi->cctvs()->count() > 0) {
-                DB::table('intervensi_control_room_cctv')
-                    ->where('intervensi_id', $id)
-                    ->update([
-                        'status_done' => $validated['status_done'],
-                        'updated_at' => now()
-                    ]);
-            }
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Status done berhasil diupdate untuk semua CCTV.'
-            ]);
-
-        } catch (Exception $e) {
-            Log::error('Error updating intervensi status_done: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Terjadi kesalahan saat mengupdate status done.'
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'message' => 'Status done berhasil diupdate untuk semua CCTV.',
+        ]);
     }
 
     /**
@@ -5782,7 +5721,7 @@ class CctvDataController extends Controller
                 'Issue', 'Status', 'Tanggal Pelaporan', 'Created By', 'Created By Email', 'Updated At',
             ];
 
-            $query = IntervensiControlRoom::where('status', 'open');
+            $query = IntervensiControlRoom::terlihatOleh(Auth::user())->where('status', 'open');
 
             if ($request->filled('search')) {
                 $searchValue = $request->search;
@@ -5840,7 +5779,7 @@ class CctvDataController extends Controller
                 'Issue', 'Resolution', 'Tanggal Pelaporan', 'Tanggal Selesai', 'Closed By', 'Updated At',
             ];
 
-            $query = IntervensiControlRoom::where('status', 'closed');
+            $query = IntervensiControlRoom::terlihatOleh(Auth::user())->where('status', 'closed');
 
             if ($request->filled('search')) {
                 $searchValue = $request->search;

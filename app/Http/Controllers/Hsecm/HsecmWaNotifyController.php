@@ -13,6 +13,9 @@ use App\Http\Requests\Hsecm\HsecmWaNotifyUpdateRecipientRequest;
 use App\Services\Hsecm\HsecmDashboardService;
 use App\Services\Hsecm\HsecmShiftEmailDispatchService;
 use App\Services\Hsecm\HsecmWaNotifyService;
+use App\Services\Hsecm\HsecmWaRecipientRepository;
+use App\Support\Audit\JejakAudit;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -45,6 +48,19 @@ class HsecmWaNotifyController extends Controller
             'filterOptions' => $filterOptions,
             'recipients' => $recipients,
         ]));
+    }
+
+    /** Kontak lengkap satu penerima untuk form edit; daftarnya sendiri disamarkan. */
+    public function showRecipient(HsecmWaRecipientRepository $recipients, string $id): JsonResponse
+    {
+        $recipient = $recipients->findById($id);
+        abort_if($recipient === null, 404);
+        JejakAudit::catat('hsecm.kontak_dibuka', ['penerima_id' => $id]);
+
+        return response()->json([
+            'email' => (string) ($recipient['email'] ?? ''),
+            'no' => (string) ($recipient['no'] ?? ''),
+        ]);
     }
 
     public function storeRecipient(HsecmWaNotifyStoreRecipientRequest $request): RedirectResponse

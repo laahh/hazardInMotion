@@ -136,6 +136,7 @@
             @endif
           </li>
 
+          @if(\App\Support\Akses\AksesModul::boleh(Auth::user(), 'dop'))
            <li>
             <a class="" href="{{ route('daily-operation-plan.index') }}">
               <div class="parent-icon"><i class="material-icons-outlined">picture_as_pdf</i>
@@ -143,6 +144,7 @@
               <div class="menu-title">DOP</div>
             </a>
           </li>
+          @endif
 
           <li>
             <a class="" href="{{ route('dop-safety.dashboard') }}">
@@ -152,6 +154,7 @@
             </a>
           </li>
 
+          @if(\App\Support\Akses\AksesModul::boleh(Auth::user(), 'hsecm'))
           <li>
             <a class="" href="{{ route('hsecm.dashboard') }}">
               <div class="parent-icon"><i class="material-icons-outlined">monitor_heart</i>
@@ -159,6 +162,7 @@
               <div class="menu-title">HSECM Monitoring</div>
             </a>
           </li>
+          @endif
 
           <!-- <li class="menu-label">DOPM$IKK</li>
           <li>
@@ -383,14 +387,6 @@
               <li><a href="{{ route('evaluasi-well.mitra.index') }}"><i class="material-icons-outlined">arrow_right</i>Mitra Kerja</a></li>
               <li><a href="{{ route('evaluasi-well.activities.index') }}"><i class="material-icons-outlined">arrow_right</i>Tren Aktivitas</a></li>
             </ul>
-          </li>
-          <li class="menu-label">Besigma</li>
-          <li>
-            <a href="{{ route('besigma.connection-test') }}">
-              <div class="parent-icon"><i class="material-icons-outlined">vpn_lock</i>
-              </div>
-              <div class="menu-title">Tes Koneksi Jumphost</div>
-            </a>
           </li>
           <li class="menu-label">ISC</li>
           <li>

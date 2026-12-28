@@ -41,7 +41,6 @@
   .rl-badge { display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
   .rl-badge.err { background: #fdecef; color: #9b1c31; } .rl-badge.warn { background: #fff7e6; color: #8a5300; }
   .rl-badge.info { background: #eef1fd; color: #28347a; } .rl-badge.ok { background: #e9f7ee; color: #146c34; } .rl-badge.netral { background: #f1f2f4; color: #595c5e; }
-  .rl-pag { padding: 14px 20px; }
   .rl-dialog { border: 0; border-radius: 16px; width: min(480px, calc(100vw - 40px)); padding: 22px 24px; box-shadow: 0 20px 60px rgba(15, 23, 42, .25); }
   .rl-dialog::backdrop { background: rgba(15, 23, 42, .45); }
   .rl-dialog h2 { margin: 0 0 4px; font-size: 18px; font-weight: 800; } .rl-dialog p { margin: 0 0 16px; font-size: 13px; color: #595c5e; }
@@ -113,7 +112,7 @@
       </tbody>
     </table>
   </div>
-  @if ($daftar->hasPages())<div class="rl-pag">{{ $daftar->links() }}</div>@endif
+  @include('peta-risiko-pja.drm._halaman')
 </div>
 
 <dialog class="rl-dialog" id="rl-dialog" aria-labelledby="rl-judul">

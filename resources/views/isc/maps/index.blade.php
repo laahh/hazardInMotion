@@ -563,8 +563,6 @@
           <label>SID Pelapor
             <input type="text" name="sid_pelapor" id="gm-hazard-pelapor-sid" maxlength="64" required placeholder="Kode SID">
           </label>
-          <input type="hidden" name="username" id="gm-hazard-username" value="">
-          <input type="hidden" name="password" id="gm-hazard-password" value="">
         </section>
 
         <section class="gm-hazard-sec">

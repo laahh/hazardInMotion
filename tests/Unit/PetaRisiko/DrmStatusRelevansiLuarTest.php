@@ -405,6 +405,21 @@ class DrmStatusRelevansiLuarTest extends TestCase
             ->assertSee('Perbaikan Genset')->assertSee('Belum ada di HIRA');
     }
 
+    public function test_navigasi_halaman_tidak_memakai_ikon_bawaan_dan_menjaga_filter(): void
+    {
+        $this->simpan(...array_map(fn ($i) => $this->baris($i, ['aktivitas' => 'Perbaikan Genset '.$i]), range(1, 60)));
+        $this->masuk();
+        $url = route('peta-risiko-pja.master.relevansi.luar.index', ['site' => 'BMO 1']);
+
+        $html = $this->get($url)->assertOk()->assertSee('1–50 dari 60')->assertSee('Halaman 1 dari 2')->getContent();
+        if (getenv('SIMPAN_HTML')) {
+            file_put_contents(getenv('SIMPAN_HTML'), $html);
+        }
+        $this->assertStringNotContainsString('<svg class="w-5 h-5"', $html);
+        $this->assertMatchesRegularExpression('/href="[^"]*site=BMO[^"]*page=2"/', $html);
+        $this->get($url.'&page=2')->assertOk()->assertSee('51–60 dari 60');
+    }
+
     public function test_halaman_tetap_terbuka_sebelum_migrasi_dijalankan(): void
     {
         Schema::drop('drm_status_relevansi_luar');

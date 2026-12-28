@@ -137,7 +137,7 @@
                         </div>
                         <div class="col-md-6">
                             <label for="password" class="form-label">Password</label>
-                            <input type="text" class="form-control" id="password" name="password" value="{{ old('password') }}">
+                            <input type="password" class="form-control" id="password" name="password" autocomplete="new-password">
                         </div>
                         <div class="col-md-6">
                             <label for="connected" class="form-label">Connected</label>

@@ -36,6 +36,10 @@
 </div>
 @endif
 
+@if(session('error'))
+<div class="alert alert-danger" role="alert">{{ session('error') }}</div>
+@endif
+
 <div class="metrics" style="grid-template-columns:repeat(5,minmax(0,1fr))">
     <div class="metric">
         <div class="tag">Total Plan</div>
@@ -142,7 +146,8 @@
                                     {{ $isDone ? 'Edit Actual + Findings' : 'Input Actual + Findings' }}
                                 </button>
                                 @if($isDone)
-                                <a href="{{ route('oase.execution.report', $event) }}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center" title="Download Laporan">
+                                <a href="{{ route('oase.execution.laporan-pdf', $event) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center" title="Unduh laporan PDF">PDF</a>
+                                <a href="{{ route('oase.execution.report', $event) }}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center" title="Unduh formulir Excel">
                                     <i data-feather="download"></i>
                                 </a>
                                 @endif

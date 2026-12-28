@@ -14,13 +14,17 @@ use App\Models\OASe\OaseMasterChecklist;
 use App\Services\OASe\OaseAccessScope;
 use App\Services\OASe\OaseCodeGenerator;
 use App\Services\OASe\OaseExecutionReportExcelService;
+use App\Services\OASe\OaseLaporanPdfIsi;
 use App\Services\OASe\OaseRencanaEvent;
+use App\Support\EmergencyResponse\PrintableExporter;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
+use Spatie\Browsershot\Browsershot;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -376,5 +380,41 @@ class OaseExecutionController extends Controller
         $event->load(['checklist.items', 'checklistAnswers', 'findings']);
 
         return $report->download($event);
+    }
+
+    /**
+     * Unduh laporan OASe 1 event dalam bentuk PDF (A3 landscape). Kalau server
+     * gagal membuat PDF (mis. Chrome tidak tersedia), halaman laporannya
+     * ditampilkan dengan tombol Cetak supaya tetap bisa disimpan sebagai PDF.
+     */
+    public function unduhLaporanPdf(
+        Request $request,
+        OaseEvent $event,
+        OaseLaporanPdfIsi $isi,
+        PrintableExporter $exporter,
+    ): StreamedResponse|Response|RedirectResponse {
+        $sites = (new OaseAccessScope($request->user()))->allowedSites();
+        abort_if($sites !== null && ! in_array($event->site, $sites, true), 403);
+        abort_if((int) $event->assessor_user_id !== (int) $request->user()->getKey(), 403);
+
+        if ($event->actual_date === null) {
+            return redirect()->route('oase.execution.index')
+                ->with('error', "Laporan {$event->event_code} belum bisa dibuat karena aktualisasinya belum disimpan.");
+        }
+
+        $event->load(['checklist.items', 'checklistAnswers', 'findings.beatsReports']);
+        $data = ['laporan' => $isi->susun($event)];
+
+        try {
+            return $exporter->streamPdf(
+                'oase.execution.laporan-pdf',
+                $data,
+                "laporan-oase-{$event->event_code}.pdf",
+                fn (Browsershot $b) => $b->paperSize(420, 297)->margins(6, 6, 6, 6),
+            );
+        } catch (\RuntimeException) {
+            // Penyebabnya sudah dicatat PrintableExporter di log.
+            return response()->view('oase.execution.laporan-pdf', $data + ['cetakManual' => true]);
+        }
     }
 }

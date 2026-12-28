@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\Akses\AksesModul;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -46,6 +48,12 @@ class CctvData extends Model
         'qr_code',
     ];
 
+    /** Kredensial kamera tidak boleh ikut ke JSON/JavaScript halaman mana pun. */
+    protected $hidden = [
+        'user_name',
+        'password',
+    ];
+
     protected $casts = [
         'longitude' => 'decimal:8',
         'latitude' => 'decimal:8',
@@ -59,6 +67,36 @@ class CctvData extends Model
     public function getRouteKeyName()
     {
         return 'id';
+    }
+
+    public function scopeTerlihatOleh(Builder $query, ?User $user): void
+    {
+        AksesModul::saring($query, $user, 'perusahaan', ['site']);
+    }
+
+    /**
+     * URL RTSP lengkap dengan kredensial. Hanya untuk dipakai proses di server
+     * (ffmpeg), jangan dikirim ke browser.
+     */
+    public function urlRtsp(): ?string
+    {
+        $tautan = trim((string) $this->link_akses);
+        if (str_starts_with($tautan, 'rtsp://')) {
+            return $tautan;
+        }
+
+        $bagian = parse_url($tautan);
+        if (! is_array($bagian) || ! isset($bagian['host'])) {
+            return null;
+        }
+
+        return sprintf(
+            'rtsp://%s:%s@%s:%d/Streaming/Channels/101',
+            rawurlencode($this->user_name ?? 'admin'),
+            rawurlencode($this->password ?? 'admin'),
+            $bagian['host'],
+            $bagian['port'] ?? 554,
+        );
     }
 
     /**

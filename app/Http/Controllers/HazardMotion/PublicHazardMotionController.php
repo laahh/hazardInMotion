@@ -32,8 +32,6 @@ class PublicHazardMotionController extends Controller
                 'controlRoom' => $cctv->control_room ?? '',
                 'liveView' => $cctv->status ?? '',
                 'link_akses' => $cctv->link_akses ?? '',
-                'user_name' => $cctv->user_name ?? '',
-                'password' => $cctv->password ?? '',
                 'connected' => $cctv->connected ?? '',
                 'mirrored' => $cctv->mirrored ?? '',
                 'site' => $cctv->site ?? '',

@@ -8628,8 +8628,6 @@
 
         const fullname = user.fullname || 'N/A';
         const npk = user.npk || 'N/A';
-        const email = user.email || 'N/A';
-        const phone = user.phone || 'N/A';
         const gender = user.gender || 'N/A';
         const division = user.division_name || 'N/A';
         const department = user.department_name || 'N/A';
@@ -8653,8 +8651,6 @@
                     <p style="margin: 5px 0; font-size: 13px;">
                         <strong>NPK:</strong> ${npk}
                     </p>
-                    ${email !== 'N/A' ? `<p style="margin: 5px 0; font-size: 13px;"><strong>Email:</strong> ${email}</p>` : ''}
-                    ${phone !== 'N/A' ? `<p style="margin: 5px 0; font-size: 13px;"><strong>Phone:</strong> ${phone}</p>` : ''}
                     <p style="margin: 5px 0; font-size: 13px;">
                         <strong>Jenis Kelamin:</strong> ${gender === 'L' ? 'Laki-laki' : gender === 'P' ? 'Perempuan' : gender}
                     </p>

@@ -718,7 +718,7 @@
                     ${cctv.portalUsername || cctv.user_name ? `<p><strong>Username:</strong> ${cctv.portalUsername || cctv.user_name}</p>` : ''}
                     ${cctv.portalPassword || cctv.password ? `<p><strong>Password:</strong> ${cctv.portalPassword || cctv.password}</p>` : ''}
                     ${cctv.portalVerification ? `<p><strong>Verification Code:</strong> ${cctv.portalVerification}</p>` : ''}
-                    <p style="font-size: 12px; color: #666; margin-top: 12px;">Klik tautan di atas untuk membuka link pada tab baru, lalu masuk menggunakan kredensial yang disediakan.</p>
+                    <p style="font-size: 12px; color: #666; margin-top: 12px;">Klik tautan di atas untuk membuka link pada tab baru, lalu masuk dengan akun kamera. Akunnya bisa diminta ke admin CCTV.</p>
                 </div>
             `;
         }

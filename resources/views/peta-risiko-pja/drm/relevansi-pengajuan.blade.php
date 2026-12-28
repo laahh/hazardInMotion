@@ -40,7 +40,6 @@
   .rp-badge.ok { background: #e9f7ee; color: #146c34; }
   .rp-badge.err { background: #fdecef; color: #9b1c31; }
   .rp-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(171, 173, 175, .45); background: #fff; color: #2c2f31; font-size: 12.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
-  .rp-pag { padding: 14px 20px; }
 </style>
 
 @if (session('pesan'))
@@ -86,8 +85,6 @@
       </tbody>
     </table>
   </div>
-  @if ($daftar->hasPages())
-    <div class="rp-pag">{{ $daftar->links() }}</div>
-  @endif
+  @include('peta-risiko-pja.drm._halaman')
 </div>
 @endsection

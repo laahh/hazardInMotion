@@ -14,10 +14,12 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Publik — tanpa login (semua halaman view Daily Monitoring & Intervensi)
+| Semua halaman HSECM wajib login. Role-nya dicek PastikanAksesModul
+| (config/akses_modul.php): modul `hsecm`, kecuali tautan bertoken untuk PJO.
 |--------------------------------------------------------------------------
 */
-Route::prefix('hsecm')
+Route::middleware(['auth'])
+    ->prefix('hsecm')
     ->name('hsecm.')
     ->group(function (): void {
         Route::redirect('/', '/hsecm/dashboard')->name('home');
@@ -47,13 +49,15 @@ Route::prefix('hsecm')
 
 /*
 |--------------------------------------------------------------------------
-| Dilindungi auth — aksi tulis (kirim WA/email, CRUD penerima, ACC/tolak)
+| Aksi tulis (kirim WA/email, CRUD penerima, ACC/tolak)
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth'])
     ->prefix('hsecm')
     ->name('hsecm.')
     ->group(function (): void {
+        Route::get('/wa-notify/recipients/{id}', [HsecmWaNotifyController::class, 'showRecipient'])
+            ->name('wa-notify.recipients.show');
         Route::post('/wa-notify/recipients', [HsecmWaNotifyController::class, 'storeRecipient'])
             ->name('wa-notify.recipients.store');
         Route::put('/wa-notify/recipients/{id}', [HsecmWaNotifyController::class, 'updateRecipient'])

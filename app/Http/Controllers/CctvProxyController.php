@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CctvData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -12,6 +13,26 @@ use Symfony\Component\Process\Process;
 
 class CctvProxyController extends Controller
 {
+    /**
+     * Alamat RTSP: dirakit di server dari cctv_id supaya password kamera tidak lewat browser.
+     * Parameter `rtsp` lama hanya diterima untuk skema rtsp://, karena nilainya dibuka ffmpeg
+     * (tanpa batasan ini, path file lokal atau URL internal ikut bisa dibaca).
+     */
+    private function rtspDariRequest(Request $request): ?string
+    {
+        if ($request->filled('cctv_id')) {
+            return CctvData::terlihatOleh($request->user())->findOrFail((int) $request->get('cctv_id'))->urlRtsp();
+        }
+
+        $rtsp = urldecode((string) $request->get('rtsp'));
+        if ($rtsp === '') {
+            return null;
+        }
+        abort_unless(preg_match('#^rtsps?://#i', $rtsp) === 1, 422, 'Alamat stream harus rtsp://.');
+
+        return $rtsp;
+    }
+
     /**
      * Proxy untuk CCTV snapshot/image
      * Mengatasi masalah browser security dengan basic auth di URL
@@ -173,17 +194,14 @@ class CctvProxyController extends Controller
      */
     public function rtspStream(Request $request)
     {
-        $rtspUrl = $request->get('rtsp');
-        $transport = $request->get('transport', 'tcp');
+        $rtspUrl = $this->rtspDariRequest($request);
+        $transport = $request->get('transport') === 'udp' ? 'udp' : 'tcp';
         $quality = (int) $request->get('quality', 5);
         $quality = max(2, min($quality, 31));
 
         if (!$rtspUrl) {
             return response()->json(['error' => 'Missing RTSP URL'], 400);
         }
-
-        // Decode URL encoded RTSP
-        $rtspUrl = urldecode($rtspUrl);
 
         $ffmpegPath = config('services.ffmpeg.path', 'ffmpeg');
 
@@ -266,14 +284,13 @@ class CctvProxyController extends Controller
      */
     public function rtspHls(Request $request)
     {
-        $rtspUrl = $request->get('rtsp');
-        $transport = $request->get('transport', 'tcp');
+        $rtspUrl = $this->rtspDariRequest($request);
+        $transport = $request->get('transport') === 'udp' ? 'udp' : 'tcp';
 
         if (!$rtspUrl) {
             return response()->json(['error' => 'Missing RTSP URL'], 400);
         }
 
-        $rtspUrl = urldecode($rtspUrl);
         $hash = md5($rtspUrl);
         $storagePath = storage_path("app/public/hls/{$hash}");
         $playlistPath = "{$storagePath}/index.m3u8";
@@ -368,17 +385,14 @@ class CctvProxyController extends Controller
      */
     public function rtspSnapshot(Request $request)
     {
-        $rtspUrl = $request->get('rtsp');
-        $transport = $request->get('transport', 'tcp');
+        $rtspUrl = $this->rtspDariRequest($request);
+        $transport = $request->get('transport') === 'udp' ? 'udp' : 'tcp';
         $quality = (int) $request->get('quality', 5);
         $quality = max(2, min($quality, 31));
 
         if (!$rtspUrl) {
             return response()->json(['error' => 'Missing RTSP URL'], 400);
         }
-
-        // Decode URL encoded RTSP
-        $rtspUrl = urldecode($rtspUrl);
 
         $ffmpegPath = config('services.ffmpeg.path', 'ffmpeg');
 

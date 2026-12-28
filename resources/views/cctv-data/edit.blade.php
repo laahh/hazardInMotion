@@ -139,7 +139,8 @@
                         </div>
                         <div class="col-md-6">
                             <label for="password" class="form-label">Password</label>
-                            <input type="text" class="form-control" id="password" name="password" value="{{ old('password', $cctvData->password) }}">
+                            <input type="password" class="form-control" id="password" name="password" autocomplete="new-password"
+                                placeholder="{{ filled($cctvData->password) ? 'Tersimpan. Isi hanya jika ingin mengganti' : 'Belum diisi' }}">
                         </div>
                         <div class="col-md-6">
                             <label for="connected" class="form-label">Connected</label>

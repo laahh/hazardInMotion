@@ -29,3 +29,8 @@
     php_value upload_max_filesize 12M
     php_value post_max_size 16M
 </IfModule>
+
+# Kunci, dump, dan berkas konfigurasi di folder public tidak boleh terunduh.
+<FilesMatch "(?i)(^ohskaryawan\.json|\.(pem|key|ppk|p12|pfx|env|sql|bak|log))$">
+    Require all denied
+</FilesMatch>

@@ -17,7 +17,7 @@ class LiveStreamingController extends Controller
         // Get CCTV data with RTSP URLs
         $cctvList = CctvData::whereNotNull('link_akses')
             ->where('status', '!=', 'Offline')
-            ->select('id', 'nama_cctv', 'site', 'lokasi_pemasangan', 'link_akses', 'user_name', 'password', 'status', 'kondisi', 'longitude', 'latitude')
+            ->select('id', 'nama_cctv', 'site', 'lokasi_pemasangan', 'link_akses', 'status', 'kondisi', 'longitude', 'latitude')
             ->get();
 
         // Mock data for active streams (dalam implementasi nyata, ini akan diambil dari database atau session)
@@ -35,7 +35,6 @@ class LiveStreamingController extends Controller
                 'viewers' => rand(0, 50),
                 'started_at' => now()->subMinutes(rand(5, 120))->format('Y-m-d H:i:s'),
                 'duration' => $this->calculateDuration(now()->subMinutes(rand(5, 120))),
-                'rtsp_url' => $this->buildRtspUrl($cctv),
                 'link_akses' => $cctv->link_akses,
             ];
         }
@@ -114,7 +113,7 @@ class LiveStreamingController extends Controller
     {
         $cctvList = CctvData::whereNotNull('link_akses')
             ->where('status', '!=', 'Offline')
-            ->select('id', 'nama_cctv', 'site', 'lokasi_pemasangan', 'link_akses', 'user_name', 'password', 'status', 'kondisi', 'longitude', 'latitude')
+            ->select('id', 'nama_cctv', 'site', 'lokasi_pemasangan', 'link_akses', 'status', 'kondisi', 'longitude', 'latitude')
             ->get();
 
         $activeStreams = [];
@@ -131,7 +130,6 @@ class LiveStreamingController extends Controller
                 'viewers' => rand(0, 50),
                 'started_at' => now()->subMinutes(rand(5, 120))->format('Y-m-d H:i:s'),
                 'duration' => $this->calculateDuration(now()->subMinutes(rand(5, 120))),
-                'rtsp_url' => $this->buildRtspUrl($cctv),
                 'link_akses' => $cctv->link_akses,
             ];
         }
@@ -158,7 +156,6 @@ class LiveStreamingController extends Controller
                 'id' => uniqid(),
                 'cctv_id' => $cctv->id,
                 'cctv_name' => $cctv->nama_cctv,
-                'rtsp_url' => $this->buildRtspUrl($cctv),
                 'started_at' => now()->format('Y-m-d H:i:s'),
             ],
         ]);
@@ -174,37 +171,6 @@ class LiveStreamingController extends Controller
             'success' => true,
             'message' => 'Stream stopped successfully',
         ]);
-    }
-
-    /**
-     * Build RTSP URL from CCTV data
-     */
-    private function buildRtspUrl($cctv)
-    {
-        if (!$cctv->link_akses) {
-            return null;
-        }
-
-        // If link_akses is already RTSP URL, return it
-        if (strpos($cctv->link_akses, 'rtsp://') === 0) {
-            return $cctv->link_akses;
-        }
-
-        // Try to extract IP and port from link_akses
-        $parsed = parse_url($cctv->link_akses);
-        if ($parsed && isset($parsed['host'])) {
-            $ip = $parsed['host'];
-            $port = $parsed['port'] ?? 554;
-            $username = $cctv->user_name ?? 'admin';
-            $password = $cctv->password ?? 'admin';
-            
-            // Default RTSP path for HikVision
-            $path = '/Streaming/Channels/101';
-            
-            return "rtsp://{$username}:{$password}@{$ip}:{$port}{$path}";
-        }
-
-        return null;
     }
 
     /**

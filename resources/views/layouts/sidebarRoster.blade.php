@@ -99,12 +99,14 @@
           </li>
          
           <li class="menu-label">Master Data</li>
+          @if(\App\Support\Akses\AksesModul::boleh(Auth::user(), 'dop'))
           <li>
             <a href="{{ route('sistem-roster.dop.index') }}">
               <div class="parent-icon"><i class="material-icons-outlined">checklist</i></div>
               <div class="menu-title">DOP</div>
             </a>
           </li>
+          @endif
           <li>
             <a href="{{ route('sistem-roster.ikk.index') }}">
               <div class="parent-icon"><i class="material-icons-outlined">fact_check</i></div>

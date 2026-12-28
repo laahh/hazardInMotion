@@ -5,6 +5,7 @@ namespace App\Http\Controllers\SistemRoster;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SistemRoster\SistemRosterDopImportRequest;
 use App\Models\DailyOperationPlan;
+use App\Support\Akses\AksesModul;
 use App\Models\RosterPlanning;
 use App\Models\DopPicBerauCoal;
 use App\Models\DopPengawasMitraKerja;
@@ -25,6 +26,7 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -40,7 +42,7 @@ class DOPController extends Controller
         $perPage = (int) $request->get('per_page', 25);
         $perPage = in_array($perPage, [10, 25, 50, 100], true) ? $perPage : 25;
 
-        $query = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs']);
+        $query = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs'])->terlihatOleh(Auth::user());
 
         // Filter berdasarkan Site (menggunakan kolom unit_id yang berisi nilai site)
         if ($request->filled('site')) {
@@ -181,6 +183,12 @@ class DOPController extends Controller
             'pengawas_mitra_kerja.*.nama_pengawas' => ['required_with:pengawas_mitra_kerja', 'string', 'max:255'],
         ]);
 
+        abort_unless(
+            AksesModul::dalamLingkup(Auth::user(), $validated['perusahaan'] ?? null, [$validated['unit_id'] ?? null]),
+            403,
+            'DOP hanya boleh untuk perusahaan dan site Anda.'
+        );
+
         $fotoPath = null;
         if ($request->hasFile('foto_pekerjaan')) {
             $fotoFile = $request->file('foto_pekerjaan');
@@ -242,13 +250,13 @@ class DOPController extends Controller
 
     public function show($id): View
     {
-        $dop = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs'])->findOrFail($id);
+        $dop = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs'])->terlihatOleh(Auth::user())->findOrFail($id);
         return view('SistemRoster.dop.show', compact('dop'));
     }
 
     public function edit($id): View
     {
-        $dop = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs'])->findOrFail($id);
+        $dop = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs'])->terlihatOleh(Auth::user())->findOrFail($id);
         $cctvs = CctvData::select('id', 'nama_cctv', 'no_cctv', 'lokasi_pemasangan')
             ->orderBy('nama_cctv')
             ->get();
@@ -260,7 +268,7 @@ class DOPController extends Controller
 
     public function update(Request $request, $id): RedirectResponse
     {
-        $dop = DailyOperationPlan::findOrFail($id);
+        $dop = DailyOperationPlan::terlihatOleh(Auth::user())->findOrFail($id);
 
         $validated = $request->validate([
             'pekerjaan' => ['required', 'string', 'max:255'],
@@ -285,6 +293,12 @@ class DOPController extends Controller
             'pengawas_mitra_kerja.*.shift' => ['required_with:pengawas_mitra_kerja', 'string', 'max:255'],
             'pengawas_mitra_kerja.*.nama_pengawas' => ['required_with:pengawas_mitra_kerja', 'string', 'max:255'],
         ]);
+
+        abort_unless(
+            AksesModul::dalamLingkup(Auth::user(), $validated['perusahaan'] ?? null, [$validated['unit_id'] ?? null]),
+            403,
+            'DOP hanya boleh untuk perusahaan dan site Anda.'
+        );
 
         if ($request->hasFile('foto_pekerjaan')) {
             if ($dop->foto_pekerjaan) {
@@ -343,7 +357,7 @@ class DOPController extends Controller
 
     public function destroy($id): RedirectResponse
     {
-        $dop = DailyOperationPlan::findOrFail($id);
+        $dop = DailyOperationPlan::terlihatOleh(Auth::user())->findOrFail($id);
 
         if ($dop->foto_pekerjaan) {
             Storage::disk('public')->delete($dop->foto_pekerjaan);
@@ -365,7 +379,7 @@ class DOPController extends Controller
 
     public function toggleStatus($id)
     {
-        $dop = DailyOperationPlan::findOrFail($id);
+        $dop = DailyOperationPlan::terlihatOleh(Auth::user())->findOrFail($id);
         $dop->status = !$dop->status;
         $dop->save();
 
@@ -480,6 +494,9 @@ class DOPController extends Controller
 
     public function import(SistemRosterDopImportRequest $request): RedirectResponse
     {
+        // Template impor tidak punya kolom perusahaan, jadi baris tidak bisa dicek lingkupnya.
+        abort_unless(AksesModul::lingkup(Auth::user()) === null, 403, 'Impor DOP hanya untuk pengelola DOP.');
+
         try {
             $file = $request->file('excel_file');
             $spreadsheet = IOFactory::load($file->getRealPath());

@@ -48,6 +48,7 @@ Route::prefix('oase')
                 Route::get('/{event}', [OaseExecutionController::class, 'edit'])->name('edit');
                 Route::put('/{event}', [OaseExecutionController::class, 'update'])->name('update');
                 Route::get('/{event}/report', [OaseExecutionController::class, 'downloadReport'])->name('report');
+                Route::get('/{event}/laporan-pdf', [OaseExecutionController::class, 'unduhLaporanPdf'])->name('laporan-pdf');
             });
 
         Route::prefix('findings')->name('findings.')->group(function () {

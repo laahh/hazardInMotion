@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DailyOperationPlan;
+use App\Support\Akses\AksesModul;
 use App\Models\DopPicBerauCoal;
 use App\Models\DopPengawasMitraKerja;
 use App\Models\CctvData;
@@ -17,6 +18,7 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use App\Support\SpreadsheetExporter;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -30,7 +32,7 @@ class DailyOperationPlanController extends Controller
         $perPage = (int) $request->get('per_page', 25);
         $perPage = in_array($perPage, [10, 25, 50, 100], true) ? $perPage : 25;
 
-        $dops = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs'])
+        $dops = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs'])->terlihatOleh(Auth::user())
             ->orderByDesc('tanggal')
             ->orderByDesc('created_at')
             ->paginate($perPage)
@@ -77,6 +79,12 @@ class DailyOperationPlanController extends Controller
             'pengawas_mitra_kerja.*.shift' => ['required_with:pengawas_mitra_kerja', 'string', 'max:255'],
             'pengawas_mitra_kerja.*.nama_pengawas' => ['required_with:pengawas_mitra_kerja', 'string', 'max:255'],
         ]);
+
+        abort_unless(
+            AksesModul::dalamLingkup(Auth::user(), $validated['perusahaan'] ?? null, [$validated['unit_id'] ?? null]),
+            403,
+            'DOP hanya boleh untuk perusahaan dan site Anda.'
+        );
 
         // Handle file upload
         $fotoPath = null;
@@ -143,7 +151,7 @@ class DailyOperationPlanController extends Controller
      */
     public function show($id): View
     {
-        $dop = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs'])->findOrFail($id);
+        $dop = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs'])->terlihatOleh(Auth::user())->findOrFail($id);
         return view('daily-operation-plan.show', compact('dop'));
     }
 
@@ -152,7 +160,7 @@ class DailyOperationPlanController extends Controller
      */
     public function edit($id): View
     {
-        $dop = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs'])->findOrFail($id);
+        $dop = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs'])->terlihatOleh(Auth::user())->findOrFail($id);
         $cctvs = CctvData::select('id', 'nama_cctv', 'no_cctv', 'lokasi_pemasangan')
             ->orderBy('nama_cctv')
             ->get();
@@ -165,7 +173,7 @@ class DailyOperationPlanController extends Controller
      */
     public function update(Request $request, $id): RedirectResponse
     {
-        $dop = DailyOperationPlan::findOrFail($id);
+        $dop = DailyOperationPlan::terlihatOleh(Auth::user())->findOrFail($id);
 
         $validated = $request->validate([
             'pekerjaan' => ['required', 'string', 'max:255'],
@@ -190,6 +198,12 @@ class DailyOperationPlanController extends Controller
             'pengawas_mitra_kerja.*.shift' => ['required_with:pengawas_mitra_kerja', 'string', 'max:255'],
             'pengawas_mitra_kerja.*.nama_pengawas' => ['required_with:pengawas_mitra_kerja', 'string', 'max:255'],
         ]);
+
+        abort_unless(
+            AksesModul::dalamLingkup(Auth::user(), $validated['perusahaan'] ?? null, [$validated['unit_id'] ?? null]),
+            403,
+            'DOP hanya boleh untuk perusahaan dan site Anda.'
+        );
 
         // Handle file upload
         if ($request->hasFile('foto_pekerjaan')) {
@@ -258,7 +272,7 @@ class DailyOperationPlanController extends Controller
      */
     public function destroy($id): RedirectResponse
     {
-        $dop = DailyOperationPlan::findOrFail($id);
+        $dop = DailyOperationPlan::terlihatOleh(Auth::user())->findOrFail($id);
 
         // Delete photo if exists
         if ($dop->foto_pekerjaan) {
@@ -282,7 +296,7 @@ class DailyOperationPlanController extends Controller
      */
     public function toggleStatus($id)
     {
-        $dop = DailyOperationPlan::findOrFail($id);
+        $dop = DailyOperationPlan::terlihatOleh(Auth::user())->findOrFail($id);
         $dop->status = !$dop->status;
         $dop->save();
 
@@ -425,6 +439,9 @@ class DailyOperationPlanController extends Controller
      */
     public function import(Request $request): RedirectResponse
     {
+        // Template impor tidak punya kolom perusahaan, jadi baris tidak bisa dicek lingkupnya.
+        abort_unless(AksesModul::lingkup(Auth::user()) === null, 403, 'Impor DOP hanya untuk pengelola DOP.');
+
         $request->validate([
             'excel_file' => ['required', 'file', 'mimes:xlsx,xls', 'max:10240'], // Max 10MB
         ]);
@@ -621,7 +638,7 @@ class DailyOperationPlanController extends Controller
             $spreadsheet = SpreadsheetExporter::createSheetWithHeaders($headers);
             $sheet = $spreadsheet->getActiveSheet();
 
-            $dops = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs'])
+            $dops = DailyOperationPlan::with(['picBerauCoal', 'pengawasMitraKerja', 'cctvs'])->terlihatOleh(Auth::user())
                 ->orderByDesc('tanggal')
                 ->orderByDesc('created_at')
                 ->get();

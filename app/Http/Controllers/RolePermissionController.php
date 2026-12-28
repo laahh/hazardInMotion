@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Role;
 use App\Models\Permission;
 use App\Models\User;
+use App\Support\Audit\JejakAudit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
+/** Seluruh rute /role-permission hanya untuk admin (config/akses_modul.php). */
 class RolePermissionController extends Controller
 {
     /**
@@ -61,6 +63,7 @@ class RolePermissionController extends Controller
             'slug' => Str::slug($request->name),
             'description' => $request->description,
         ]);
+        JejakAudit::catat('role.diubah', ['role_id' => $role->id, 'slug' => $role->slug]);
 
         return response()->json([
             'success' => true,
@@ -76,6 +79,7 @@ class RolePermissionController extends Controller
     {
         $role = Role::findOrFail($id);
         $role->delete();
+        JejakAudit::catat('role.dihapus', ['role_id' => $role->id, 'slug' => $role->slug]);
 
         return response()->json([
             'success' => true,
@@ -175,7 +179,13 @@ class RolePermissionController extends Controller
         ]);
 
         $user = User::findOrFail($userId);
+        $sebelum = $user->roles()->pluck('slug')->all();
         $user->roles()->sync($request->role_ids);
+        JejakAudit::catat('user.role_diubah', [
+            'user_id' => $user->id,
+            'sebelum' => $sebelum,
+            'sesudah' => $user->roles()->pluck('slug')->all(),
+        ]);
 
         return response()->json([
             'success' => true,

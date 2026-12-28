@@ -16,9 +16,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class PrintableExporter
 {
     /**
+     * @param  (callable(Browsershot): mixed)|null  $atur  pengaturan tambahan, mis. ukuran kertas & margin
+     *
      * @throws \RuntimeException when Browsershot/Chrome is unavailable on this machine
      */
-    public function streamPdf(string $view, array $data, string $filename): StreamedResponse
+    public function streamPdf(string $view, array $data, string $filename, ?callable $atur = null): StreamedResponse
     {
         if (! class_exists(Browsershot::class)) {
             throw new \RuntimeException('Package spatie/browsershot belum terpasang.');
@@ -28,11 +30,14 @@ class PrintableExporter
         $tempFile = sys_get_temp_dir().DIRECTORY_SEPARATOR.'er_pdf_'.uniqid().'.pdf';
 
         try {
-            Browsershot::html($html)
+            $browsershot = Browsershot::html($html)
                 ->timeout(60)
                 ->showBackground()
-                ->waitUntilNetworkIdle()
-                ->save($tempFile);
+                ->waitUntilNetworkIdle();
+            if ($atur !== null) {
+                $atur($browsershot);
+            }
+            $browsershot->save($tempFile);
 
             if (! is_file($tempFile) || filesize($tempFile) === 0) {
                 throw new \RuntimeException('File PDF tidak terbentuk.');

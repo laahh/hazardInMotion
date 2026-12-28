@@ -158,7 +158,8 @@ final class IscMapsInterventionController extends Controller
     }
 
     /**
-     * Lookup akses (username/password) + profil pelapor by SID dari hse_automation.
+     * Lookup profil pelapor by SID dari hse_automation. Username/password tidak dikirim ke
+     * browser; IscHazardReportStoreAction mencarinya sendiri dari SID saat laporan disimpan.
      */
     public function lookupSysUser(Request $request): JsonResponse
     {
@@ -169,12 +170,15 @@ final class IscMapsInterventionController extends Controller
 
         // Prefer exact SID match (case-insensitive).
         $exact = $this->sysUsers->findBySid($q);
-        $results = $exact !== null ? [$exact] : $this->sysUsers->search($q);
+        $results = array_map(
+            static fn (array $user): array => array_diff_key($user, ['username' => 1, 'password' => 1]),
+            $exact !== null ? [$exact] : $this->sysUsers->search($q),
+        );
 
         return response()->json([
             'success' => true,
             'results' => $results,
-            'user' => $exact ?? ($results[0] ?? null),
+            'user' => $results[0] ?? null,
             'source' => 'bcbeats.bep_vw_karyawan_sysuser_user_role',
         ]);
     }

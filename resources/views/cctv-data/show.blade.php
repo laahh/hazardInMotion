@@ -141,7 +141,7 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label fw-bold">User Name</label>
-                        <p class="mb-0">{{ $cctvData->user_name ?? '-' }}</p>
+                        <p class="mb-0">{{ $cctvData->user_name ? '••••••••' : '-' }}</p>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label fw-bold">Password</label>

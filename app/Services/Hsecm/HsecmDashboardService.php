@@ -1866,6 +1866,17 @@ class HsecmDashboardService
         ];
     }
 
+    /**
+     * Kolom dari daftar yang memang ditampilkan dataset ini.
+     *
+     * @param  list<string>  $kolom
+     * @return list<string>
+     */
+    public function kolomDataset(string $datasetKey, array $kolom): array
+    {
+        return array_values(array_intersect($kolom, array_keys(self::DATASETS[$datasetKey]['columns'] ?? [])));
+    }
+
     public function datasetExists(string $datasetKey): bool
     {
         return isset(self::DATASETS[$datasetKey]) && $this->isDatasetVisible($datasetKey);
@@ -2256,7 +2267,7 @@ class HsecmDashboardService
         $sortDesc = $sortDir === 'desc';
 
         // Hanya izinkan sort berdasarkan kolom yang memang ada di dataset ini.
-        $allowedSortColumns = array_keys($meta['columns']);
+        $allowedSortColumns = array_diff(array_keys($meta['columns']), $filters['kolom_tertutup'] ?? []);
         if ($sortBy !== '' && in_array($sortBy, $allowedSortColumns, true)) {
             $filtered = $this->filteredRows($datasetKey, $filters)
                 ->sortBy(
@@ -2768,7 +2779,7 @@ class HsecmDashboardService
             if (($filters['q'] ?? '') !== '') {
                 $q = Str::lower($filters['q']);
                 $matched = false;
-                foreach (array_keys($meta['columns']) as $column) {
+                foreach (array_diff(array_keys($meta['columns']), $filters['kolom_tertutup'] ?? []) as $column) {
                     $hay = Str::lower((string) ($row[$column] ?? ''));
                     if ($hay !== '' && str_contains($hay, $q)) {
                         $matched = true;

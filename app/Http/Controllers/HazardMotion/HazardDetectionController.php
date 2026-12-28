@@ -45,8 +45,6 @@ class HazardDetectionController extends Controller
                 'link_akses' => $cctv->link_akses ?? null,
                 'externalUrl' => $cctv->link_akses ?? null,
                 'rtsp_url' => null, // Will be built if needed
-                'user_name' => $cctv->user_name ?? null,
-                'password' => $cctv->password ?? null,
                 'ip' => null, // Not in current schema
                 'port' => null,
                 'channel' => null,
@@ -234,8 +232,6 @@ class HazardDetectionController extends Controller
                 'link_akses' => $cctv->link_akses ?? null,
                 'externalUrl' => $cctv->link_akses ?? null,
                 'rtsp_url' => null,
-                'user_name' => $cctv->user_name ?? null,
-                'password' => $cctv->password ?? null,
                 'ip' => null,
                 'port' => null,
                 'channel' => null,
@@ -482,8 +478,6 @@ class HazardDetectionController extends Controller
                 'link_akses' => $cctv->link_akses ?? null,
                 'externalUrl' => $cctv->link_akses ?? null,
                 'rtsp_url' => null,
-                'user_name' => $cctv->user_name ?? null,
-                'password' => $cctv->password ?? null,
                 'brand' => $this->extractBrandFromTipe($cctv->tipe_cctv ?? ''),
                 'tipe_cctv' => $cctv->tipe_cctv ?? null,
                 'fungsi_cctv' => $cctv->fungsi_cctv ?? null,

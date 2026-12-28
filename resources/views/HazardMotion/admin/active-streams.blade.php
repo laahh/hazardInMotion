@@ -350,8 +350,8 @@
             @foreach($activeStreams as $stream)
             <div class="stream-card streaming" data-site="{{ $stream['site'] }}" data-quality="{{ $stream['quality'] }}" data-name="{{ strtolower($stream['cctv_name']) }}">
                 <div class="stream-preview" id="preview-{{ $stream['id'] }}">
-                    @if($stream['rtsp_url'])
-                        <img src="{{ route('cctv-proxy-rtsp') }}?rtsp={{ urlencode($stream['rtsp_url']) }}&transport=tcp" 
+                    @if($stream['link_akses'])
+                        <img src="{{ route('cctv-proxy-rtsp') }}?cctv_id={{ $stream['cctv_id'] }}&transport=tcp" 
                              alt="{{ $stream['cctv_name'] }}"
                              onerror="handleStreamError(this, {{ $stream['id'] }}, '{{ $stream['link_akses'] }}')">
                     @else

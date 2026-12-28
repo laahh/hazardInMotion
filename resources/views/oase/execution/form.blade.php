@@ -203,6 +203,9 @@
         <div class="col-sm-4 d-flex flex-wrap gap-2 justify-content-sm-end mt-3 mt-sm-0">
             <a href="{{ route('oase.execution.index') }}" class="btn btn-outline-secondary oase-pill-btn">&larr; Execution Tracker</a>
             @if($event->actual_date !== null)
+            <a href="{{ route('oase.execution.laporan-pdf', $event) }}" target="_blank" rel="noopener" class="btn oase-pill-btn oase-pill-btn--accent">
+                <i data-feather="file-text"></i> Unduh PDF
+            </a>
             <a href="{{ route('oase.execution.report', $event) }}" class="btn oase-pill-btn oase-pill-btn--accent">
                 <i data-feather="download"></i> Unduh Excel
             </a>

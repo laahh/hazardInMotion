@@ -106,7 +106,8 @@ Route::prefix('pnc-monitoring')
     ->name('pnc-monitoring.')
     ->group(base_path('routes/PncMonitoring/pnc-monitoring.php'));
 
-Auth::routes();
+// Akun dibuat admin lewat /user-management; pendaftaran mandiri ditutup.
+Auth::routes(['register' => false]);
 
 // URL salah setelah login: /login/maps (dst.) → arahkan ke path yang benar (/maps).
 Route::get('/login/{path}', static function (string $path) {
@@ -141,7 +142,7 @@ Route::get('/dopmikk/dopm/dashboard/screenshot', function (\Illuminate\Http\Requ
     return app(\App\Http\Controllers\DOPMIKK\DOPMController::class)->dashboard($request);
 })->name('dopm.dashboard.screenshot');
 
-// HSECM: halaman view publik; aksi tulis (kirim/ACC) tetap auth di file route
+// HSECM: wajib login + role, dijaga config/akses_modul.php
 require __DIR__ . '/Hsecm/hsecm.php';
 
 // ISC MOI immersive site: publik, tanpa login
@@ -1159,7 +1160,6 @@ Route::middleware(['auth', 'evaluasi-well.mitra-only'])->group(function () {
     require __DIR__ . '/MonitoringSafetyEngineering/monitoring-safety-engineering.php';
     require __DIR__ . '/EvaluasiWell/evaluasi-well.php';
     require __DIR__ . '/OhsScoreCard/ohs-score-card.php';
-    require __DIR__ . '/Besigma/besigma.php';
     require __DIR__ . '/Isc/isc.php';
     require __DIR__ . '/MonitoringOhsDivisi/monitoring-ohs-divisi.php';
     require __DIR__ . '/DwhRedshift/dwh-redshift.php';

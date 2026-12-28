@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Audit\JejakAudit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -10,6 +11,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
+/** Seluruh rute /user-management hanya untuk admin (config/akses_modul.php). */
 class UserManagementController extends Controller
 {
     /**
@@ -48,12 +50,13 @@ class UserManagementController extends Controller
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ]);
 
-        User::create([
+        $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
             'role' => $request->role ?? 'user',
             'password' => Hash::make($request->password),
         ]);
+        JejakAudit::catat('user.dibuat', ['user_id' => $user->id, 'email' => $user->email, 'role' => $user->role]);
 
         return redirect()
             ->route('user-management.index')
@@ -100,7 +103,14 @@ class UserManagementController extends Controller
             $data['password'] = Hash::make($request->password);
         }
 
+        $sebelum = $user->only(['name', 'email', 'role']);
         $user->update($data);
+        JejakAudit::catat('user.diubah', [
+            'user_id' => $user->id,
+            'sebelum' => $sebelum,
+            'sesudah' => $user->only(['name', 'email', 'role']),
+            'ganti_password' => isset($data['password']),
+        ]);
 
         return redirect()
             ->route('user-management.index')
@@ -114,6 +124,7 @@ class UserManagementController extends Controller
     {
         $user = User::findOrFail($id);
         $user->delete();
+        JejakAudit::catat('user.dihapus', ['user_id' => $user->id, 'email' => $user->email, 'role' => $user->role]);
         return redirect()
             ->route('user-management.index')
             ->with('success', 'User berhasil dihapus.');
@@ -255,12 +266,13 @@ class UserManagementController extends Controller
             }
 
             try {
-                User::create([
+                $user = User::create([
                     'name' => $name,
                     'email' => $email,
                     'role' => $role,
                     'password' => Hash::make($password),
                 ]);
+                JejakAudit::catat('user.diimpor', ['user_id' => $user->id, 'email' => $email, 'role' => $role]);
                 $created++;
             } catch (\Throwable $e) {
                 $errors[] = "Baris " . ($i + 1) . ": " . $e->getMessage();
