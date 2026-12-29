@@ -21,7 +21,7 @@ PG_SSH_HOST=127.0.0.1
 PG_SSH_LOCAL_PORT=5433
 PG_SSH_DATABASE=hse_automation
 PG_SSH_USER=safety_evaluator_2
-PG_SSH_PASSWORD=safety123
+PG_SSH_PASSWORD=<isi-dari-secrets-manager>
 ```
 
 ### 2. SSH Client Requirements

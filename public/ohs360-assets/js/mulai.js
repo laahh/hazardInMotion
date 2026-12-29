@@ -27,7 +27,7 @@
 
   function filter() {
     const opsi = (v, t, dipilih) => `<option value="${esc(v)}" ${dipilih ? 'selected' : ''}>${esc(t)}</option>`;
-    const pilih = (k, label, isiOpsi) => `<select class="form-select form-select-sm bg-base border o-filter ${state[k] !== O.BAWAAN[k] ? 'terpakai' : ''}" data-filter="${k}" aria-label="${label}">${isiOpsi}</select>`;
+    const pilih = (k, label, isiOpsi) => `<select class="form-select form-select-sm o-filter ${state[k] !== O.BAWAAN[k] ? 'terpakai' : ''}" data-filter="${k}" aria-label="${label}">${isiOpsi}</select>`;
     const mitra = [...new Set(O.unit({ site: state.site }).map((u) => data.unit[u].mitra))];
     const terpakai = FILTER.some((k) => state[k] !== O.BAWAAN[k] && !(k === 'dept' && state.sudut === 'departemen'));
     return `<div class="d-flex flex-wrap align-items-center gap-2">
@@ -39,9 +39,8 @@
   }
 
   function tandaiMenu() {
-    document.querySelectorAll('#sidebar-menu .active-page, #sidebar-menu .open, #sidebar-menu .show').forEach((el) => el.classList.remove('active-page', 'open', 'show'));
-    document.querySelectorAll('#sidebar-menu [data-menu]').forEach((a) => {
-      if (JSON.parse(a.dataset.menu).sudut === state.sudut) a.classList.add('active-page');
+    document.querySelectorAll('#menu-sudut [data-menu]').forEach((a) => {
+      if (JSON.parse(a.dataset.menu).sudut === state.sudut) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
   }
 
@@ -52,9 +51,10 @@
     const m = data.minggu[state.minggu];
     const h = O.dipegang().length === 0 ? { judul: O.dept(state.dept).nama, isi: O.kartu({ isi: `<p>${esc(O.dept(state.dept).nama)} belum punya indikator di katalog.</p><button type="button" class="o-taut" ${O.ke({ sudut: 'departemen', dept: '' })}>Lihat semua departemen</button>` }) }
       : !O.unit().length ? { judul: 'Tidak ada unit pada filter ini', isi: O.kartu({ isi: '<p class="mb-0">Mitra tersebut tidak bekerja di site yang dipilih. Hapus filter site atau mitra.</p>' }) } : O.halaman[state.sudut]();
-    isi.innerHTML = `<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-24">
-        <div><h1 class="o-halaman mb-0">${esc(h.judul)}</h1><p class="mb-0 text-sm">${h.sub ?? `Week ${m.label.slice(1)}, ${m.rentang} 2026`}</p></div>
-        <div class="d-flex flex-wrap align-items-center gap-3">${h.kanan ?? ''}${filter()}</div></div>${h.isi}`;
+    isi.innerHTML = `<header class="o-sampul"><div class="o-lebar">
+        <h1>${esc(h.judul)}</h1><p class="o-sampul-waktu">${h.sub ?? `Week ${m.label.slice(1)}, ${m.rentang} 2026`}</p>
+        ${h.simpulan ? `<p class="o-simpulan">${h.simpulan}</p>` : ''}
+        <div class="o-alat">${h.kanan ?? ''}${filter()}</div></div></header><div class="o-lebar o-badan">${h.isi}</div>`;
     O.pasangGrafik();
     tandaiMenu();
     document.title = `${h.judul} | OHS 360`;
@@ -73,10 +73,11 @@
     if (pindah) { scrollTo(0, 0); isi.focus({ preventScroll: true }); } else if (gantiLangkah) keRantai();
   }
 
-  /** Dari tombol "Lanjut" di bawah, kembali ke rantai supaya langkah barunya terbaca dari atas. */
+  /** Dari tombol "Lanjut" di bawah, kembali ke papan supaya langkah barunya terbaca dari atas. */
   function keRantai() {
-    const rantai = isi.querySelector('.o-rantai');
-    if (rantai && rantai.getBoundingClientRect().top < 80) scrollTo(0, 0);
+    const papan = isi.querySelector('.o-papan');
+    // Bilah atas menempel, jadi papan dianggap tertutup sebelum mencapai tepi layar.
+    if (papan?.getBoundingClientRect().top < parseFloat(getComputedStyle(papan).scrollMarginTop)) papan.scrollIntoView();
     isi.querySelector('.o-langkah.aktif')?.focus({ preventScroll: true });
   }
 
@@ -101,11 +102,10 @@
   document.addEventListener('change', (e) => { const k = e.target.dataset?.filter; if (k) ke({ [k]: k === 'minggu' ? Number(e.target.value) : e.target.value }); });
   document.addEventListener('input', (e) => { const id = e.target.dataset?.cariTabel; if (id) O.ubahTabel(id, { kata: e.target.value.trim(), semua: false }); });
 
-  /* Menu samping: pindah tanpa memuat ulang. Dipasang langsung agar submenu template tidak ikut menutup. */
+  /* Menu sudut pandang: pindah tanpa memuat ulang. */
   document.querySelectorAll('[data-menu]').forEach((a) => a.addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-    e.preventDefault(); e.stopPropagation();
-    document.querySelector('.sidebar').classList.remove('sidebar-open'); document.body.classList.remove('overlay-active');
+    e.preventDefault();
     ke(JSON.parse(a.dataset.menu));
   }));
 
@@ -130,5 +130,5 @@
 
   document.querySelector('[data-theme-toggle]').addEventListener('click', () => setTimeout(gambar));
   addEventListener('popstate', () => { O.rincian.tutup(); bacaAlamat(); gambar(); });
-  document.addEventListener('DOMContentLoaded', () => { bacaAlamat(); gambar(); setTimeout(tandaiMenu, 50); });
+  document.addEventListener('DOMContentLoaded', () => { bacaAlamat(); gambar(); });
 })();

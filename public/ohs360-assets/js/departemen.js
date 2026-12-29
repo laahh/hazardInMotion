@@ -5,32 +5,30 @@
   /** Tanpa departemen terpilih: siapa memegang langkah mana. */
   function semua() {
     const u = O.unit();
-    const sel = (d, l) => {
-      const k = O.ukurLangkah(l.kode, u, { kodeDept: d.kode });
-      if (!k.semua.length) return '<td class="o-sel"><span class="o-kosong">–</span></td>';
-      const teks = k.dinilai.length ? `${k.dinilai.length - k.bawah.length}/${k.dinilai.length}` : `${k.semua.length}`;
-      const arti = k.dinilai.length ? `${k.dinilai.length - k.bawah.length} dari ${k.dinilai.length} indikator sesuai target` : `${k.semua.length} indikator tanpa target`;
-      return `<td class="o-sel" data-kolom="${esc(l.nama)}"><button type="button" class="o-${O.jenisLencana(k.status)}" title="${arti}" aria-label="${d.kode}, ${esc(l.nama)}: ${arti}" ${O.ke({ dept: d.kode, langkah: l.kode })}>${teks}</button></td>`;
+    const baris = data.departemen.map((d) => {
+      const ukur = Object.fromEntries(data.langkah.map((l) => [l.kode, O.ukurLangkah(l.kode, u, { kodeDept: d.kode })]));
+      return { nama: d.kode, sub: d.nama === d.kode ? '' : d.nama, ubah: { dept: d.kode }, bocor: O.jumlah(Object.values(ukur).map((k) => k.bawah.length)),
+        sel: (kode) => { const k = ukur[kode]; return k.semua.length ? { ...O.petakRasio(k), ubah: { dept: d.kode, langkah: kode } } : null; } };
+    });
+    const baca = (kode) => { const k = O.ukurLangkah(kode, u, { kodeDept: '' }); return { angka: O.rasio(k), ket: 'indikator sesuai target', visual: O.sisir(k.rinci), catatan: O.artiUkur(k), status: O.nada(k) }; };
+    const bermasalah = baris.filter((b) => b.bocor); const puncak = [...bermasalah].sort((a, b) => b.bocor - a.bocor)[0];
+    return {
+      judul: 'Semua departemen',
+      simpulan: puncak ? `<b>${bermasalah.length} dari ${baris.length} departemen</b> punya indikator di bawah target. Terbanyak di <b>${puncak.nama}</b>, ${puncak.bocor} indikator.` : 'Semua indikator yang dinilai sesuai target.',
+      isi: O.papan({ kepala: 'Semua departemen', baca, baris, legenda: O.legenda(true) })
+        + O.isiLangkah(O.tabelIndikator(O.indikatorLangkah(O.langkahAktif()), u)),
     };
-    const baris = data.departemen.map((d) => `<tr><th scope="row"><button type="button" class="o-taut" ${O.ke({ dept: d.kode })}>${d.kode}</button>${d.nama === d.kode ? '' : `<span class="o-sub">${esc(d.nama)}</span>`}</th>${data.langkah.map((l) => sel(d, l)).join('')}</tr>`).join('');
-    return { judul: 'Semua departemen', isi: O.kartu({
-      judul: 'Siapa memegang langkah mana', kanan: '<span class="o-legenda">Indikator sesuai target dari yang dinilai. Abu-abu: belum ada target</span>',
-      isi: `<table class="table bordered-table o-tabel o-matriks-langkah mb-0"><thead><tr><th scope="col">Departemen</th>${data.langkah.map((l, n) => `<th scope="col" class="text-center">${n + 1}. ${esc(l.nama)}</th>`).join('')}</tr></thead><tbody>${baris}</tbody></table>`,
-    }) };
   }
 
   /** Semua indikator departemen pada langkah ini, dikelompokkan per program. */
   function program(kode, u) {
     const daftar = O.indikatorLangkah(kode); const nama = [...new Set(daftar.map((i) => i.program))];
-    const baris = (i) => {
-      const t = O.titik(i);
-      return `<tr><td>${O.taut(esc(i.nama), `indikator|${i.kode}`)}<span class="o-sub">${O.target(i) ? `Target ${O.target(i)}` : 'Belum ada target'}</span></td>
-        <td><span class="d-block mb-4 text-nowrap"><span class="fw-semibold text-primary-light">${O.format(i, O.nilai(i, t, u))}</span> ${O.delta(O.perubahan(i, t, u))}</span>${O.lencanaStatus(O.status(i, t, u))}</td>
-        <td class="d-none d-xl-table-cell">${O.percik(data.minggu.map((_, n) => O.nilai(i, n, u)))}</td>
+    const baris = (i) => `<tr><td>${O.taut(esc(i.nama), `indikator|${i.kode}`)}<span class="o-sub">${esc(O.terlemah(i))}</span></td>
+        <td class="o-kolom-nilai">${O.nilaiTarget(i, u)}</td>
+        <td class="d-none d-lg-table-cell">${O.percik((i.periode === 'bulan' ? data.bulan : data.minggu).map((_, t) => O.nilai(i, t, u)))}</td>
         <td class="o-kolom-siapa">${O.siapa(i)}</td></tr>`;
-    };
-    return `<table class="table bordered-table o-tabel o-tabel-program mb-0"><thead><tr><th scope="col">Indikator</th><th scope="col">Nilai</th><th scope="col" class="d-none d-xl-table-cell">8 periode</th><th scope="col" class="o-kolom-siapa">Siapa menindak</th></tr></thead>
-      <tbody>${nama.map((n) => `<tr class="o-kelompok"><th scope="colgroup" colspan="4">${esc(n)}</th></tr>${daftar.filter((i) => i.program === n).map(baris).join('')}`).join('')}</tbody></table>`;
+    return `<table class="table o-tabel o-tabel-program mb-0"><thead><tr><th scope="col">Indikator</th><th scope="col" class="o-kolom-nilai">Nilai</th><th scope="col" class="d-none d-lg-table-cell">8 periode</th><th scope="col" class="o-kolom-siapa">Siapa menindak</th></tr></thead>
+      ${nama.map((n) => `<tbody><tr class="o-kelompok"><th scope="colgroup" colspan="4">${esc(n)}</th></tr>${daftar.filter((i) => i.program === n).map(baris).join('')}</tbody>`).join('')}</table>`;
   }
 
   /** Indikator departemen lain yang ikut dipengaruhi departemen ini. */
@@ -39,13 +37,20 @@
     return `<div class="mt-24">${O.kartu({ judul: 'Indikator departemen lain yang kami dukung', isi: O.tabelIndikator(d.mendukung.map((k) => data.indikator[k]), O.unit(), { denganLangkah: true }) })}</div>`;
   }
 
+  function simpulan(u) {
+    const ukur = O.dipegang().map((k) => O.ukurLangkah(k, u)); const dinilai = O.jumlah(ukur.map((k) => k.dinilai.length)); const bawah = O.jumlah(ukur.map((k) => k.bawah.length));
+    if (!dinilai) return 'Indikator departemen ini belum punya target.';
+    const x = O.palingBocor(u);
+    return `<b>${dinilai - bawah} dari ${dinilai} indikator</b> sesuai target.${x && ukur.length > 1 ? ` Paling bocor di <b>${esc(x.l.nama)}</b>.` : ''}`;
+  }
+
   O.halaman.departemen = () => {
     if (!state.dept) return semua();
-    const d = O.dept(state.dept); const kode = O.langkahAktif();
+    const d = O.dept(state.dept); const u = O.unit();
     return {
-      judul: d.nama,
-      kanan: `<button type="button" class="o-taut text-sm" ${O.ke({ dept: '' })}>Semua departemen</button>`,
-      isi: O.rantai(O.bacaMingguan) + O.isiLangkah(O.duaKolom(O.diMana(O.bacaLokasi), program(kode, O.unit()))) + mendukung(d),
+      judul: d.nama, simpulan: simpulan(u),
+      kanan: `<button type="button" class="o-taut" ${O.ke({ dept: '' })}><i class="ri-arrow-left-line"></i> Semua departemen</button>`,
+      isi: O.papanMingguan() + O.isiLangkah(program(O.langkahAktif(), u)) + mendukung(d),
     };
   };
 })();

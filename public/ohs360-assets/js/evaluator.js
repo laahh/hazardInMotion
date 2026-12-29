@@ -3,7 +3,7 @@
   const { data, state, esc, angka } = O;
   const KELAS = { baik: 'o-baik', perhatian: 'o-perhatian', kritis: 'o-kritis' };
   const JARAK = 4; // minggu pembanding pada rantai
-  const bagian = (judul, isi, kanan = '') => `<div class="o-bagian"><div class="d-flex flex-wrap justify-content-between gap-2"><h3 class="o-judul-kecil">${judul}</h3>${kanan}</div>${isi}</div>`;
+  const bagian = (judul, isi, kanan = '') => `<div class="o-bagian"><div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2"><h3 class="o-judul-kecil">${judul}</h3>${kanan}</div>${isi}</div>`;
 
   /** Persentase pasangan indikator dan unit yang memenuhi target. */
   function capaian(kode, minggu, u = O.unit()) {
@@ -11,11 +11,28 @@
     return skor.length ? Math.round((skor.filter((s) => s >= 4).length / skor.length) * 100) : null;
   }
 
+  /** Capaian minggu ini dan selisihnya dari empat minggu sebelumnya. */
+  function gerak(kode, u = O.unit()) {
+    const awal = Math.max(0, state.minggu - JARAK); const kini = capaian(kode, state.minggu, u); const lalu = capaian(kode, awal, u);
+    return { kini, beda: kini === null || lalu === null ? 0 : kini - lalu, sejak: data.minggu[awal].label };
+  }
+  const arti = ({ beda, sejak }) => (beda ? `${beda > 0 ? 'Naik' : 'Turun'} ${Math.abs(beda)} poin dari ${sejak}` : `Sama dengan ${sejak}`);
+  const panah = ({ beda }) => (beda ? O.delta({ beda, membaik: beda > 0 }) : '');
   function baca(kode) {
-    const kini = capaian(kode, state.minggu); const awal = Math.max(0, state.minggu - JARAK); const lalu = capaian(kode, awal);
-    if (kini === null) return { angka: '–', ket: 'belum ada target', lencana: 'Tidak dinilai', status: 'netral' };
-    const beda = lalu === null ? 0 : kini - lalu;
-    return { angka: `${kini}%`, ket: 'capaian target', lencana: beda ? `${beda > 0 ? 'Naik' : 'Turun'} ${Math.abs(beda)} dari ${data.minggu[awal].label}` : `Sama dengan ${data.minggu[awal].label}`, status: beda > 0 ? 'baik' : beda < 0 ? 'kritis' : 'netral' };
+    const g = gerak(kode);
+    if (g.kini === null) return { angka: '–', ket: 'belum ada target', catatan: 'Tidak dinilai', status: 'netral' };
+    return { angka: `${g.kini}%`, ubah: panah(g), ket: 'capaian target', visual: O.batang(g.kini, 'utama'), catatan: arti(g), status: g.beda < 0 ? 'kritis' : g.beda > 0 ? 'baik' : 'netral' };
+  }
+  function petak(u, kode) {
+    const g = gerak(kode, u);
+    return g.kini === null ? null : { angka: `${g.kini}%`, visual: `${O.batang(g.kini, 'utama')}<span class="o-petak-ubah">${panah(g)}</span>`, arti: `capaian target, ${arti(g).toLowerCase()}` };
+  }
+  const urut = (u) => -(O.rata(O.dipegang().map((k) => capaian(k, state.minggu, u)).filter((v) => v !== null)) ?? 999);
+  function simpulan() {
+    const semua = O.dipegang().map((k) => gerak(k)).filter((g) => g.kini !== null);
+    if (!semua.length) return 'Belum ada target yang bisa dinilai pada filter ini.';
+    const [naik, turun] = [semua.filter((g) => g.beda > 0).length, semua.filter((g) => g.beda < 0).length];
+    return `Sejak ${semua[0].sejak}, capaian target <b>naik di ${naik} langkah</b> dan <b>turun di ${turun} langkah</b>.`;
   }
 
   /* ---------- Leading di atas, insiden di bawah, minggu yang sama sejajar ---------- */
@@ -25,7 +42,7 @@
     const atas = seri.some((v) => v !== null)
       ? `<p class="o-label-grafik">Capaian target</p>${O.grafikBatang({ nama: 'Capaian target', label: minggu, nilai: seri, tulis: (v) => `${v}%`, denganLabel: false })}`
       : '<p>Belum ada target pada langkah ini.</p>';
-    return bagian('Capaian langkah ini dan jumlah insiden per minggu', `${atas}<p class="o-label-grafik">Insiden diinvestigasi</p>${O.grafikBatang({ nama: 'Insiden', label: minggu, nilai: minggu.map((_, m) => O.insiden(m, u).length), warnaBatang: '--danger-600' })}`, O.taut('Daftar insiden', 'insiden|'));
+    return bagian('Capaian langkah ini dan jumlah insiden per minggu', `${atas}<p class="o-label-grafik">Insiden diinvestigasi</p>${O.grafikBatang({ nama: 'Insiden', label: minggu, nilai: minggu.map((_, m) => O.insiden(m, u).length), warnaBatang: '--o-isi-kritis' })}`, O.taut('Daftar insiden', 'insiden|'));
   }
 
   /* ---------- Nilai per indikator dan site ---------- */
@@ -39,7 +56,7 @@
     };
     const isi = baris.map(({ i, s }) => `<tr><th scope="row">${O.taut(esc(i.nama), `indikator|${i.kode}`)}<span class="o-sub">${i.dept}, ${i.asal === 'score_card' ? 'Score Card' : 'mingguan'}${O.target(i) ? `, target ${O.target(i)}` : ', tanpa target'}</span></th>
       <td class="text-end"><span class="fw-semibold text-primary-light">${s === null ? '–' : angka(s, 1)}</span></td>${kolom.map(([, unit]) => sel(i, unit)).join('')}</tr>`).join('');
-    return bagian('Nilai per indikator dan site, terendah dulu', `<table class="table bordered-table o-tabel o-matriks o-matriks-sc mb-0"><thead><tr><th scope="col">Indikator</th><th scope="col" class="text-end" title="Skala 1 sampai 4">Nilai</th>${kolom.map(([s]) => `<th scope="col" class="text-center o-kolom-site">${s}</th>`).join('')}</tr></thead><tbody>${isi}</tbody></table>`,
+    return bagian('Nilai per indikator dan site, terendah dulu', `<table class="table o-tabel o-matriks o-matriks-sc mb-0"><thead><tr><th scope="col">Indikator</th><th scope="col" class="text-end" title="Skala 1 sampai 4">Nilai</th>${kolom.map(([s]) => `<th scope="col" class="text-center o-kolom-site">${s}</th>`).join('')}</tr></thead><tbody>${isi}</tbody></table>`,
       '<span class="o-legenda"><span class="o-kotak o-kritis"></span>Nilai 1 <span class="o-kotak o-perhatian"></span>Nilai 2–3 <span class="o-kotak o-baik"></span>Nilai 4</span>');
   }
 
@@ -67,7 +84,7 @@
 
   /* ---------- Bahasan khusus per langkah ---------- */
   const jamTidur = () => bagian('Gagal PVT menurut jam tidur, semua site', O.grafikBatang({
-    nama: 'Gagal PVT', label: ['< 5 jam', '5–6 jam', '6–7 jam', '7–8 jam', '> 8 jam'], nilai: data.jamTidur.map((x) => x.gagal), tinggi: 220, tulis: (v) => `${angka(v, 1)}%`,
+    nama: 'Gagal PVT', label: ['< 5 jam', '5–6 jam', '6–7 jam', '7–8 jam', '> 8 jam'], nilai: data.jamTidur.map((x) => x.gagal), tinggi: 330, tulis: (v) => `${angka(v, 1)}%`,
   }));
 
   function mutuLaporan(u) {
@@ -77,7 +94,7 @@
       return `<tr><th scope="row">${esc(k.nama)}<span class="o-sub">${k.arah === 'naik' ? 'Makin tinggi makin baik' : 'Makin rendah makin baik'}</span></th>
         <td><span class="o-hadir">${O.batang((safety / max) * 100, 'utama')}<span>${f(k, safety)}</span></span></td><td><span class="o-hadir">${O.batang((lain / max) * 100, 'netral')}<span>${f(k, lain)}</span></span></td></tr>`;
     }).join('');
-    return bagian('Mutu laporan pengawas safety dan non-safety', `<table class="table bordered-table o-tabel o-rapat mb-0"><thead><tr><th scope="col">Ukuran</th><th scope="col">Safety</th><th scope="col">Non-safety</th></tr></thead><tbody>${isi}</tbody></table>`);
+    return bagian('Mutu laporan pengawas safety dan non-safety', `<table class="table o-tabel o-rapat mb-0"><thead><tr><th scope="col">Ukuran</th><th scope="col">Safety</th><th scope="col">Non-safety</th></tr></thead><tbody>${isi}</tbody></table>`);
   }
 
   function investigasi(u) {
@@ -95,7 +112,9 @@
     return {
       judul: 'Evaluasi program', sub: `${data.minggu[0].label} sampai ${data.minggu[state.minggu].label}, 2026`,
       kanan: sc === null ? '' : O.taut(`Score Card ${angka(sc, 2)} dari 4`, 'scorecard'),
-      isi: O.rantai(baca) + O.isiLangkah(`<div class="o-tumpuk-bagian">${banding(kode, u)}${matriks(kode, u)}${hasil(kode, u)}${KHUSUS[kode]?.(u) ?? ''}</div>`),
+      simpulan: simpulan(),
+      isi: O.papan({ ...O.lingkup(), baca, baris: O.barisLokasi(petak, urut), legenda: '<span>Persentase indikator yang memenuhi target. Panah: perubahan dalam empat minggu</span>' })
+        + O.isiLangkah(`<div class="o-tumpuk-bagian"><div class="o-dua o-dua-sama">${banding(kode, u)}<div>${KHUSUS[kode]?.(u) ?? hasil(kode, u)}</div></div>${matriks(kode, u)}${KHUSUS[kode] ? hasil(kode, u) : ''}</div>`),
     };
   };
 })();

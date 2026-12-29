@@ -17,13 +17,11 @@
 </head>
 <body>
 
-@include('ohs-360.partials.sidebar')
-
 <main class="dashboard-main">
     @include('ohs-360.partials.navbar')
 
-    <div class="dashboard-main-body" id="isi" tabindex="-1" data-sudut-awal="{{ $sudut }}" data-url="{{ url('/ohs-360') }}">
-        <p class="mb-0">Memuat…</p>
+    <div id="isi" style="--foto: url('{{ asset('images/portal/ohs-hero.jpg') }}')" tabindex="-1" data-sudut-awal="{{ $sudut }}" data-url="{{ url('/ohs-360') }}">
+        <p class="p-24 mb-0">Memuat…</p>
         <noscript>Halaman ini memerlukan JavaScript.</noscript>
     </div>
 </main>

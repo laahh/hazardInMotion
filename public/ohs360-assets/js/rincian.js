@@ -138,7 +138,7 @@
           ['diawasi', `${o.sap} laporan SAP minggu ini`],
           ['temuan', o.banned ? O.lencana('Banned', 'kritis') : 'Tidak banned'],
         ].map(([k, v]) => `<li><b>${O.nomorLangkah(k)}. ${esc(O.langkah(k).nama)}</b><span>${v}</span></li>`).join('')}</ol>
-          ${bagian('Roster dan tap 7 hari', `<table class="table bordered-table o-tabel o-pekan mb-0"><tbody><tr>${pekan}</tr></tbody></table>`)}
+          ${bagian('Roster dan tap 7 hari', `<table class="table o-tabel o-pekan mb-0"><tbody><tr>${pekan}</tr></tbody></table>`)}
           ${bagian('Tindakan', tabelTindakan(data.tindakan.filter((x) => x.objek === o.sid && x.status !== 'selesai')))}`,
       };
     },

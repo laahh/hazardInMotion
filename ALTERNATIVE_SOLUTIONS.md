@@ -22,7 +22,7 @@ DB_HOST=postgresql-olap-bc-production.cgehsbzl48r0.ap-southeast-1.rds.amazonaws.
 DB_PORT=5432
 DB_DATABASE=hse_automation
 DB_USERNAME=safety_evaluator_2
-DB_PASSWORD=safety123
+DB_PASSWORD=<isi-dari-secrets-manager>
 ```
 
 Lalu update controller untuk menggunakan connection default.

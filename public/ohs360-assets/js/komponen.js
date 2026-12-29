@@ -13,17 +13,27 @@
   /** Panah menunjukkan arah angka, warna menunjukkan baik atau buruk. */
   function delta(p, des = 0) {
     if (!p) return '';
-    if (p.beda === 0) return '<span class="o-delta o-netral" title="Sama dengan periode lalu">=</span>';
+    if (p.beda === 0) return '<span class="o-delta" title="Sama dengan periode lalu">=</span>';
     const teks = angka(Math.abs(p.beda), des || (p.beda % 1 ? 1 : 0));
-    return `<span class="o-delta ${p.membaik ? 'o-baik' : 'o-kritis'}" title="${p.membaik ? 'Membaik' : 'Memburuk'} dari periode lalu">${p.beda > 0 ? '▲' : '▼'} ${teks}</span>`;
+    return `<span class="o-delta ${p.membaik ? 'o-teks-baik' : 'o-teks-kritis'}" title="${p.membaik ? 'Membaik' : 'Memburuk'} dari periode lalu">${p.beda > 0 ? '▲' : '▼'} ${teks}</span>`;
   }
 
   const lencana = (teks, jenis) => `<span class="o-lencana o-${jenis}">${esc(teks)}</span>`;
   const NAMA = { baik: 'Sesuai target', perhatian: 'Perlu perhatian', kritis: 'Kritis', tanpa: 'Tanpa target', kosong: 'Belum ada data' };
   const lencanaStatus = (s) => lencana(NAMA[s], { tanpa: 'netral', kosong: 'netral' }[s] ?? s);
   const lencanaBatas = (x) => lencana(O.batas(x.sisaJam), x.sisaJam < 0 ? 'kritis' : x.sisaJam <= 24 ? 'perhatian' : 'netral');
+  const teksBatas = (x) => `<span class="o-teks-${x.sisaJam < 0 ? 'kritis' : x.sisaJam <= 24 ? 'perhatian' : 'netral'}">${O.batas(x.sisaJam)}</span>`;
   const taut = (teks, buka, kelas = '') => `<button type="button" class="o-taut ${kelas}" data-buka="${esc(buka)}">${teks}</button>`;
   const batang = (persen, jenis = 'baik') => `<span class="o-batang"><span class="o-isi-${jenis}" style="width:${Math.max(0, Math.min(100, persen))}%"></span></span>`;
+
+  /** Satu balok per indikator atau tugas. Yang bermasalah lebih tinggi, jadi terbaca tanpa bergantung pada warna. */
+  const sisir = (daftar) => `<span class="o-sisir" aria-hidden="true">${daftar.map((s) => `<i class="s-${s === 'kosong' ? 'tanpa' : s}"></i>`).join('')}</span>`;
+  /** Batang nilai dengan tanda posisi target. */
+  function peluru(ind, v, status) {
+    const t = O.targetPersen(ind);
+    if (t === null || v === null) return '';
+    return `<span class="o-peluru" aria-hidden="true"><span class="o-isi-${status}" style="width:${Math.max(0, Math.min(100, v))}%"></span><i style="left:${Math.min(100, t)}%"></i></span>`;
+  }
 
   /** Garis kecil di dalam tabel; angkanya ada di rincian. */
   function percik(nilai) {
@@ -66,7 +76,7 @@
     const kepala = t.kolom.map((k, i) => `<th scope="col" class="${k.kanan ? 'text-end' : ''} ${k.kelas ?? ''}" ${t.urut?.k === i ? `aria-sort="${t.urut.arah > 0 ? 'ascending' : 'descending'}"` : ''}>${k.judul ? `<button type="button" data-urut="${id}|${i}">${k.judul}</button>` : ''}</th>`).join('');
     const badan = tampil.map((b) => `<tr>${t.kolom.map((k) => `<td class="${k.kanan ? 'text-end' : ''} ${k.kelas ?? ''}">${k.isi(b)}</td>`).join('')}</tr>`).join('');
     const sisa = hasil.length - tampil.length;
-    return `<table class="table bordered-table o-tabel mb-0"><thead><tr>${kepala}</tr></thead><tbody>${badan}</tbody></table>
+    return `<table class="table o-tabel mb-0"><thead><tr>${kepala}</tr></thead><tbody>${badan}</tbody></table>
       ${sisa > 0 ? `<button type="button" class="o-taut mt-16" data-semua="${id}">Tampilkan semua (${angka(hasil.length)})</button>` : ''}`;
   }
 
@@ -117,10 +127,10 @@
   }
 
   /** Batang tegak dengan angka di atasnya. */
-  function grafikBatang({ nama, label, nilai, tinggi = 160, warnaBatang = '--primary-600', tulis = (v) => angka(v), denganLabel = true }) {
+  function grafikBatang({ nama, label, nilai, tinggi = 160, warnaBatang = '--o-isi-utama', tulis = (v) => angka(v), denganLabel = true }) {
     const ada = nilai.filter((v) => v !== null);
     return grafik(tinggi, (w) => ({
-      chart: { type: 'bar' }, series: [{ name: nama, data: nilai }], colors: [w(warnaBatang)],
+      fill: { opacity: 1 }, chart: { type: 'bar' }, series: [{ name: nama, data: nilai }], colors: [w(warnaBatang)],
       plotOptions: { bar: { columnWidth: '38%', borderRadius: 4, borderRadiusApplication: 'end', dataLabels: { position: 'top' } } },
       dataLabels: { enabled: true, offsetY: -22, formatter: (v) => (v === null ? '' : tulis(v)), style: { fontSize: '13px', fontWeight: 600, colors: [w('--text-primary-light')] } },
       xaxis: { categories: label, axisBorder: { show: false }, axisTicks: { show: false }, labels: { show: denganLabel, rotate: 0, trim: false, hideOverlappingLabels: false } },
@@ -134,16 +144,20 @@
     const nilai = label.map((_, t) => O.nilai(ind, t, daftarUnit));
     const ada = nilai.filter((v) => v !== null);
     const [min, max] = [Math.min(...ada), Math.max(...ada)];
-    const jarak = Math.max((max - min) * 0.35, 1);
+    const jarak = Math.max((max - min) * 0.45, 1);
+    const akhir = nilai.findLastIndex((v) => v !== null);
+    // Cukup titik terakhir dan tertinggi yang ditulis; sisanya lewat tooltip.
+    const ditulis = new Set([akhir, nilai.indexOf(max)]);
     return grafik(tinggi, (w) => ({
-      chart: { type: 'line' }, series: [{ name: ind.nama, data: nilai }], colors: [w('--primary-600')],
-      stroke: { width: 3, curve: 'straight' }, markers: { size: 5, strokeWidth: 0 },
-      dataLabels: { enabled: true, offsetY: -8, background: { enabled: false }, style: { fontSize: '13px', fontWeight: 600, colors: [w('--text-primary-light')] }, formatter: (v) => (v === null ? '' : O.format(ind, v)) },
+      chart: { type: 'area' }, series: [{ name: ind.nama, data: nilai }], colors: [w('--o-isi-utama')],
+      stroke: { width: 2.5, curve: 'straight' }, fill: { type: 'gradient', gradient: { shade: 'light', shadeIntensity: 0, opacityFrom: 0.32, opacityTo: 0.04, stops: [0, 100] } },
+      markers: { size: 0, strokeWidth: 0, hover: { size: 5 }, discrete: [{ seriesIndex: 0, dataPointIndex: akhir, fillColor: w('--o-isi-utama'), strokeColor: w('--white'), size: 6 }] },
+      dataLabels: { enabled: true, offsetY: -8, background: { enabled: false }, style: { fontSize: '13px', fontWeight: 600, colors: [w('--text-primary-light')] }, formatter: (v, { dataPointIndex: n }) => (v === null || !ditulis.has(n) ? '' : O.format(ind, v)) },
       xaxis: { categories: label, axisBorder: { show: false }, axisTicks: { show: false }, tooltip: { enabled: false } },
-      yaxis: { show: false, min: Math.max(0, min - jarak), max: max + jarak },
-      grid: { yaxis: { lines: { show: false } }, padding: { left: 24, right: 24, top: 8 } }, tooltip: { y: { formatter: (v) => (v === null ? 'Belum ada data' : O.format(ind, v)) } },
+      yaxis: { show: false, min: Math.max(0, min - jarak), max: max + jarak, tickAmount: 3 },
+      grid: { padding: { left: 24, right: 24, top: 0 } }, tooltip: { y: { formatter: (v) => (v === null ? 'Belum ada data' : O.format(ind, v)) } },
     }));
   }
 
-  Object.assign(O, { kartu, delta, lencana, lencanaStatus, lencanaBatas, taut, batang, percik, tabel, ubahTabel, urutkan, unduhCsv, grafik, grafikBatang, grafikTren, pasangGrafik });
+  Object.assign(O, { kartu, delta, lencana, lencanaStatus, lencanaBatas, teksBatas, taut, batang, sisir, peluru, percik, tabel, ubahTabel, urutkan, unduhCsv, grafik, grafikBatang, grafikTren, pasangGrafik });
 })();

@@ -80,6 +80,12 @@ window.O = (() => {
     }
   }
 
+  /** Target sebagai angka persen, hanya untuk indikator yang makin tinggi makin baik. */
+  function targetPersen(ind) {
+    if (ind.satuan !== '%') return null;
+    return { naik: ind.ambang?.[2], biner: 100, rekayasa: ind.ambang?.[1], target_naik: ind.ambang?.[0] }[ind.band] ?? null;
+  }
+
   function perubahan(ind, t, daftarUnit) {
     const kini = nilai(ind, t, daftarUnit);
     const lalu = nilai(ind, t - 1, daftarUnit);
@@ -132,6 +138,7 @@ window.O = (() => {
     return punya.includes(state.langkah) ? state.langkah : punya[0];
   }
 
+  const URUTAN = { kritis: 0, perhatian: 1, baik: 2, tanpa: 3, kosong: 4 };
   /** Seberapa bocor satu langkah. Kritis bila ada insiden atau separuh indikatornya di bawah target. */
   function ukurLangkah(kode, daftarUnit, { kodeDept = state.dept, minggu = state.minggu } = {}) {
     const semua = indikatorLangkah(kode, kodeDept);
@@ -140,7 +147,9 @@ window.O = (() => {
     const bawah = dinilai.filter((i) => diBawahTarget(i, titik(i, minggu), daftarUnit)).sort((a, b) => nilaiSkor(a) - nilaiSkor(b));
     const kejadian = kode === 'insiden' && !kodeDept ? insiden(minggu, daftarUnit).length : 0;
     const s = kejadian || (dinilai.length && bawah.length / dinilai.length >= 1 / 2) ? 'kritis' : bawah.length ? 'perhatian' : dinilai.length ? 'baik' : 'tanpa';
-    return { semua, dinilai, bawah, kejadian, status: s };
+    /* Status setiap indikator, yang terburuk dulu. */
+    const rinci = semua.map((i) => status(i, titik(i, minggu), daftarUnit)).sort((a, b) => URUTAN[a] - URUTAN[b]);
+    return { semua, dinilai, bawah, kejadian, rinci, status: s };
   }
 
   /** Satu angka yang mewakili langkah. Parameter Score Card dihitung bulanan, jadi bulannya ikut ditulis. */
@@ -162,5 +171,5 @@ window.O = (() => {
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
 
-  return { data, state, BAWAAN, AKHIR, halaman: {}, esc, angka, rata, jumlah, dept, unit, titik, labelTitik, nilai, skor, status, format, target, perubahan, indikator, skorScoreCard, insiden, site, mitra, mitraPendek, namaUnit, urutUnit, diBawahTarget, batas, tindakan, acak, langkah, langkahDari, indikatorLangkah, nomorLangkah, dipegang, langkahAktif, ukurLangkah, utama };
+  return { data, state, BAWAAN, AKHIR, halaman: {}, esc, angka, rata, jumlah, dept, unit, titik, labelTitik, nilai, skor, status, format, target, targetPersen, perubahan, indikator, skorScoreCard, insiden, site, mitra, mitraPendek, namaUnit, urutUnit, diBawahTarget, batas, tindakan, acak, langkah, langkahDari, indikatorLangkah, nomorLangkah, dipegang, langkahAktif, ukurLangkah, utama };
 })();
