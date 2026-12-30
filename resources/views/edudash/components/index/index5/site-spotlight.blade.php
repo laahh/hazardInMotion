@@ -81,6 +81,11 @@
   <div class="card-body p-0">
     <div class="table-responsive scroll-sm">
       <table class="site-spotlight-table table bordered-table mb-0 rounded-0 border-0">
+        <colgroup>
+          <col style="width: 11%">
+          <col span="{{ count($columns) }}" style="width: {{ 68 / count($columns) }}%">
+          <col style="width: 21%">
+        </colgroup>
         <thead>
           <tr>
             <th scope="col" class="rounded-0">Site</th>
@@ -95,15 +100,20 @@
             <tr>
               <th scope="row">
                 <span class="d-block text-primary-light fw-semibold text-md">{{ $site['name'] }}</span>
-                <span class="site-spotlight-status {{ $site['needsAttention'] ? 'is-critical' : 'is-watch' }}">
+                <span class="site-spotlight-status {{ $site['needsAttention'] ? 'is-critical' : '' }}">
                   {{ $site['needsAttention'] ? 'Perlu perhatian' : 'Pantau' }}
                 </span>
               </th>
               @foreach ($site['cells'] as $cell)
                 @php([$value, $level, $detail] = array_pad($cell, 3, null))
-                <td>
-                  <div class="site-spotlight-cell {{ $level ? 'is-' . $level : '' }}" @if ($level) title="{{ $levels[$level] }}" @endif>
-                    <span class="site-spotlight-value">{{ $value }}</span>
+                <td class="{{ $level ? 'is-' . $level : ($value === '0' ? 'is-zero' : '') }}" @if ($level) title="{{ $levels[$level] }}" @endif>
+                  <div class="site-spotlight-cell">
+                    <span class="site-spotlight-value">
+                      @if ($level && $level !== 'critical')
+                        <span class="site-spotlight-key is-{{ $level }}"></span>
+                      @endif
+                      {{ $value }}
+                    </span>
                     @if ($detail)
                       <span class="site-spotlight-detail">{{ $detail }}</span>
                     @endif
@@ -114,9 +124,11 @@
                 </td>
               @endforeach
               <td>
-                <div class="d-flex flex-wrap gap-8 px-12">
+                <div class="d-flex flex-wrap column-gap-3 row-gap-1 px-12">
                   @forelse ($site['partners'] as [$partner, $count, $level])
-                    <span class="site-spotlight-partner is-{{ $level }}">{{ $partner }} <strong>{{ $count }}</strong></span>
+                    <span class="site-spotlight-partner" title="{{ $levels[$level] }}">
+                      <span class="site-spotlight-key is-{{ $level }}"></span>{{ $partner }} <span class="fw-semibold">{{ $count }}</span>
+                    </span>
                   @empty
                     <span class="text-sm text-secondary-light">{{ $site['note'] ?? '-' }}</span>
                   @endforelse
@@ -145,38 +157,41 @@
 
 @push('styles')
     <style>
-        /* warna tembus pandang supaya terbaca di mode terang dan gelap */
-        .site-spotlight-table { min-width: 1100px; }
-        .site-spotlight-table thead tr th { padding: 12px 8px !important; font-size: 0.8125rem; line-height: 1.35; vertical-align: middle; white-space: normal; }
+        /* sel "critical" berwarna penuh sampai ke tepi supaya yang berdekatan menyambung; tingkat lain cukup titik */
+        .site-spotlight-table { min-width: 1100px; table-layout: fixed; }
+        .site-spotlight-table thead tr th { padding: 14px 8px !important; background-color: var(--white) !important; color: var(--text-secondary-light) !important; font-size: 0.8125rem; font-weight: 500; line-height: 1.35; vertical-align: bottom; white-space: normal; }
         .site-spotlight-table thead tr th:first-child,
         .site-spotlight-table thead tr th:last-child { padding-inline: 20px !important; }
-        .site-spotlight-table tbody tr td { padding: 4px !important; }
+        .site-spotlight-table tbody tr td { padding: 8px !important; }
         .site-spotlight-table tbody tr:last-child td,
         .site-spotlight-table tbody tr:last-child th { border-bottom: 0; }
         .site-spotlight-table tbody tr th { padding: 8px 20px !important; background-color: var(--white); border-bottom: 1px solid var(--neutral-200); white-space: nowrap; vertical-align: middle; }
         /* nama site tetap terlihat saat tabel digeser */
         .site-spotlight-table tr > :first-child { position: sticky; inset-inline-start: 0; z-index: 1; }
 
-        .site-spotlight-cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; padding: 4px 8px; border-radius: 8px; color: var(--text-primary-light); font-variant-numeric: tabular-nums; }
-        .site-spotlight-value { font-size: 1rem; font-weight: 600; line-height: 1.3; }
-        .site-spotlight-detail { font-size: 0.75rem; line-height: 1.3; white-space: nowrap; opacity: 0.8; }
+        .site-spotlight-cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 48px; color: var(--text-primary-light); font-variant-numeric: tabular-nums; }
+        .site-spotlight-value { display: inline-flex; align-items: center; gap: 6px; font-size: 1rem; font-weight: 500; line-height: 1.3; }
+        .site-spotlight-detail { font-size: 0.75rem; line-height: 1.3; white-space: nowrap; color: var(--text-secondary-light); }
+        .site-spotlight-table .is-zero .site-spotlight-cell,
+        .site-spotlight-table .is-few .site-spotlight-cell { color: var(--text-secondary-light); }
+        .site-spotlight-table tbody tr td.is-critical { background-color: var(--danger-200); border-bottom-color: var(--danger-100); }
+        .site-spotlight-table .is-critical .site-spotlight-cell,
+        .site-spotlight-table .is-critical .site-spotlight-detail { color: var(--danger-900); }
+        .site-spotlight-table .is-critical .site-spotlight-value { font-weight: 600; }
+        [data-theme="dark"] .site-spotlight-table tbody tr td.is-critical { background-color: rgba(239, 68, 68, 0.36); border-bottom-color: rgba(239, 68, 68, 0.2); }
+        [data-theme="dark"] .site-spotlight-table .is-critical .site-spotlight-cell,
+        [data-theme="dark"] .site-spotlight-table .is-critical .site-spotlight-detail { color: #fff; }
 
-        .site-spotlight-cell.is-critical, .site-spotlight-key.is-critical { background-color: var(--danger-600); color: #fff; }
-        .site-spotlight-cell.is-critical .site-spotlight-detail { opacity: 1; }
-        .site-spotlight-cell.is-low, .site-spotlight-key.is-low { background-color: rgba(255, 122, 44, 0.32); }
-        .site-spotlight-cell.is-watch, .site-spotlight-key.is-watch { background-color: rgba(250, 204, 21, 0.2); }
-        .site-spotlight-cell.is-good, .site-spotlight-key.is-good { background-color: rgba(34, 197, 94, 0.18); }
-        .site-spotlight-cell.is-few, .site-spotlight-key.is-few { background-color: var(--neutral-200); }
-        .site-spotlight-cell.is-few { color: var(--text-secondary-light); }
-        .site-spotlight-key { width: 14px; height: 14px; border-radius: 4px; }
+        .site-spotlight-key { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; }
+        .site-spotlight-key.is-critical { background-color: var(--danger-600); }
+        .site-spotlight-key.is-low { background-color: var(--warning-600); }
+        .site-spotlight-key.is-watch { background-color: var(--warning-400); }
+        .site-spotlight-key.is-good { background-color: var(--success-500); }
+        .site-spotlight-key.is-few { background-color: var(--neutral-300); }
 
-        .site-spotlight-status { font-size: 0.75rem; font-weight: 500; line-height: 1.3; }
-        .site-spotlight-status::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-inline-end: 6px; border-radius: 50%; vertical-align: middle; background-color: var(--warning-400); }
-        .site-spotlight-status.is-critical::before { background-color: var(--danger-600); }
-        .site-spotlight-status { color: var(--text-secondary-light); }
-
-        .site-spotlight-partner { padding: 4px 12px; border-radius: 50rem; font-size: 0.875rem; font-weight: 500; white-space: nowrap; color: var(--text-primary-light); }
-        .site-spotlight-partner.is-critical { background-color: rgba(220, 38, 38, 0.16); }
-        .site-spotlight-partner.is-watch { background-color: rgba(250, 204, 21, 0.2); }
+        .site-spotlight-status { font-size: 0.75rem; line-height: 1.3; color: var(--text-secondary-light); }
+        .site-spotlight-status.is-critical { color: var(--danger-600); }
+        [data-theme="dark"] .site-spotlight-status.is-critical { color: var(--danger-300); }
+        .site-spotlight-partner { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; white-space: nowrap; color: var(--text-primary-light); }
     </style>
 @endpush
