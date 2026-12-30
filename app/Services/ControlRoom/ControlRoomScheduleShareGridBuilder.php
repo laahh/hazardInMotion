@@ -7,7 +7,7 @@ namespace App\Services\ControlRoom;
 use App\Enums\ControlRoomShiftCode;
 use App\Enums\ControlRoomSiteCode;
 use App\Models\ControlRoom\SchedulePlan;
-use App\Models\OhsDashboard\Employee;
+use App\Services\ControlRoom\Reference\PersonnelReader;
 use Carbon\CarbonImmutable;
 use Throwable;
 
@@ -57,6 +57,10 @@ final class ControlRoomScheduleShareGridBuilder
             'sort' => 5,
         ],
     ];
+
+    public function __construct(
+        private readonly PersonnelReader $personnelReader,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -228,24 +232,10 @@ final class ControlRoomScheduleShareGridBuilder
         }
 
         try {
-            $rows = Employee::query()
-                ->select(['sid', 'position'])
-                ->whereIn('sid', array_values($sids))
-                ->get();
+            return $this->personnelReader->positions(array_values($sids));
         } catch (Throwable) {
             return [];
         }
-
-        $positions = [];
-        foreach ($rows as $row) {
-            $sid = strtoupper(trim((string) ($row->sid ?? '')));
-            if ($sid === '') {
-                continue;
-            }
-            $positions[$sid] = trim((string) ($row->position ?? ''));
-        }
-
-        return $positions;
     }
 
     /**

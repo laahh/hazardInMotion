@@ -125,6 +125,6 @@ final class ControlRoomScheduleShareGridBuilderTest extends TestCase
 
     private function builder(): ControlRoomScheduleShareGridBuilder
     {
-        return new ControlRoomScheduleShareGridBuilder();
+        return app(ControlRoomScheduleShareGridBuilder::class);
     }
 }
