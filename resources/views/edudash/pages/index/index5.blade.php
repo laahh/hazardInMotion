@@ -13,6 +13,11 @@
           </div>
         </div>
 
+        <!-- Site Spotlight -->
+        <div class="col-12">
+          @include('edudash.components.index.index5.site-spotlight')
+        </div>
+
         <!-- Earning Statistic -->
         <div class="col-12">
           @include('edudash.components.index.index5.earning-statistic')
