@@ -7,14 +7,14 @@
       <div class="row gy-4">
 
         <!-- Widgets (Stats) -->
-        <div class="col-xxl-6">
+        <div class="col-12">
           <div class="bg-base rounded-3 p-20">
-             @include('edudash.components.index.index5.stats-widgets')
+             @include('edudash.components.index.index5.weekly-safety-stats')
           </div>
         </div>
 
         <!-- Earning Statistic -->
-        <div class="col-xxl-6">
+        <div class="col-12">
           @include('edudash.components.index.index5.earning-statistic')
         </div>
 
