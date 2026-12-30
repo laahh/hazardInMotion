@@ -6,42 +6,42 @@
     // isEstimate: angka W45-W51 dibaca dari grafik gambar rujukan, belum dari data asli
     $cards ??= [
         [
-            'title' => 'Insiden investigasi', 'icon' => 'ri-search-eye-line', 'iconClass' => 'bg-primary-100', 'background' => 1, 'color' => '#0A51CE',
+            'title' => 'Insiden investigasi', 'icon' => 'ri-search-eye-line', 'iconClass' => 'bg-primary-100', 'color' => '#0A51CE',
             'value' => '2', 'trend' => 'down', 'delta' => 'rata-rata 4 minggu 2,75', 'deltaClass' => 'text-success-600',
             'note' => 'GMO (PAMA) HIPO, SMO (DNX) NON HIPO', 'series' => [4, 1, 2, 5, 0, 4, 2, 2], 'isEstimate' => false,
         ],
         [
-            'title' => 'Accident', 'icon' => 'ri-alarm-warning-line', 'iconClass' => 'bg-purple-100', 'background' => 2, 'color' => '#8247FF',
+            'title' => 'Accident', 'icon' => 'ri-alarm-warning-line', 'iconClass' => 'bg-purple-100', 'color' => '#8247FF',
             'value' => '1', 'trend' => 'down', 'delta' => 'rata-rata 4 minggu 1,5', 'deltaClass' => 'text-success-600',
             'note' => 'Tahun ini 64, naik 19% dari 2025', 'series' => [1, 0, 1, 3, 0, 2, 1, 1], 'isEstimate' => false,
         ],
         [
-            'title' => 'TBC valid', 'icon' => 'ri-checkbox-circle-line', 'iconClass' => 'bg-warning-100', 'background' => 3, 'color' => '#FEAC3B',
+            'title' => 'TBC valid', 'icon' => 'ri-checkbox-circle-line', 'iconClass' => 'bg-warning-100', 'color' => '#FEAC3B',
             'value' => '18.316', 'trend' => 'down', 'delta' => '32% dari rata-rata 4 minggu', 'deltaClass' => 'text-secondary-light',
             'note' => 'Jalan licin justru naik 6%, menjadi 740', 'series' => [14400, 24500, 26800, 27200, 27600, 26600, 26400, 18316], 'isEstimate' => true,
         ],
         [
-            'title' => 'Golden Rules valid', 'icon' => 'ri-shield-check-line', 'iconClass' => 'bg-success-100', 'background' => 4, 'color' => '#00B252',
+            'title' => 'Golden Rules valid', 'icon' => 'ri-shield-check-line', 'iconClass' => 'bg-success-100', 'color' => '#00B252',
             'value' => '3', 'trend' => null, 'delta' => 'W51: 1', 'deltaClass' => 'text-danger-600',
             'note' => 'Marine 2 dan GMO 1, perilaku di kabin', 'series' => [1, 2, 1, 4, 3, 2, 1, 3], 'isEstimate' => false,
         ],
         [
-            'title' => 'PSPP valid', 'icon' => 'ri-file-warning-line', 'iconClass' => 'bg-primary-100', 'background' => 1, 'color' => '#0A51CE',
+            'title' => 'PSPP valid', 'icon' => 'ri-file-warning-line', 'iconClass' => 'bg-primary-100', 'color' => '#0A51CE',
             'value' => '0', 'trend' => null, 'delta' => 'W51: 2', 'deltaClass' => 'text-success-600',
             'note' => 'Tidak ada temuan valid', 'series' => [2, 1, 0, 1, 6, 1, 2, 0], 'isEstimate' => false,
         ],
         [
-            'title' => 'Blindspot TBC', 'icon' => 'ri-eye-off-line', 'iconClass' => 'bg-purple-100', 'background' => 2, 'color' => '#8247FF',
+            'title' => 'Blindspot TBC', 'icon' => 'ri-eye-off-line', 'iconClass' => 'bg-purple-100', 'color' => '#8247FF',
             'value' => '6', 'trend' => 'down', 'delta' => '86% dari rata-rata 4 minggu', 'deltaClass' => 'text-secondary-light',
             'note' => 'LMO 3, Marine 2, GMO 1', 'series' => [28, 34, 73, 40, 66, 25, 41, 6], 'isEstimate' => true,
         ],
         [
-            'title' => 'SAP per pengawas', 'icon' => 'ri-user-star-line', 'iconClass' => 'bg-warning-100', 'background' => 3, 'color' => '#FEAC3B',
+            'title' => 'SAP per pengawas', 'icon' => 'ri-user-star-line', 'iconClass' => 'bg-warning-100', 'color' => '#FEAC3B',
             'value' => '31,89', 'trend' => 'down', 'delta' => 'dari 35,66', 'deltaClass' => 'text-danger-600',
             'note' => 'Terendah HO 17,42 dan BMO 3 19,86', 'series' => [26.1, 33.0, 34.0, 33.8, 37.6, 37.3, 35.66, 31.89], 'isEstimate' => true,
         ],
         [
-            'title' => 'TBC per pengawas', 'icon' => 'ri-user-search-line', 'iconClass' => 'bg-success-100', 'background' => 4, 'color' => '#00B252',
+            'title' => 'TBC per pengawas', 'icon' => 'ri-user-search-line', 'iconClass' => 'bg-success-100', 'color' => '#00B252',
             'value' => '7,19', 'trend' => 'down', 'delta' => 'dari 8,77', 'deltaClass' => 'text-danger-600',
             'note' => 'Terendah BMO 3 3,57 dan Marine 4,77', 'series' => [4.0, 6.7, 7.4, 7.3, 8.6, 8.5, 8.77, 7.19], 'isEstimate' => true,
         ],
@@ -59,10 +59,8 @@
           </span>
           <span class="text-primary-light fw-medium">{{ $card['title'] }}</span>
         </div>
-        <div class="position-relative z-1 flex-grow-1">
-          <img src="{{ asset('edudash-assets/images/icons/lms-card-gradient-bg' . $card['background'] . '.png') }}"
-            class="position-absolute w-100 h-100 z-n1 object-fit-cover lms-card-gradient-bg" alt="">
-          <div class="pt-12 h-100 d-flex flex-column">
+        <div class="flex-grow-1">
+          <div class="h-100 d-flex flex-column">
             <div class="px-16 d-flex align-items-center flex-wrap column-gap-3 mb-6">
               <h6 class="mb-0">{{ $card['value'] }}</h6>
               <span class="fw-medium {{ $card['deltaClass'] }} text-md d-flex gap-6 align-items-center">
@@ -73,12 +71,13 @@
               </span>
             </div>
             <span class="px-16 text-secondary-light fw-medium d-block mb-12">{{ $card['note'] }}</span>
-            <div class="weekly-safety-plot position-relative mt-auto">
+            <div class="px-16 pb-12 mt-auto">
               <div class="weekly-safety-chart" data-title="{{ $card['title'] }}" data-color="{{ $card['color'] }}"
                 data-series='@json($card['series'])' data-weeks='@json($weeks)' @if ($card['isEstimate']) data-estimate @endif></div>
-              <div class="position-absolute bottom-0 start-0 w-100 px-16 pb-8 d-flex justify-content-between text-xs pe-none">
-                <span class="text-secondary-light">{{ $weeks[0] }}</span>
-                <span class="text-primary-light fw-semibold">{{ end($weeks) }}</span>
+              <div class="weekly-safety-weeks d-flex pt-6">
+                @foreach ($weeks as $week)
+                  <span class="{{ $loop->last ? 'text-primary-light fw-semibold' : 'text-secondary-light' }}">{{ $week }}</span>
+                @endforeach
               </div>
             </div>
           </div>
@@ -87,18 +86,25 @@
     </div>
   @endforeach
 </div>
+<div class="d-flex align-items-center gap-8 mt-12 text-sm text-secondary-light">
+  <span class="weekly-safety-average-key"></span> Rata-rata 4 minggu sebelumnya
+</div>
 
 @push('styles')
     <style>
-        /* grafik mengisi kartu sampai ke tepi bawah */
-        .weekly-safety-plot { overflow: hidden; border-radius: 0 0 0.75rem 0.75rem; }
+        /* satu kolom label per batang, supaya label tepat di bawah batangnya */
+        .weekly-safety-weeks { border-top: 1px solid #94A3B860; }
+        .weekly-safety-weeks span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 11px; line-height: 1.4; }
+        .weekly-safety-average-key { width: 20px; border-top: 1px dashed #98A2B3; }
     </style>
 @endpush
 
 @push('scripts')
     <script>
         (function () {
-            const LABEL_SPACE = 0.38; // ruang di bawah garis untuk label minggu, dibanding nilai tertinggi
+            const PAST_WEEK_COLOR = '#94A3B845'; // abu-abu tembus pandang, cocok di mode terang dan gelap
+            const AVERAGE_LINE_COLOR = '#98A2B3';
+            const AVERAGE_WEEKS = 4;
 
             document.querySelectorAll('.weekly-safety-chart').forEach(function (element) {
                 const { title, color } = element.dataset;
@@ -106,26 +112,30 @@
                 const weeks = JSON.parse(element.dataset.weeks);
                 const lastIndex = series.length - 1;
                 const isEstimate = 'estimate' in element.dataset;
+                const average = series.slice(lastIndex - AVERAGE_WEEKS, lastIndex)
+                    .reduce((total, value) => total + value, 0) / AVERAGE_WEEKS;
 
                 new ApexCharts(element, {
                     series: [{ name: title, data: series }],
-                    colors: [color],
+                    colors: series.map((_, index) => index === lastIndex ? color : PAST_WEEK_COLOR),
                     chart: {
-                        type: 'area',
-                        height: 120,
+                        type: 'bar',
+                        height: 112,
                         sparkline: { enabled: true },
                         toolbar: { show: false }
                     },
-                    dataLabels: { enabled: false },
-                    stroke: { curve: 'smooth', width: 3, lineCap: 'round' },
-                    fill: {
-                        type: 'gradient',
-                        gradient: { shadeIntensity: 1, opacityFrom: 0.45, opacityTo: 0, stops: [0, 100] }
+                    plotOptions: {
+                        bar: { columnWidth: '76%', borderRadius: 6, borderRadiusApplication: 'end', distributed: true }
                     },
-                    grid: { padding: { top: 8, right: 0, bottom: 0, left: 0 } },
-                    markers: { size: 0, strokeWidth: 3, hover: { size: 6 } },
+                    annotations: {
+                        yaxis: [{ y: average, borderColor: AVERAGE_LINE_COLOR, strokeDashArray: 4 }]
+                    },
+                    legend: { show: false },
+                    dataLabels: { enabled: false },
+                    fill: { opacity: 1 },
+                    grid: { padding: { top: 4, right: 0, bottom: 0, left: 0 } },
                     xaxis: { categories: weeks },
-                    yaxis: { min: -Math.max(...series) * LABEL_SPACE, max: Math.max(...series) },
+                    yaxis: { min: 0, max: Math.max(...series) },
                     tooltip: {
                         custom({ dataPointIndex }) {
                             // tanda ± = angka perkiraan dari gambar rujukan; minggu terakhir selalu angka asli
