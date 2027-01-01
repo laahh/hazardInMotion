@@ -41,7 +41,14 @@ Route::prefix('edudash')->name('edudash.')->group(function () {
     Route::view('/class-list', 'edudash.pages.class.class-list')->name('class-list');
     Route::view('/class-room-list', 'edudash.pages.class.class-room-list')->name('class-room-list');
 
-    // Examination
+    // Program Safety
+    Route::view('/pengawasan-safety', 'edudash.pages.program-safety.pengawasan-safety')->name('pengawasan-safety');
+    Route::view('/performance-bearc', 'edudash.pages.program-safety.performance-bearc')->name('performance-bearc');
+    Route::view('/bewell', 'edudash.pages.program-safety.bewell')->name('bewell');
+    Route::view('/evaluasi-investigasi', 'edudash.pages.program-safety.evaluasi-investigasi')->name('evaluasi-investigasi');
+    Route::view('/evaluasi-tbc', 'edudash.pages.program-safety.evaluasi-tbc')->name('evaluasi-tbc');
+
+    // Examination (contoh template, tidak ada di menu)
     Route::view('/exam', 'edudash.pages.examination.exam-list')->name('exam');
     Route::view('/exam-schedule', 'edudash.pages.examination.exam-schedule-list')->name('exam-schedule');
     Route::view('/exam-result', 'edudash.pages.examination.exam-result')->name('exam-result');

@@ -253,26 +253,38 @@
       </li>
       <li class="dropdown">
         <a href="javascript:void(0)">
-          <i class="ri-file-edit-line"></i>
-          <span>Examinations</span>
+          <i class="ri-shield-check-line"></i>
+          <span>Program Safety</span>
         </a>
         <ul class="sidebar-submenu">
           <li>
-            <a href="{{ route('edudash.exam') }}" @class(['router-link-active router-link-exact-active' => $isRoute('exam')])>
+            <a href="{{ route('edudash.pengawasan-safety') }}" @class(['router-link-active router-link-exact-active' => $isRoute('pengawasan-safety')])>
               <i class="ri-circle-fill circle-icon w-auto"></i>
-              Exam
+              Pengawasan Safety
             </a>
           </li>
           <li>
-            <a href="{{ route('edudash.exam-schedule') }}" @class(['router-link-active router-link-exact-active' => $isRoute('exam-schedule')])>
+            <a href="{{ route('edudash.performance-bearc') }}" @class(['router-link-active router-link-exact-active' => $isRoute('performance-bearc')])>
               <i class="ri-circle-fill circle-icon w-auto"></i>
-              Exam Schedule
+              Performance BeARC
             </a>
           </li>
           <li>
-            <a href="{{ route('edudash.exam-result') }}" @class(['router-link-active router-link-exact-active' => $isRoute('exam-result')])>
+            <a href="{{ route('edudash.bewell') }}" @class(['router-link-active router-link-exact-active' => $isRoute('bewell')])>
               <i class="ri-circle-fill circle-icon w-auto"></i>
-              Exam Result
+              BeWELL
+            </a>
+          </li>
+          <li>
+            <a href="{{ route('edudash.evaluasi-investigasi') }}" @class(['router-link-active router-link-exact-active' => $isRoute('evaluasi-investigasi')])>
+              <i class="ri-circle-fill circle-icon w-auto"></i>
+              Evaluasi Investigasi
+            </a>
+          </li>
+          <li>
+            <a href="{{ route('edudash.evaluasi-tbc') }}" @class(['router-link-active router-link-exact-active' => $isRoute('evaluasi-tbc')])>
+              <i class="ri-circle-fill circle-icon w-auto"></i>
+              Evaluasi TBC
             </a>
           </li>
         </ul>
